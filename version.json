@@ -1,7 +1,7 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "archivo": "Vertimapa.html",
-  "sha256": "b3bdd4bfe7f180b99bd2aea02a0ff415987ef8a057e60bf5e861ce825fde0125",
+  "sha256": "91a9834887694c1ee9e058115d06f2d966dee26a39554e984340199199dba041",
   "electron_min": "33.2.1",
-  "notas": "Pincel: nueva opción \"Pinta en\" con Cara entera y Cara entera con borde duro."
+  "notas": "Arcos y columnas: eliges lados del círculo, % de círculo, radio, grosor y fondo. El centro es el último vértice seleccionado y el radio sale de la selección."
 }

@@ -38,6 +38,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #ayudaCtx b{color:var(--sel)}
 #toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#000d;color:#fff;padding:6px 12px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
 #toast.ver{opacity:1}
+#panelRed{position:absolute;right:10px;top:10px;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none;font-size:13px;box-shadow:0 6px 24px #0008;z-index:5}
+#panelRed.ver{display:block}
+#panelRed h3{margin:0 0 8px;font-size:14px}
+#panelRed .fila{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
+#panelRed input[type=number]{width:70px}
+#panelRed .nota{margin:6px 0;opacity:.75;font-size:12px}
+#panelRed .botones{display:flex;gap:6px;margin-top:8px}#panelRed .botones button{flex:1}
 aside{background:var(--panel);border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
 .tabs{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line)}
 .tabs button{border:0;border-radius:0;background:none;padding:10px 2px;font-size:12px;color:var(--dim);border-bottom:2px solid transparent}
@@ -148,7 +155,8 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <h4>Crear</h4>
   <button data-op="cubo">Cubo</button>
   <button data-op="plano">Suelo</button>
-  <button data-op="cil">Columna</button>
+  <button data-op="arco" title="Arco de medio punto, apuntado o de cualquier fracción de círculo">Arco</button>
+  <button data-op="columna" title="Columna redonda o poligonal, entera o parcial">Columna</button>
   <button data-op="escalera">Escalera</button>
 </nav>
 
@@ -157,6 +165,22 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <canvas id="ov"></canvas>
   <div id="ayudaCtx"></div>
   <div id="toast"></div>
+  <div id="panelRed">
+    <h3 id="redTitulo">Arco</h3>
+    <div class="fila">Tipo <select id="redTipo"><option value="arco">Arco</option><option value="columna">Columna</option></select></div>
+    <div class="fila" title="Cuántos lados tendría el círculo entero: 3 triángulo, 6 hexágono, 10 decágono…">Lados del círculo <input id="redLados" type="number" min="3" max="96" step="1" value="12"></div>
+    <div class="fila" title="Qué parte del círculo se hace. 50 = medio punto">% de círculo <input id="redPct" type="number" min="1" max="100" step="5" value="50"></div>
+    <div class="fila" title="Distancia del centro al borde interior (arco) o exterior (columna)">Radio (m) <input id="redRadio" type="number" min="0.05" step="0.25" value="1.5"></div>
+    <div class="fila" data-solo="arco" title="Grueso del arco, del intradós al trasdós">Grosor (m) <input id="redGrosor" type="number" min="0.05" step="0.25" value="0.5"></div>
+    <div class="fila" title="Fondo del arco o altura de la columna">Fondo / altura (m) <input id="redFondo" type="number" min="0.05" step="0.25" value="0.5"></div>
+    <div class="fila" title="Eje del arco o de la columna. Arco en una pared que mira a Z: eje Z">Eje <select id="redEje"><option value="z">Z</option><option value="x">X</option><option value="y">Y (tumbado)</option></select></div>
+    <div class="fila" title="Gira el trozo de círculo alrededor del eje">Girar (°) <input id="redGiro" type="number" step="15" value="0"></div>
+    <div class="fila" data-solo="arco" title="El borde de fuera es recto, en escuadra, para encajar el arco en una pared">Borde exterior recto <input id="redCuadro" type="checkbox"></div>
+    <div class="fila" data-solo="columna">Tapas arriba y abajo <input id="redTapas" type="checkbox" checked></div>
+    <div class="fila" title="Mide el radio hasta el vértice seleccionado más lejano">Radio desde la selección <input id="redAuto" type="checkbox" checked></div>
+    <p class="nota" id="redCentro"></p>
+    <div class="botones"><button id="redOk">Crear</button><button id="redNo">Cancelar</button></div>
+  </div>
 </div>
 
 <aside>
@@ -9909,6 +9933,127 @@ function pintarEn(x, y) {
   if (toco) { pincel.pintado = true; reconstruir(); }
 }
 
+// ================================================================ arcos y columnas
+const red = {abierto: false, base: null, selBase: null, centro: null, auto: 0};
+function ejeRed(e) {
+  if (e === 'x') return [new V3(1, 0, 0), new V3(0, 1, 0)];
+  if (e === 'y') return [new V3(0, 1, 0), new V3(1, 0, 0)];
+  return [new V3(0, 0, 1), new V3(0, 1, 0)];
+}
+// Centro: el último vértice seleccionado. Radio automático: la distancia, medida
+// alrededor del eje, al vértice seleccionado que más lejos está de ese centro.
+function centroRed() {
+  const [A] = ejeRed($('#redEje').value);
+  if (modo === 'v' && selV.length) {
+    const c = P(selV[selV.length - 1]); let r = 0;
+    selV.slice(0, -1).forEach(i => { const d = P(i).sub(c); d.addScaledVector(A, -d.dot(A)); r = Math.max(r, d.length()); });
+    return {c, r, txt: selV.length > 1 ? 'Centro: el último vértice que seleccionaste. Radio: hasta el vértice seleccionado más lejano.' : 'Centro: el vértice seleccionado.'};
+  }
+  if (selV.length || selF.length) return {c: centroSel(), r: 0, txt: 'Centro: el centro de la selección.'};
+  return {c: snapV(orb.t.clone()), r: 0, txt: 'Centro: el centro de la vista. Selecciona un vértice para usarlo de centro.'};
+}
+function abrirRedondo(tipo) {
+  if (red.abierto) cerrarRedondo(false);
+  if (modo === 'd' || modo === 'p') setModo('v');
+  const k = centroRed(); red.centro = k.c; red.auto = k.r;
+  red.base = estado(); red.selBase = {v: selV.slice(), f: selF.slice()}; red.abierto = true;
+  $('#redTipo').value = tipo; $('#redCentro').textContent = k.txt;
+  // el arco mira a la cámara; la columna, de pie
+  const fw = new V3(); cam.getWorldDirection(fw);
+  $('#redEje').value = tipo === 'columna' ? 'y' : (Math.abs(fw.x) > Math.abs(fw.z) ? 'x' : 'z');
+  if (tipo === 'columna' && $('#redPct').value === '50') $('#redPct').value = 100;
+  if (tipo === 'arco' && $('#redPct').value === '100') $('#redPct').value = 50;
+  $('#panelRed').classList.add('ver'); previaRedondo();
+}
+function cerrarRedondo(crear) {
+  if (!red.abierto) return;
+  red.abierto = false; $('#panelRed').classList.remove('ver');
+  if (crear) confirmar(red.base);
+  else { cargarEstado(red.base); selV = red.selBase.v; selF = red.selBase.f; tras(); }
+}
+function previaRedondo() {
+  if (!red.abierto) return;
+  const tipo = $('#redTipo').value;
+  $('#redTitulo').textContent = tipo === 'arco' ? 'Arco' : 'Columna';
+  $$('#panelRed [data-solo]').forEach(el => el.style.display = el.dataset.solo === tipo ? '' : 'none');
+  $('#redAuto').parentElement.style.display = red.auto > 0 ? '' : 'none';
+  cargarEstado(red.base);
+  const autoR = red.auto > 0 && $('#redAuto').checked;
+  $('#redRadio').disabled = autoR; if (autoR) $('#redRadio').value = +red.auto.toFixed(3);
+  const radio = autoR ? red.auto : Math.max(.05, +$('#redRadio').value || 1);
+  const r = crearRedondo({tipo, c: red.centro, lados: Math.max(3, Math.round(+$('#redLados').value || 12)), pct: Math.min(1, Math.max(.01, (+$('#redPct').value || 50) / 100)),
+    radio, grosor: Math.max(.05, +$('#redGrosor').value || .5), fondo: Math.max(.05, +$('#redFondo').value || .5), eje: $('#redEje').value,
+    giro: (+$('#redGiro').value || 0) * Math.PI / 180, cuadro: $('#redCuadro').checked, tapas: $('#redTapas').checked, m: matAct});
+  seleccionarResultado(r.verts, r.caras); reconstruir(); pedir();
+}
+function crearRedondo(o) {
+  const [A, U] = ejeRed(o.eje), Rv = new V3().crossVectors(U, A), c = o.c, b0 = M.v.length, f0 = M.f.length;
+  const dir = t => U.clone().multiplyScalar(Math.cos(t)).addScaledVector(Rv, Math.sin(t));
+  const tan = t => U.clone().multiplyScalar(-Math.sin(t)).addScaledVector(Rv, Math.cos(t));
+  const entero = o.pct >= .999, paso = 2 * Math.PI / o.lados, total = entero ? 2 * Math.PI : 2 * Math.PI * o.pct;
+  const t0 = o.giro - total / 2, t1 = t0 + total;
+  // ángulos de los vértices del polígono
+  const pol = []; for (let k = 0; t0 + k * paso < t1 - 1e-6; k++) pol.push(t0 + k * paso);
+  if (!entero) pol.push(t1);
+  // ángulos de los rayos: el polígono y, con borde recto, las esquinas del cuadrado
+  let ang = pol.slice();
+  if (o.tipo === 'arco' && o.cuadro) {
+    for (let q = -8; q <= 8; q++) { const t = Math.PI / 4 + q * Math.PI / 2; if (t > t0 + 1e-4 && t < t1 - 1e-4 && !ang.some(a => Math.abs(a - t) < 1e-4)) ang.push(t); }
+    ang.sort((a, b) => a - b);
+  }
+  // punto del polígono interior en la dirección t (sobre la arista si t no es un vértice)
+  const enPol = (t, r) => {
+    let k = pol.findIndex((a, j) => j < pol.length - 1 && t >= a - 1e-9 && t <= pol[j + 1] + 1e-9);
+    if (k < 0) return dir(t).multiplyScalar(r);
+    const a = dir(pol[k]).multiplyScalar(r), bb = dir(pol[k + 1]).multiplyScalar(r), d = dir(t), e = bb.clone().sub(a);
+    const den = d.clone().cross(e).dot(A); if (Math.abs(den) < 1e-9) return a;
+    const s = a.clone().cross(e).dot(A) / den; return d.multiplyScalar(s);
+  };
+  const add = p => { M.v.push([p.x, p.y, p.z, 1, 1, 1, 0, 1, 1, 1]); return M.v.length - 1; };
+  const cara4 = (idx, fuera) => {
+    const ps = idx.map(P), n = new V3();
+    for (let k = 0; k < ps.length; k++) { const a = ps[k], bb = ps[(k + 1) % ps.length]; n.x += (a.y - bb.y) * (a.z + bb.z); n.y += (a.z - bb.z) * (a.x + bb.x); n.z += (a.x - bb.x) * (a.y + bb.y); }
+    if (n.dot(fuera) < 0) idx.reverse();
+    M.f.push(cara(idx, o.m));
+  };
+  const nA = ang.length, cerrado = entero, segs = cerrado ? nA : nA - 1, sig = j => (j + 1) % nA;
+  const medio = j => { const a = ang[j], bb = cerrado && j === nA - 1 ? ang[0] + 2 * Math.PI : ang[j + 1]; return (a + bb) / 2; };
+  if (o.tipo === 'arco') {
+    const ri = o.radio, ro = o.radio + o.grosor, h = o.fondo / 2, F = [], B = [];
+    ang.forEach(t => {
+      const pi = enPol(t, ri), d = dir(t);
+      const po = o.cuadro ? d.clone().multiplyScalar(ro / Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t)))) : enPol(t, ro);
+      F.push([add(c.clone().add(pi).addScaledVector(A, h)), add(c.clone().add(po).addScaledVector(A, h))]);
+      B.push([add(c.clone().add(pi).addScaledVector(A, -h)), add(c.clone().add(po).addScaledVector(A, -h))]);
+    });
+    for (let j = 0; j < segs; j++) {
+      const k = sig(j), rm = dir(medio(j));
+      cara4([F[j][1], F[k][1], F[k][0], F[j][0]], A);
+      cara4([B[j][0], B[k][0], B[k][1], B[j][1]], A.clone().negate());
+      cara4([F[j][1], B[j][1], B[k][1], F[k][1]], rm);
+      cara4([F[j][0], F[k][0], B[k][0], B[j][0]], rm.clone().negate());
+    }
+    if (!cerrado) {
+      cara4([F[0][0], F[0][1], B[0][1], B[0][0]], tan(ang[0]).negate());
+      const z = nA - 1; cara4([F[z][0], B[z][0], B[z][1], F[z][1]], tan(ang[z]));
+    }
+  } else {
+    const r = o.radio, abajo = [], arriba = [];
+    ang.forEach(t => { const p = enPol(t, r); abajo.push(add(c.clone().add(p))); arriba.push(add(c.clone().add(p).addScaledVector(A, o.fondo))); });
+    for (let j = 0; j < segs; j++) { const k = sig(j); cara4([abajo[j], abajo[k], arriba[k], arriba[j]], dir(medio(j))); }
+    if (!cerrado) {
+      const ca = add(c), cb = add(c.clone().addScaledVector(A, o.fondo)), z = nA - 1;
+      cara4([ca, abajo[0], arriba[0], cb], tan(ang[0]).negate());
+      cara4([ca, cb, arriba[z], abajo[z]], tan(ang[z]));
+      if (o.tapas) { cara4([ca, ...abajo], A.clone().negate()); cara4([cb, ...arriba], A); }
+    } else if (o.tapas) { cara4(abajo.slice(), A.clone().negate()); cara4(arriba.slice(), A); }
+  }
+  return {verts: [...Array(M.v.length - b0).keys()].map(k => b0 + k), caras: [...Array(M.f.length - f0).keys()].map(k => f0 + k)};
+}
+$$('#panelRed input, #panelRed select').forEach(el => el.addEventListener('input', previaRedondo));
+$('#redOk').onclick = () => cerrarRedondo(true);
+$('#redNo').onclick = () => cerrarRedondo(false);
+
 function tamPincel(f) {
   const el = $('#pRadio'); el.value = +Math.max(.1, Math.min(50, (+el.value || 1.5) * f)).toFixed(2);
   aviso(`Pincel: ${el.value} m`); pedir();
@@ -9961,6 +10106,8 @@ const ops = {
   pegar() { colocarPaquete(portapapeles, 'Pegar'); },
   cubo() { const s = paso() * 2, c = centroSel(); op(() => { const v = addBox(new V3(c.x, c.y + s / 2, c.z), new V3(s, s, s), matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(-6)); }); },
   plano() { const s = paso() * 8; op(() => { const v = addPlano(centroSel(), s, s, matAct); seleccionarResultado(v, [M.f.length - 1]); }); },
+  arco() { abrirRedondo('arco'); },
+  columna() { abrirRedondo('columna'); },
   cil() { const s = paso(), c = centroSel(); op(() => { const v = addCil(c, s / 2, s * 3, 8, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(-10)); }); },
   escalera() { const s = paso(), c = centroSel(); op(() => { const n0 = M.f.length; const v = addEscalera(c, s * 2, s / 4, s / 2, 6, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(n0)); }); },
   cara() {
@@ -10064,7 +10211,10 @@ const TECLAS_MOV = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
 addEventListener('blur', () => mueve.clear());
 addEventListener('keydown', e => {
   actTeclas(e);
+  if (red.abierto && e.key === 'Enter') { e.preventDefault(); cerrarRedondo(true); return; }
+  if (red.abierto && e.key === 'Escape') { e.preventDefault(); cerrarRedondo(false); return; }
   if (e.target.closest && e.target.closest('input,textarea,select')) return;
+  if (red.abierto && !(TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { e.preventDefault(); return; }
   if (e.key === 'F5') { e.preventDefault(); entrarPaseo(); return; }
   if (paseo.on) {
     if (TECLAS_MOV.includes(e.code)) mueve.add(e.code);
@@ -10656,7 +10806,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
