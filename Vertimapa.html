@@ -38,6 +38,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #ayudaCtx b{color:var(--sel)}
 #toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#000d;color:#fff;padding:6px 12px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
 #toast.ver{opacity:1}
+#pip{position:absolute;right:10px;bottom:10px;width:320px;display:none;pointer-events:none;z-index:4}
+#pip.ver{display:block}
+#pipBar{pointer-events:auto;display:flex;gap:4px;align-items:center;background:#000c;padding:3px 5px;border-radius:6px 6px 0 0;font-size:12px}
+#pipBar select{flex:1;min-width:0;font-size:12px;padding:1px 3px}
+#pipBar button{padding:1px 7px}
+#pipCaja{height:240px;border:2px solid #ff963c;border-top:0;box-sizing:border-box}
 #panelRed{position:absolute;right:10px;top:10px;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none;font-size:13px;box-shadow:0 6px 24px #0008;z-index:5}
 #panelRed.ver{display:block}
 #panelRed h3{margin:0 0 8px;font-size:14px}
@@ -116,6 +122,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button id="bUndo" title="Ctrl+Z">↶ Deshacer</button>
   <button id="bRedo" title="Ctrl+Y">↷</button>
   <span class="sep"></span>
+ <button id="bCamara" title="Pone una cámara fija del survival horror donde estás mirando y enseña abajo a la derecha lo que ve">+ Cámara</button>
   <button id="bPersonaje" title="Pone el personaje del survival horror (1,8 m) para ver las proporciones. Arrástralo para moverlo; R lo gira mientras lo arrastras">Personaje</button>
   <span class="esp"></span>
   <span id="auto"><i></i><span id="autoTxt">Autoguardado activo</span></span>
@@ -167,6 +174,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <canvas id="ov"></canvas>
   <div id="ayudaCtx"></div>
   <div id="toast"></div>
+  <div id="pip"><div id="pipBar"><span>🎥</span><select id="pipSel" title="Cámara que se ve en el recuadro"></select><button id="pipTam" title="Recuadro grande o pequeño">⤢</button><button id="pipX" title="Cerrar el recuadro (se vuelve a abrir desde el botón Cámara)">×</button></div><div id="pipCaja"></div></div>
   <div id="panelRed">
     <h3 id="redTitulo">Arco</h3>
     <div class="fila">Tipo <select id="redTipo"><option value="arco">Arco</option><option value="columna">Columna</option></select></div>
@@ -13471,7 +13479,7 @@ function bucle(t) {
       sucio = true;
     }
   }
-  if (sucio) { sucio = false; ren.render(escena, cam); dibujar(); }
+  if (sucio) { sucio = false; ren.render(escena, cam); renderPip(); dibujar(); }
   requestAnimationFrame(bucle);
 }
 function redimensionar() {
@@ -14575,12 +14583,53 @@ function nuevaMarca(tipo) {
 $('#kSpawn').onclick = () => nuevaMarca('spawn');
 $('#kCam').onclick = () => nuevaMarca('camara');
 $('#kPunto').onclick = () => nuevaMarca('punto');
+// ================================================================ recuadro con lo que ve una cámara fija
+var pip = {idx: -1, grande: false, cam: new THREE.PerspectiveCamera(60, 4 / 3, 0.05, 3000)};
+try { pip.grande = localStorage.getItem('vertimapa_pip_grande') === '1'; } catch (e) {}
+function camarasMarcas() { return M.marcas.map((m, k) => [m, k]).filter(([m]) => m.tipo === 'camara'); }
+function refrescarPip() {
+  const cams = camarasMarcas(), sel = $('#pipSel');
+  if (!cams.some(([, k]) => k === pip.idx)) pip.idx = -1;
+  sel.textContent = '';
+  cams.forEach(([m, k]) => { const o = document.createElement('option'); o.value = k; o.textContent = m.nombre + (m.gira ? ' (sigue)' : ''); sel.append(o); });
+  if (pip.idx >= 0) sel.value = pip.idx;
+  $('#pip').classList.toggle('ver', pip.idx >= 0);
+  const w = pip.grande ? 480 : 320; $('#pip').style.width = w + 'px'; $('#pipCaja').style.height = (w * 3 / 4) + 'px';
+  pedir();
+}
+function mostrarPip(k) { pip.idx = k; refrescarPip(); }
+function renderPip() {
+  const mk = M.marcas[pip.idx];
+  if (!mk || mk.tipo !== 'camara' || paseo.on) return;
+  const w = pip.grande ? 480 : 320, h = w * 3 / 4 - 2, x = W - 10 - w + 2, y = 10;
+  if (W < w + 40 || H < h + 60) return;
+  const c = pip.cam, p = new V3(...mk.p);
+  c.fov = mk.fov || 60; c.aspect = (w - 4) / h; c.updateProjectionMatrix(); c.position.copy(p);
+  // las que siguen al jugador miran al personaje si está puesto, como en el juego
+  if (mk.gira && pj.obj) c.lookAt(pj.obj.position.clone().add(new V3(0, 1.2, 0))); else c.lookAt(new V3(...mk.t));
+  c.updateMatrixWorld();
+  const rv = rejilla ? rejilla.visible : false; if (rejilla) rejilla.visible = false;
+  // como en el juego: sin caras de espaldas (salvo las de doble cara)
+  const mats = [].concat(malla.material), lados = mats.map(m => m.side);
+  mats.forEach((m, i) => { const s = M.mats[i]; m.side = s && s.doble ? THREE.DoubleSide : THREE.FrontSide; });
+  ren.setScissorTest(true); ren.setViewport(x, y, w - 4, h); ren.setScissor(x, y, w - 4, h);
+  ren.clear(); ren.render(escena, c);
+  ren.setScissorTest(false); ren.setViewport(0, 0, W, H);
+  if (rejilla) rejilla.visible = rv;
+  mats.forEach((m, i) => m.side = lados[i]);
+}
+$('#pipSel').onchange = () => mostrarPip(+$('#pipSel').value);
+$('#pipX').onclick = () => mostrarPip(-1);
+$('#pipTam').onclick = () => { pip.grande = !pip.grande; try { localStorage.setItem('vertimapa_pip_grande', pip.grande ? '1' : '0'); } catch (e) {} refrescarPip(); };
+$('#bCamara').onclick = () => { nuevaMarca('camara'); mostrarPip(M.marcas.length - 1); aviso('Cámara puesta donde mirabas. Abajo a la derecha ves lo que ve; ajústala en Capas → Marcadores'); };
+
 function verCamara(mk) {
   const p = new V3(...mk.p), t = new V3(...mk.t), d = p.clone().sub(t), dist = d.length();
   orb.t.copy(t); orb.d = Math.max(.5, dist); orb.yaw = Math.atan2(d.x, d.z); orb.pitch = Math.asin(Math.max(-1, Math.min(1, d.y / dist)));
   colocarCam(); pedir();
 }
 function pintarMarcas() {
+  if (pip) refrescarPip();
   const cont = $('#marcas'); if (!cont) return; cont.textContent = '';
   M.marcas.forEach((mk, k) => {
     const d = document.createElement('div'); d.className = 'marca';
@@ -14593,6 +14642,7 @@ function pintarMarcas() {
     const btn = (txt, fn, tip) => { const e = document.createElement('button'); e.textContent = txt; e.title = tip || ''; e.onclick = () => { fn(); autoguardar(); pintarMarcas(); pedir(); }; fila.append(e); };
     if (mk.tipo === 'camara') {
       btn('Ver', () => verCamara(mk), 'Pone la vista desde esta cámara');
+      btn('Recuadro', () => mostrarPip(k), 'Enseña lo que ve esta cámara abajo a la derecha');
       btn('Desde la vista', () => { mk.p = cam.position.toArray().map(r2); mk.t = orb.t.toArray().map(r2); }, 'Coloca la cámara donde estás mirando ahora');
       btn('Zona = selección', () => { const idx = indicesSel(); if (!idx.length) return aviso('Selecciona el suelo de la zona'); const bx = new THREE.Box3(); idx.forEach(i => bx.expandByPoint(P(i))); const c = bx.getCenter(new V3()), s = bx.getSize(new V3()); mk.zona = [r2(Math.max(1, s.x)), r2(Math.max(3, s.y)), r2(Math.max(1, s.z))]; mk.c = [r2(c.x), r2(bx.min.y + mk.zona[1] / 2), r2(c.z)]; }, 'Ajusta la zona que activa la cámara a lo seleccionado');
       const g = document.createElement('label'); g.style.cssText = 'display:flex;align-items:center;gap:3px;font-size:11px;color:var(--dim)';
@@ -14764,7 +14814,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

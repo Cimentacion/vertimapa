@@ -1,7 +1,7 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "archivo": "Vertimapa.html",
-  "sha256": "126fa994d8c7853acc54ac8930e5390911e1bfee0cea49f3e9797aa2d551c791",
+  "sha256": "db74f146776c81618912fbeac0ff8afb8f7e2b12a54dc6bc7eee2edebf110a32",
   "electron_min": "33.2.1",
-  "notas": "Botón Personaje: pone el personaje del survival horror a tamaño real. Arrástralo para moverlo y pulsa R mientras lo arrastras para girarlo."
+  "notas": "Botón + Cámara: pone una cámara fija donde miras y enseña abajo a la derecha lo que ve, con el personaje incluido."
 }
