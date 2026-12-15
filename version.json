@@ -1,7 +1,7 @@
 {
-  "version": "1.7.0",
+  "version": "1.7.1",
   "archivo": "Vertimapa.html",
-  "sha256": "a49976da6268fae8ac1916d25b345ef7d349f47a31ae0c685911c8b5b03d867c",
+  "sha256": "59401c1f2af24914e8d978a0cf1c36d8eb66243de8203a6c1bebfd71fc600089",
   "electron_min": "33.2.1",
-  "notas": "Agua del juego: marca un material como \"Agua del juego (vista previa)\" y se ve con el shader de agua del survival horror, con ondas, espuma en los bordes y transparencia según la profundidad."
+  "notas": "Ya no deja hacer una cara encima de otra. Botón nuevo \"Quitar caras repetidas\" para limpiar las que ya tengas."
 }

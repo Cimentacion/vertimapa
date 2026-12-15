@@ -141,6 +141,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <h4>Seleccionar</h4>
   <button data-op="todo">Todo / nada <kbd>Ctrl A</kbd></button>
   <button data-op="pieza">Pieza conectada <kbd>L</kbd></button>
+  <button data-op="repetidas" title="Borra las caras que pisan a otra en el mismo sitio (se queda la que se hizo primero)">Quitar caras repetidas</button>
   <button data-op="invsel">Invertir selección <kbd>Ctrl I</kbd></button>
   <h4>Transformar</h4>
   <button data-op="mover">Mover <kbd>G</kbd></button>
@@ -13227,6 +13228,33 @@ function addEscalera(c, ancho, alto, fondo, n, m) {
   for (let k = 0; k < n; k++) { const h = alto * (k + 1); r.push(...addBox(new V3(c.x, c.y + h / 2, c.z - fondo * k - fondo / 2), new V3(ancho, h, fondo), m)); }
   return r;
 }
+// ¿Hay ya una cara en el mismo plano que pise a la que forman estos puntos?
+function normalPts(ps) { const n = new V3(); for (let k = 0; k < ps.length; k++) { const a = ps[k], b = ps[(k + 1) % ps.length]; n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y); } return n.normalize(); }
+function dentroPoli(q, ps, n) {   // punto dentro de un polígono (en abanico) del mismo plano, con un pequeño margen hacia dentro
+  for (let t = 1; t < ps.length - 1; t++) {
+    const a = ps[0], b = ps[t], c = ps[t + 1]; let ok = true;
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) if (new V3().subVectors(v, u).cross(new V3().subVectors(q, u)).dot(n) < -1e-6) { ok = false; break; }
+    if (ok) return true;
+  }
+  return false;
+}
+function muestras(ps) { const out = []; for (let t = 1; t < ps.length - 1; t++) out.push(ps[0].clone().add(ps[t]).add(ps[t + 1]).multiplyScalar(1 / 3)); return out; }
+// idx: al limpiar, los vértices de la cara; entonces una cara del revés solo cuenta si comparte 2 vértices o más
+// (así no se borra la base de una caja apoyada en el suelo)
+function solapa(ps, ignorar, idx) {
+  const n = normalPts(ps); if (!isFinite(n.x) || n.lengthSq() < .5) return -1;
+  const d = n.dot(ps[0]), mis = muestras(ps);
+  for (let fi = 0; fi < M.f.length; fi++) {
+    if (ignorar && ignorar.has(fi)) continue;
+    const f = M.f[fi], qs = f.i.map(P), m = normalPts(qs);
+    if (Math.abs(m.dot(n)) < .999) continue;
+    if (idx && m.dot(n) < 0 && f.i.filter(i => idx.includes(i)).length < 2) continue;
+    if (qs.some(q => Math.abs(n.dot(q) - d) > 1e-3)) continue;
+    const mm = m.dot(n) > 0 ? n : n.clone().negate();
+    if (mis.some(q => dentroPoli(q, qs, m)) || muestras(qs).some(q => dentroPoli(q, ps, mm))) return fi;
+  }
+  return -1;
+}
 function hacerCara(vis, desde, m) {
   if (vis.length < 3) return -1;
   const idx = vis.slice();
@@ -13770,6 +13798,7 @@ function clicDib() {
 }
 function cerrarDib() {
   if (dib.pts.length < 3) return aviso('Hacen falta 3 puntos o más');
+  if (solapa(dib.pts.map(q => q.p)) >= 0) { dib.pts = []; pedir(); return aviso('Ahí ya hay una cara: no la creo. Si se ve en rojo, es que mira al revés: selecciónala y pulsa I'); }
   const pts = dib.pts.slice(); dib.pts = [];
   op(() => {
     const idx = pts.map(q => { if (q.vi >= 0 && q.vi < M.v.length) return q.vi; const e = vertEn(q.p); return e >= 0 ? e : nuevoV(q.p); });
@@ -14119,6 +14148,13 @@ const ops = {
   pegar() { colocarPaquete(portapapeles, 'Pegar'); },
   cubo() { const s = paso() * 2, c = centroSel(); op(() => { const v = addBox(new V3(c.x, c.y + s / 2, c.z), new V3(s, s, s), matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(-6)); }); },
   plano() { const s = paso() * 8; op(() => { const v = addPlano(centroSel(), s, s, matAct); seleccionarResultado(v, [M.f.length - 1]); }); },
+  repetidas() {
+    const quitar = new Set();
+    M.f.forEach((f, fi) => { if (!quitar.has(fi) && fi > 0) { const ign = new Set([fi, ...quitar]); for (let k = fi; k < M.f.length; k++) ign.add(k); if (solapa(f.i.map(P), ign, f.i) >= 0) quitar.add(fi); } });
+    if (!quitar.size) return aviso('No hay caras repetidas');
+    op(() => { borrarCaras([...quitar]); selF = []; selV = []; });
+    aviso(quitar.size === 1 ? 'Quitada 1 cara repetida' : 'Quitadas ' + quitar.size + ' caras repetidas');
+  },
   arco() { abrirRedondo('arco'); },
   columna() { abrirRedondo('columna'); },
   cil() { const s = paso(), c = centroSel(); op(() => { const v = addCil(c, s / 2, s * 3, 8, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(-10)); }); },
@@ -14126,6 +14162,7 @@ const ops = {
   cara() {
     if (modo === 'd') return cerrarDib();
     if (modo !== 'v' || selV.length < 3) return aviso('Selecciona 3 o más vértices en orden');
+    if (solapa(selV.map(P)) >= 0) return aviso('Ahí ya hay una cara: no la creo. Si se ve en rojo, es que mira al revés: selecciónala y pulsa I');
     op(() => { hacerCara(selV, cam.position, matAct); });
   },
   extruir() {
@@ -14910,7 +14947,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
