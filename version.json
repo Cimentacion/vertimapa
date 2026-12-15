@@ -1,7 +1,7 @@
 {
-  "version": "1.12.0",
+  "version": "1.12.1",
   "archivo": "Vertimapa.html",
-  "sha256": "7bb344f55839e863d7b6dfa0aebb8f5a5d7fbea5b38db3e1f9cc7f2de513fc08",
+  "sha256": "50a88d6a7943ac5b710bd99f2af8155cf822e10d0343261437514b033800e657",
   "electron_min": "33.2.1",
-  "notas": "Herramientas nuevas en Crear: Escalera (recta o curva, con rampa invisible para Godot), Barandilla, Tubería y Repetir / espejo (en fila, en círculo o reflejado)."
+  "notas": "Tubería: sombreado automático con vertex colors. Eliges de dónde viene la luz (el sol del mapa, arriba, desde tu vista, a tu izquierda o derecha, o un eje) y cuánto se oscurece el lado contrario."
 }

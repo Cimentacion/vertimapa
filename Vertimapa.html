@@ -14332,6 +14332,14 @@ function grupoRampas() {
   if (k < 0) { M.grupos.push({...GRUPO('Rampas'), soloColision: true, visible: false}); k = M.grupos.length - 1; pintarCapas(); }
   return k;
 }
+// Dirección hacia la luz para el sombreado automático
+function dirLuzHerr(v, c) {
+  if (v === 'sol') { const az = M.luz.az * Math.PI / 180, el = Math.max(1, M.luz.el) * Math.PI / 180; return new V3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize(); }
+  if (v === 'arriba') return Y.clone();
+  if (v === 'camara') return c.haciaCam.clone().normalize();
+  if (v === 'camIzq' || v === 'camDer') return c.der.clone().multiplyScalar(v === 'camIzq' ? -1 : 1).add(Y).add(c.haciaCam.clone().multiplyScalar(.5)).normalize();
+  const d = new V3(); d[v[1]] = v[0] === '+' ? 1 : -1; return d.add(Y.clone().multiplyScalar(.4)).normalize();
+}
 const DIRS = [['camara', 'Hacia donde miras'], ['+x', '+X'], ['-x', '−X'], ['+z', '+Z'], ['-z', '−Z']];
 const dirDe = (v, ctx) => v === 'camara' ? ctx.dir.clone() : new V3(v[1] === 'x' ? (v[0] === '+' ? 1 : -1) : 0, 0, v[1] === 'z' ? (v[0] === '+' ? 1 : -1) : 0);
 
@@ -14427,9 +14435,13 @@ const HERR = {
       {id: 'tapas', txt: 'Tapar los extremos', tipo: 'chk', v: true},
       {id: 'separar', txt: 'Separar del recorrido (m)', tipo: 'num', v: 0, paso: .05},
       {id: 'sepDir', txt: 'Hacia', tipo: 'sel', v: 'y', ops: [['y', 'Arriba'], ['camara', 'La cámara']], solo: o => o.separar !== 0},
+      {id: 'sombra', txt: 'Sombreado automático', tipo: 'chk', v: true},
+      {id: 'luzDe', txt: 'La luz viene de', tipo: 'sel', v: 'sol', ops: [['sol', 'El sol del mapa'], ['arriba', 'Arriba'], ['camara', 'Donde estás tú'], ['camIzq', 'Arriba a tu izquierda'], ['camDer', 'Arriba a tu derecha'], ['+x', '+X'], ['-x', '−X'], ['+z', '+Z'], ['-z', '−Z']], solo: o => o.sombra},
+      {id: 'oscuro', txt: 'Lado oscuro (0 negro, 1 sin sombra)', tipo: 'num', v: .35, paso: .05, min: 0, max: 1, solo: o => o.sombra},
+      {id: 'brillo', txt: 'Brillo de la luz', tipo: 'chk', v: true, solo: o => o.sombra},
     ],
     nota: 'Recorrido: vértices seleccionados en orden (Mayús+clic) o puntos marcados en Dibujar. En los codos se corta en inglete.',
-    ctx() { const r = rutaSel(); if (typeof r === 'string') return r; const fw = new V3(); cam.getWorldDirection(fw); return {ruta: r, haciaCam: fw.negate()}; },
+    ctx() { const r = rutaSel(); if (typeof r === 'string') return r; const fw = new V3(); cam.getWorldDirection(fw); return {ruta: r, haciaCam: fw.negate(), der: new V3().setFromMatrixColumn(cam.matrixWorld, 0)}; },
     crear(o, c) {
       const desp = o.sepDir === 'camara' ? c.haciaCam.clone().multiplyScalar(o.separar) : Y.clone().multiplyScalar(o.separar);
       const r = c.ruta.map(p => p.clone().add(desp)).filter((p, k, a) => k === 0 || p.distanceTo(a[k - 1]) > 1e-4);
@@ -14437,7 +14449,7 @@ const HERR = {
       const n = Math.max(3, Math.round(o.lados)), segs = r.slice(1).map((p, k) => p.clone().sub(r[k]).normalize());
       // marco inicial y transporte paralelo por los tramos
       let nr = new V3().crossVectors(segs[0], Math.abs(segs[0].y) > .9 ? new V3(1, 0, 0) : Y).normalize();
-      const anillos = [];
+      const anillos = [], normales = new Map();
       for (let k = 0; k < r.length; k++) {
         const din = segs[Math.max(0, k - 1)], dout = segs[Math.min(segs.length - 1, k)];
         if (k > 0 && k < r.length) { const q = new THREE.Quaternion().setFromUnitVectors(segs[Math.max(0, k - 2)] || din, din); if (k > 1) nr.applyQuaternion(q); }
@@ -14447,7 +14459,7 @@ const HERR = {
           const ang = j / n * Math.PI * 2, off = nr.clone().multiplyScalar(Math.cos(ang) * o.radio).addScaledVector(bn, Math.sin(ang) * o.radio);
           const q = r[k].clone().add(off), den = din.dot(t);
           if (k > 0 && k < r.length - 1 && Math.abs(den) > .05) q.addScaledVector(din, -off.dot(t) / den);   // inglete
-          anillo.push(nuevoV(q));
+          const vi = nuevoV(q); normales.set(vi, off.clone().normalize()); anillo.push(vi);
         }
         anillos.push(anillo);
       }
@@ -14458,6 +14470,13 @@ const HERR = {
         caras.push(caraHacia(idx, cm.sub(eje), matAct));
       }
       if (o.tapas) { caras.push(caraHacia(anillos[0].slice(), segs[0].clone().negate(), matAct)); caras.push(caraHacia(anillos[anillos.length - 1].slice(), segs[segs.length - 1], matAct)); }
+      if (o.sombra) {   // vertex color: claro donde da la luz, oscuro en la cara contraria
+        const L = dirLuzHerr(o.luzDe, c);
+        normales.forEach((n, vi) => {
+          const d = Math.max(0, n.dot(L)), k = o.oscuro + (1 - o.oscuro) * (o.brillo ? Math.pow(d, .8) : d);
+          M.v[vi][3] = M.v[vi][4] = M.v[vi][5] = +Math.min(1, k).toFixed(3);
+        });
+      }
       return {verts: anillos.flat(), caras};
     }
   },
@@ -15583,7 +15602,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.12.0';
+const VERSION = '1.12.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
