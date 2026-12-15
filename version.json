@@ -1,7 +1,7 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "archivo": "Vertimapa.html",
-  "sha256": "db74f146776c81618912fbeac0ff8afb8f7e2b12a54dc6bc7eee2edebf110a32",
+  "sha256": "a49976da6268fae8ac1916d25b345ef7d349f47a31ae0c685911c8b5b03d867c",
   "electron_min": "33.2.1",
-  "notas": "Botón + Cámara: pone una cámara fija donde miras y enseña abajo a la derecha lo que ve, con el personaje incluido."
+  "notas": "Agua del juego: marca un material como \"Agua del juego (vista previa)\" y se ve con el shader de agua del survival horror, con ondas, espuma en los bordes y transparencia según la profundidad."
 }
