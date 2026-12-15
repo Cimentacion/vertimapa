@@ -137,6 +137,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <button id="m_d">Dibujar <kbd>3</kbd></button>
     <button id="m_p">Pincel <kbd>4</kbd></button>
   </div>
+  <div class="rej" style="margin-top:4px" title="Cómo dibuja el modo Dibujar"><button id="dPuntos" class="on" style="flex:1">Puntos</button><button id="dRect" style="flex:1">Rectángulo <kbd>C</kbd></button></div>
   <h4>Rejilla</h4>
   <div class="rej"><input id="snap" type="number" min="0" step="0.25" value="1" title="Tamaño de casilla en metros"><button id="bMedia" title="Media casilla (o mantén Mayús al mover)">½</button><button id="bCuarto" title="Cuarto de casilla">¼</button></div>
   <h4>Seleccionar</h4>
@@ -13655,15 +13656,62 @@ function seleccionarResultado(verts, caras) { if (modo === 'f') { selF = caras; 
 // ================================================================ historial y autoguardado
 const estado = () => JSON.stringify({v: M.v, f: M.f, marcas: M.marcas});
 function cargarEstado(s) { const o = JSON.parse(s); M.v = o.v; M.f = o.f; if (o.marcas) M.marcas = o.marcas; pintarMarcas(); }
-function confirmar(antes) { hist.push(antes); if (hist.length > 300) hist.shift(); fut.length = 0; tras(); }
+// El historial guarda solo lo que cambia en cada paso (no el mapa entero), así caben muchos pasos
+// y se puede guardar con el proyecto para deshacer aunque lo abras otro día.
+const MAX_HIST = 1000;
+const igualV = (a, b) => { if (!a || !b || a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false; return true; };
+const igualF = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const copia = x => JSON.parse(JSON.stringify(x));
+// Parche que lleva del estado actual (M) al estado "dst"
+function parcheHacia(dst) {
+  const lista = (d, c, igual) => { const out = []; for (let k = 0; k < d.length; k++) if (k >= c.length || !igual(d[k], c[k])) out.push([k, d[k]]); return {n: d.length, c: out}; };
+  return {v: lista(dst.v, M.v, igualV), f: lista(dst.f, M.f, igualF), m: igualF(dst.marcas, M.marcas) ? null : dst.marcas};
+}
+// Parche inverso (calculado antes de aplicar P)
+function inverso(P) {
+  const lado = (pp, arr) => { const ks = new Set(pp.c.map(([k]) => k)); for (let k = pp.n; k < arr.length; k++) ks.add(k); return {n: arr.length, c: [...ks].filter(k => k < arr.length).map(k => [k, copia(arr[k])])}; };
+  return {v: lado(P.v, M.v), f: lado(P.f, M.f), m: P.m ? copia(M.marcas) : null};
+}
+function aplicarParche(P) {
+  M.v.length = Math.min(M.v.length, P.v.n); P.v.c.forEach(([k, x]) => M.v[k] = copia(x)); M.v.length = P.v.n;
+  M.f.length = Math.min(M.f.length, P.f.n); P.f.c.forEach(([k, x]) => M.f[k] = copia(x)); M.f.length = P.f.n;
+  if (P.m) M.marcas = copia(P.m);
+  pintarMarcas();
+}
+function confirmar(antes) {
+  const P = parcheHacia(JSON.parse(antes));
+  if (P.v.c.length || P.f.c.length || P.m || P.v.n !== M.v.length || P.f.n !== M.f.length) { hist.push(P); if (hist.length > MAX_HIST) hist.shift(); fut.length = 0; }
+  tras(); guardarHistorialPronto();
+}
 function tras() { ajustarSel(); reconstruir(); refrescarUV(); autoguardar(); }
 function op(fn) { const antes = estado(); if (fn() === false) return; confirmar(antes); }
-function deshacer() { if (grab.on) return cancelarGrab(); if (!hist.length) return aviso('Nada que deshacer'); fut.push(estado()); cargarEstado(hist.pop()); tras(); }
-function rehacer() { if (!fut.length) return; hist.push(estado()); cargarEstado(fut.pop()); tras(); }
+function deshacer() { if (grab.on) return cancelarGrab(); if (!hist.length) return aviso('Nada que deshacer'); const P = hist.pop(); fut.push(inverso(P)); aplicarParche(P); tras(); guardarHistorialPronto(); }
+function rehacer() { if (!fut.length) return aviso('Nada que rehacer'); const P = fut.pop(); hist.push(inverso(P)); aplicarParche(P); tras(); guardarHistorialPronto(); }
+// --- historial guardado: en el navegador (IndexedDB) para el autoguardado, y dentro del .json al Guardar
+function huella() { const s = estado(); let h = 2166136261; for (let k = 0; k < s.length; k += 7) h = Math.imul(h ^ s.charCodeAt(k), 16777619); return (h >>> 0).toString(36) + ':' + s.length; }
+function bd() { return new Promise((ok, mal) => { const r = indexedDB.open('vertimapa', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); }); }
+async function bdPon(k, v) { try { const d = await bd(); await new Promise(ok => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = ok; }); } catch (e) {} }
+async function bdLee(k) { try { const d = await bd(); return await new Promise(ok => { const r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); } catch (e) { return null; } }
+// Recorta los pasos más viejos si el historial pesa demasiado
+function historialRecortado(maxMB) {
+  let h = hist.slice(), f = fut.slice(), txt = JSON.stringify({h, f});
+  while (txt.length > maxMB * 1e6 && h.length) { h.splice(0, Math.max(1, Math.ceil(h.length / 10))); txt = JSON.stringify({h, f}); }
+  return {h, f};
+}
+let tHist = 0;
+function guardarHistorialPronto() { clearTimeout(tHist); tHist = setTimeout(() => bdPon('historial', {huella: huella(), ...historialRecortado(60)}), 1500); }
+function cargarHistorial(o) {
+  if (!o || !Array.isArray(o.h) || o.huella !== huella()) return false;
+  hist.length = 0; fut.length = 0; hist.push(...o.h); fut.push(...(o.f || [])); return true;
+}
 function ajustarSel() { selV = selV.filter(i => i < M.v.length); selF = selF.filter(i => i < M.f.length); }
 
 let tAuto = 0, tArchivo = 0, hGLB = null, hJSON = null;
-function proyectoJSON() { return JSON.stringify({app: 'vertimapa', version: 3, ...M}); }
+function proyectoJSON(conHistorial) {
+  const o = {app: 'vertimapa', version: 3, ...M};
+  if (conHistorial) o.historial = {huella: huella(), ...historialRecortado(25)};
+  return JSON.stringify(o);
+}
 function autoguardar() {
   $('#auto').classList.add('pend'); $('#autoTxt').textContent = 'Cambios sin guardar…';
   clearTimeout(tAuto);
@@ -13675,7 +13723,7 @@ function autoguardar() {
     if (hJSON) {
       clearTimeout(tArchivo);
       tArchivo = setTimeout(async () => {
-        try { await escribirEn(hJSON, new Blob([proyectoJSON()])); marcarGuardado(`Guardado en ${nombreDe(hJSON)} · ${hora}`); }
+        try { await escribirEn(hJSON, new Blob([proyectoJSON(true)])); marcarGuardado(`Guardado en ${nombreDe(hJSON)} · ${hora}`); }
         catch (err) { marcarGuardado(`Autoguardado en el navegador · ${hora}`); }
       }, 1200);
     } else marcarGuardado(ok ? `Autoguardado en el navegador · ${hora}` : 'Sin autoguardado: usa Guardar');
@@ -13790,8 +13838,25 @@ function anclaDib() {
 }
 function ponerPlano(ax, p) { $('#plano').value = ax; if (p) $('#planoOff').value = +p[ax].toFixed(4); $('#planoOff').step = paso(); dib.hover = hoverDib(raton.x, raton.y); pedir(); }
 function moverPlano(d) { const el = $('#planoOff'); el.value = +(+el.value + d * paso()).toFixed(4); dib.hover = hoverDib(raton.x, raton.y); pedir(); }
+let dibRect = false;
+function ponerRect(v) {
+  dibRect = v; $('#dRect').classList.toggle('on', v); $('#dPuntos').classList.toggle('on', !v);
+  dib.pts = []; if (modo !== 'd') setModo('d'); pedir(); aviso(v ? 'Rectángulo: clic en una esquina y clic en la opuesta' : 'Puntos: clic en cada esquina e Intro para cerrar');
+}
+// Las 4 esquinas del rectángulo entre dos puntos, dentro del plano de dibujo
+function esquinasRect(a, b) {
+  const ax = $('#plano').value, [u, w] = ax === 'y' ? ['x', 'z'] : ax === 'z' ? ['x', 'y'] : ['z', 'y'];
+  const q = (cu, cw) => { const p = a.clone(); p[u] = cu; p[w] = cw; return p; };
+  return [q(a[u], a[w]), q(b[u], a[w]), q(b[u], b[w]), q(a[u], b[w])];
+}
 function clicDib() {
   const h = dib.hover; if (!h) return;
+  if (dibRect) {
+    if (!dib.pts.length) { dib.pts.push({p: h.p.clone(), vi: h.vi}); pedir(); return; }
+    const es = esquinasRect(dib.pts[0].p, h.p);
+    if (es[0].distanceTo(es[1]) < 1e-4 || es[1].distanceTo(es[2]) < 1e-4) return aviso('El rectángulo no puede tener un lado de 0');
+    dib.pts = es.map(p => ({p, vi: -1})); return cerrarDib();
+  }
   const prim = dib.pts[0];
   if (prim && dib.pts.length >= 3 && prim.p.distanceTo(h.p) < 1e-4) return cerrarDib();
   const ult = dib.pts[dib.pts.length - 1];
@@ -14311,7 +14376,7 @@ addEventListener('keydown', e => {
       enter: cerrarDib, f: cerrarDib, backspace: () => { dib.pts.pop(); pedir(); }, escape: () => { dib.pts = []; pedir(); },
       tab: () => { const orden = ['y', 'z', 'x'], ax = orden[(orden.indexOf($('#plano').value) + 1) % 3]; ponerPlano(ax, anclaDib()); },
       x: () => ponerPlano('x', anclaDib()), y: () => ponerPlano('y', anclaDib()), z: () => ponerPlano('z', anclaDib()),
-      pageup: () => moverPlano(1), pagedown: () => moverPlano(-1), t: vistaPlano,
+      pageup: () => moverPlano(1), pagedown: () => moverPlano(-1), t: vistaPlano, c: () => ponerRect(!dibRect),
       h: () => { const vi = pickVert(raton.x, raton.y, 14); if (vi < 0) return aviso('Pon el ratón sobre un vértice'); ponerPlano($('#plano').value, P(vi)); }
     }[k];
     if (md) { e.preventDefault(); md(); return; }
@@ -14330,6 +14395,8 @@ addEventListener('keydown', e => {
 });
 $('#plano').onchange = () => ponerPlano($('#plano').value, anclaDib());
 $('#planoOff').oninput = () => { dib.hover = hoverDib(raton.x, raton.y); pedir(); };
+$('#dPuntos').onclick = () => ponerRect(false);
+$('#dRect').onclick = () => ponerRect(true);
 $('#bVistaPlano').onclick = () => { if (modo !== 'd') setModo('d'); vistaPlano(); };
 
 // ================================================================ dibujo superpuesto
@@ -14397,10 +14464,14 @@ function dibujarRejillaPuntos() {
     const a1 = pantalla(punto(k, -N)), a2 = pantalla(punto(k, N)); if (a1 && a2) linea(a1, a2, col, 1);
     const b1 = pantalla(punto(-N, k)), b2 = pantalla(punto(N, k)); if (b1 && b2) linea(b1, b2, col, 1);
   }
+  if (dibRect && dib.pts.length === 1 && dib.hover) {
+    const es = esquinasRect(dib.pts[0].p, dib.hover.p).map(pantalla);
+    if (!es.some(q => !q)) { poligono(es, 'rgba(255,194,61,.18)'); es.forEach((q, k) => linea(q, es[(k + 1) % 4], '#ffc23d', 2)); }
+  }
   const pts = dib.pts.map(q => pantalla(q.p));
   for (let k = 1; k < pts.length; k++) if (pts[k - 1] && pts[k]) linea(pts[k - 1], pts[k], '#ffc23d', 2.5);
   const hp = dib.hover && pantalla(dib.hover.p);
-  if (hp && pts.length && pts[pts.length - 1]) { ctx.setLineDash([5, 4]); linea(pts[pts.length - 1], hp, '#ffc23d', 1.5); ctx.setLineDash([]); }
+  if (hp && pts.length && pts[pts.length - 1] && !dibRect) { ctx.setLineDash([5, 4]); linea(pts[pts.length - 1], hp, '#ffc23d', 1.5); ctx.setLineDash([]); }
   pts.forEach((q, k) => { if (!q) return; ctx.fillStyle = k === 0 ? '#ff7a3d' : '#ffc23d'; ctx.beginPath(); ctx.arc(q.x, q.y, k === 0 ? 6 : 4.5, 0, 7); ctx.fill(); });
   if (hp) {
     if (Math.abs(dib.hover.p.y) > 1e-6) { const pie = pantalla(new V3(dib.hover.p.x, 0, dib.hover.p.z)); if (pie) { ctx.setLineDash([3, 3]); linea(hp, pie, 'rgba(255,255,255,.6)', 1); ctx.setLineDash([]); } }
@@ -14428,7 +14499,8 @@ function estadoTxt() {
     a = `<b>${grab.nombre}</b> · ${nEje} · Δ ${+grab.delta.x.toFixed(3)}, ${+grab.delta.y.toFixed(3)}, ${+grab.delta.z.toFixed(3)}${grab.iman >= 0 ? ' · <b>imán</b>' : ''} — clic confirma · Esc cancela · X Y Z C eje · escribe un número para mover exacto · Mayús ½ · Alt libre · N agarre · R girar`;
   } else if (modo === 'v') a = '<b>WASD</b> moverse · <b>clic der.</b> mirar · clic selecciona · arrastra para mover · <b>G</b> mover · <b>L</b> pieza · <b>Ctrl C / V</b> copiar y pegar';
   else if (modo === 'f') a = 'Clic selecciona cara · clic en una textura la aplica · <b>Alt+clic</b> copia textura · <b>I</b> voltear · <b>⇧I</b> hacia ti · <b>E</b> extruir · <b>L</b> pieza';
-  else if (modo === 'd') a = 'Clic en puntos para unirlos · <b>Intro</b> cierra · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano · <b>T</b> de frente · <b>B</b> arco en el último punto';
+  else if (modo === 'd' && dibRect) a = 'Clic en una esquina y clic en la opuesta · <b>C</b> vuelve a puntos · <b>Y Z X</b> plano · <b>Mayús</b> media casilla · <b>T</b> de frente';
+  else if (modo === 'd') a = 'Clic en puntos para unirlos · <b>C</b> rectángulo · <b>Intro</b> cierra · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano · <b>T</b> de frente · <b>B</b> arco en el último punto';
   else a = 'Arrastra para pintar · <b>[ ]</b> o <b>Mayús+rueda</b> tamaño del pincel · <b>Mayús</b> al pintar invierte · modo en Luz y color';
   const el = $('#ayudaCtx'); if (el.innerHTML !== a) el.innerHTML = a;
 }
@@ -15075,7 +15147,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -15106,7 +15178,7 @@ async function escribir(blob, nombre, tipos, handle, nuevo) {
   aviso('Descargado: ' + nombre); return null;
 }
 async function guardarProyecto() {
-  hJSON = await escribir(new Blob([proyectoJSON()], {type: 'application/json'}), 'mapa.json', tipoJSON, hJSON, false);
+  hJSON = await escribir(new Blob([proyectoJSON(true)], {type: 'application/json'}), 'mapa.json', tipoJSON, hJSON, false);
   if (hJSON) marcarGuardado(`Guardado en ${nombreDe(hJSON)} · se guardará solo`);
 }
 const sano = t => (t || 'mat').normalize('NFD').replace(/[^A-Za-z0-9]+/g, '').slice(0, 24) || 'mat';
@@ -15177,7 +15249,8 @@ async function leerArchivo(f, h) {
     hist.length = 0; fut.length = 0;
     M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas});
     hJSON = h; selV = []; selF = []; matAct = 0; aplicarAjustes(); reconstruir(); centrar(); autoguardar();
-    aviso('Abierto: ' + f.name);
+    const conHist = cargarHistorial(o.historial); guardarHistorialPronto();
+    aviso('Abierto: ' + f.name + (conHist ? ` · ${hist.length} pasos para deshacer` : ''));
   } catch (err) { aviso('No se pudo abrir: ' + err.message); }
 }
 function importarOBJ(txt) {
@@ -15193,8 +15266,8 @@ function importarOBJ(txt) {
 let confirmarNuevo = false;
 $('#bNuevo').onclick = () => {
   if (M.f.length && !confirmarNuevo) { confirmarNuevo = true; aviso('Pulsa Nuevo otra vez para empezar de cero (puedes deshacer)'); setTimeout(() => confirmarNuevo = false, 2500); return; }
-  confirmarNuevo = false; hist.push(estado()); fut.length = 0;
-  M.v = []; M.f = []; selV = []; selF = []; hJSON = null; hGLB = null; addPlano(new V3(), 16, 16, 0); tras();
+  confirmarNuevo = false; const antes = estado();
+  M.v = []; M.f = []; selV = []; selF = []; hJSON = null; hGLB = null; addPlano(new V3(), 16, 16, 0); confirmar(antes);
 };
 $('#bAbrir').onclick = abrir; $('#bGuardar').onclick = guardarProyecto;
 $('#bGLB').onclick = () => exportarGLB(false); $('#bGLBcomo').onclick = () => exportarGLB(true);
@@ -15207,8 +15280,9 @@ try { const g = JSON.parse(localStorage.getItem('vertimapa') || 'null'); if (g &
 M = migrar(M);
 if (!M.f.length && !M.v.length) { addPlano(new V3(), 12, 12, 0); addBox(new V3(0, 1, -3), new V3(6, 2, 1), 1); }
 aplicarAjustes(); pintarPiezas(); pintarPaleta(); colocarCam(); reconstruir(); requestAnimationFrame(bucle);
+bdLee('historial').then(o => { if (cargarHistorial(o)) aviso(`Puedes deshacer ${hist.length} pasos de la última vez`); });
 marcarGuardado(localStorage.getItem ? 'Autoguardado en el navegador' : 'Autoguardado activo');
-window.vertimapa = {get M() { return M; }, pj, juego, ops, glbBlob, setModo, hornear, sel: (v, f) => { selV = v || []; selF = f || []; refrescarUV(); pedir(); },
+window.vertimapa = {get M() { return M; }, get hist() { return hist; }, proyectoJSON, pj, juego, ops, glbBlob, setModo, hornear, sel: (v, f) => { selV = v || []; selF = f || []; refrescarUV(); pedir(); },
   cargarTex: (i, cual, url) => { M.mats[i][cual] = url; pintarLib(); reconstruir(); }, grab, raton: (x, y) => { raton = {x, y}; }, pant: (x, y, z) => pantalla(new V3(x, y, z)), nuevaMarca, entrarPaseo, salirPaseo, paseo, mueve, pintarCapas, camara: (x, y, z, d, yaw, pitch) => { orb.t.set(x, y, z); orb.d = d; orb.yaw = yaw; orb.pitch = pitch; colocarCam(); pedir(); }};
 }
 </script>

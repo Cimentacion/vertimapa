@@ -1,7 +1,7 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "archivo": "Vertimapa.html",
-  "sha256": "467a18459ae8fd5e08215cc778327d3da8e6f1893cb958cf1bc4be761a88c7dc",
+  "sha256": "ec78a6f80101638ce91c5441b9a493c595f966c5e99b2371f551ea4846e255cc",
   "electron_min": "33.2.1",
-  "notas": "Probar (tecla º): mueves al personaje como en el juego, con colisiones y rampas, y la vista salta entre tus cámaras fijas en 4:3. Controles relativos a la cámara, no de tanque."
+  "notas": "Dibujar rectángulos con dos clics (C). Deshacer y rehacer hasta 1000 pasos, y se conservan al cerrar el programa y dentro del .json guardado."
 }
