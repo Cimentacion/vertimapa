@@ -1,7 +1,7 @@
 {
-  "version": "1.9.0",
+  "version": "1.9.1",
   "archivo": "Vertimapa.html",
-  "sha256": "ec78a6f80101638ce91c5441b9a493c595f966c5e99b2371f551ea4846e255cc",
+  "sha256": "08160e79a9bd2c71cdf4544e4b774dc7a40beeb78fb82a849bdd3224fd4c75f5",
   "electron_min": "33.2.1",
-  "notas": "Dibujar rectángulos con dos clics (C). Deshacer y rehacer hasta 1000 pasos, y se conservan al cerrar el programa y dentro del .json guardado."
+  "notas": "Dibujar por Casillas: clic o arrastra y cada casilla de la rejilla se vuelve una cara. Ctrl borra."
 }

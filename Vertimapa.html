@@ -137,7 +137,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <button id="m_d">Dibujar <kbd>3</kbd></button>
     <button id="m_p">Pincel <kbd>4</kbd></button>
   </div>
-  <div class="rej" style="margin-top:4px" title="Cómo dibuja el modo Dibujar"><button id="dPuntos" class="on" style="flex:1">Puntos</button><button id="dRect" style="flex:1">Rectángulo <kbd>C</kbd></button></div>
+  <div class="rej" style="margin-top:4px" title="Cómo dibuja el modo Dibujar (C cambia)"><button id="dPuntos" class="on" style="flex:1" title="Clic en cada esquina e Intro">Puntos</button><button id="dRect" style="flex:1" title="Clic en una esquina y en la opuesta">Rect.</button><button id="dCasillas" style="flex:1" title="Pinta casillas de la rejilla: clic o arrastra. Ctrl borra">Casillas</button></div>
   <h4>Rejilla</h4>
   <div class="rej"><input id="snap" type="number" min="0" step="0.25" value="1" title="Tamaño de casilla en metros"><button id="bMedia" title="Media casilla (o mantén Mayús al mover)">½</button><button id="bCuarto" title="Cuarto de casilla">¼</button></div>
   <h4>Seleccionar</h4>
@@ -13838,10 +13838,40 @@ function anclaDib() {
 }
 function ponerPlano(ax, p) { $('#plano').value = ax; if (p) $('#planoOff').value = +p[ax].toFixed(4); $('#planoOff').step = paso(); dib.hover = hoverDib(raton.x, raton.y); pedir(); }
 function moverPlano(d) { const el = $('#planoOff'); el.value = +(+el.value + d * paso()).toFixed(4); dib.hover = hoverDib(raton.x, raton.y); pedir(); }
-let dibRect = false;
-function ponerRect(v) {
-  dibRect = v; $('#dRect').classList.toggle('on', v); $('#dPuntos').classList.toggle('on', !v);
-  dib.pts = []; if (modo !== 'd') setModo('d'); pedir(); aviso(v ? 'Rectángulo: clic en una esquina y clic en la opuesta' : 'Puntos: clic en cada esquina e Intro para cerrar');
+let dibRect = false, dibCasillas = false;
+function ponerForma(f) {
+  dibRect = f === 'rect'; dibCasillas = f === 'casillas';
+  $('#dRect').classList.toggle('on', dibRect); $('#dCasillas').classList.toggle('on', dibCasillas); $('#dPuntos').classList.toggle('on', f === 'puntos');
+  dib.pts = []; if (modo !== 'd') setModo('d'); pedir();
+  aviso({puntos: 'Puntos: clic en cada esquina e Intro para cerrar', rect: 'Rectángulo: clic en una esquina y clic en la opuesta', casillas: 'Casillas: clic o arrastra para pintar casillas de la rejilla · Ctrl borra'}[f]);
+}
+function ponerRect(v) { ponerForma(v ? 'rect' : 'puntos'); }
+function sigForma() { ponerForma(dibCasillas ? 'puntos' : dibRect ? 'casillas' : 'rect'); }
+// ---- casillas: cada clic pone una cara del tamaño de la casilla de la rejilla, en el plano de dibujo
+const pinta = {on: false, antes: null, hecho: false, borra: false, ult: ''};
+function celdaEn(x, y) {
+  const {ax, off, pl} = planoDib(), h = new V3();
+  if (!rayo(x, y).ray.intersectPlane(pl, h)) return null;
+  const s = paso() * (teclas.shift ? .5 : 1), [u, w] = ax === 'y' ? ['x', 'z'] : ax === 'z' ? ['x', 'y'] : ['z', 'y'];
+  const a = new V3(); a[ax] = off; a[u] = Math.floor(h[u] / s + 1e-6) * s; a[w] = Math.floor(h[w] / s + 1e-6) * s;
+  const b = a.clone(); b[u] += s; b[w] += s;
+  return esquinasRect(a, b);
+}
+function pintarCelda(x, y) {
+  const es = celdaEn(x, y); if (!es) return;
+  const clave = es[0].toArray().map(n => n.toFixed(3)).join(',') + (pinta.borra ? 'b' : '');
+  if (clave === pinta.ult) return; pinta.ult = clave;
+  const fi = solapa(es);
+  if (pinta.borra) {
+    if (fi < 0) return;
+    // solo borra si la cara es justo esa casilla
+    const c = es.reduce((s, p) => s.add(p), new V3()).multiplyScalar(.25), qs = M.f[fi].i.map(P);
+    if (qs.length !== 4 || qs.reduce((s, p) => s.add(p), new V3()).multiplyScalar(.25).distanceTo(c) > 1e-3) return;
+    borrarCaras([fi]); pinta.hecho = true; reconstruir(); return;
+  }
+  if (fi >= 0) return;
+  const idx = es.map(p => { const e = vertEn(p); return e >= 0 ? e : nuevoV(p); });
+  hacerCara(idx, cam.position, matAct); pinta.hecho = true; reconstruir();
 }
 // Las 4 esquinas del rectángulo entre dos puntos, dentro del plano de dibujo
 function esquinasRect(a, b) {
@@ -13888,7 +13918,7 @@ const pend = {on: false, x0: 0, y0: 0, ancla: -1, caja: false, x: 0, y: 0, resta
 const camMov = {tipo: null, x: 0, y: 0};
 const pincel = {activo: false, antes: null, pintado: false, punto: null, inv: false};
 let raton = {x: 0, y: 0};
-const actTeclas = e => { teclas.shift = e.shiftKey; teclas.alt = e.altKey; };
+const actTeclas = e => { const c = !!(e.ctrlKey || e.metaKey); if (c !== teclas.ctrl && modo === 'd') pedir(); teclas.shift = e.shiftKey; teclas.alt = e.altKey; teclas.ctrl = c; };
 
 gl.addEventListener('contextmenu', e => e.preventDefault());
 gl.addEventListener('pointerdown', e => {
@@ -13900,6 +13930,7 @@ gl.addEventListener('pointerdown', e => {
   if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; return; }
   if (e.button !== 0) return;
   if (tocaPersonaje(x, y)) { pj.arrastre = true; pj.dy = 0; gl.style.cursor = 'grabbing'; return; }
+  if (modo === 'd' && dibCasillas) { pinta.on = true; pinta.antes = estado(); pinta.hecho = false; pinta.borra = e.ctrlKey; pinta.ult = ''; pinta.px = x; pinta.py = y; pintarCelda(x, y); pedir(); return; }
   if (modo === 'd') { dib.hover = hoverDib(x, y); clicDib(); return; }
   if (modo === 'p') { pincel.activo = true; pincel.caras = new Set(); pincel.antes = estado(); pincel.pintado = false; pincel.inv = e.shiftKey; pintarEn(x, y); return; }
   if (e.detail === 2) { ops.pieza(true); return; }
@@ -13936,6 +13967,13 @@ gl.addEventListener('pointermove', e => {
   if (grab.on) { moverGrab(); return; }
   if (pj.arrastre) { moverPersonaje(x, y); return; }
   gl.style.cursor = tocaPersonaje(x, y) ? 'grab' : '';
+  if (modo === 'd' && dibCasillas) {
+    if (pinta.on) {   // pasa por todas las casillas aunque muevas el ratón deprisa
+      const n = Math.max(1, Math.ceil(Math.hypot(x - pinta.px, y - pinta.py) / 6));
+      for (let k = 1; k <= n; k++) pintarCelda(pinta.px + (x - pinta.px) * k / n, pinta.py + (y - pinta.py) * k / n);
+      pinta.px = x; pinta.py = y;
+    }
+    dib.hover = hoverDib(x, y); pedir(); return; }
   if (modo === 'd') { dib.hover = hoverDib(x, y); pedir(); return; }
   if (modo === 'p') { const h = pickCara(x, y); pincel.punto = h.fi >= 0 ? h.p : null; if (pincel.activo) pintarEn(x, y); pedir(); return; }
   if (!pend.on) { if (modo === 'f') { const h = pickCara(x, y).fi; if (h !== hoverF) { hoverF = h; pedir(); } } return; }
@@ -13950,6 +13988,7 @@ gl.addEventListener('pointerup', e => {
   if (grab.on && grab.drag) { confirmarGrab(); return; }
   if (pj.arrastre) { pj.arrastre = false; gl.style.cursor = 'grab'; guardarPersonaje(); return; }
   if (pincel.activo) { pincel.activo = false; if (pincel.pintado) confirmar(pincel.antes); return; }
+  if (pinta.on) { pinta.on = false; if (pinta.hecho) confirmar(pinta.antes); return; }
   if (pend.on && pend.caja) seleccionCaja();
   pend.on = false; refrescarUV(); pedir();
 });
@@ -14376,7 +14415,7 @@ addEventListener('keydown', e => {
       enter: cerrarDib, f: cerrarDib, backspace: () => { dib.pts.pop(); pedir(); }, escape: () => { dib.pts = []; pedir(); },
       tab: () => { const orden = ['y', 'z', 'x'], ax = orden[(orden.indexOf($('#plano').value) + 1) % 3]; ponerPlano(ax, anclaDib()); },
       x: () => ponerPlano('x', anclaDib()), y: () => ponerPlano('y', anclaDib()), z: () => ponerPlano('z', anclaDib()),
-      pageup: () => moverPlano(1), pagedown: () => moverPlano(-1), t: vistaPlano, c: () => ponerRect(!dibRect),
+      pageup: () => moverPlano(1), pagedown: () => moverPlano(-1), t: vistaPlano, c: sigForma,
       h: () => { const vi = pickVert(raton.x, raton.y, 14); if (vi < 0) return aviso('Pon el ratón sobre un vértice'); ponerPlano($('#plano').value, P(vi)); }
     }[k];
     if (md) { e.preventDefault(); md(); return; }
@@ -14397,6 +14436,7 @@ $('#plano').onchange = () => ponerPlano($('#plano').value, anclaDib());
 $('#planoOff').oninput = () => { dib.hover = hoverDib(raton.x, raton.y); pedir(); };
 $('#dPuntos').onclick = () => ponerRect(false);
 $('#dRect').onclick = () => ponerRect(true);
+$('#dCasillas').onclick = () => ponerForma('casillas');
 $('#bVistaPlano').onclick = () => { if (modo !== 'd') setModo('d'); vistaPlano(); };
 
 // ================================================================ dibujo superpuesto
@@ -14464,6 +14504,11 @@ function dibujarRejillaPuntos() {
     const a1 = pantalla(punto(k, -N)), a2 = pantalla(punto(k, N)); if (a1 && a2) linea(a1, a2, col, 1);
     const b1 = pantalla(punto(-N, k)), b2 = pantalla(punto(N, k)); if (b1 && b2) linea(b1, b2, col, 1);
   }
+  if (dibCasillas) {
+    const es = celdaEn(raton.x, raton.y), sp = es && es.map(pantalla);
+    if (sp && !sp.some(q => !q)) { const borra = teclas.ctrl; poligono(sp, borra ? 'rgba(255,80,80,.25)' : 'rgba(255,194,61,.25)'); sp.forEach((q, k) => linea(q, sp[(k + 1) % 4], borra ? '#ff5050' : '#ffc23d', 2)); }
+    return;
+  }
   if (dibRect && dib.pts.length === 1 && dib.hover) {
     const es = esquinasRect(dib.pts[0].p, dib.hover.p).map(pantalla);
     if (!es.some(q => !q)) { poligono(es, 'rgba(255,194,61,.18)'); es.forEach((q, k) => linea(q, es[(k + 1) % 4], '#ffc23d', 2)); }
@@ -14499,7 +14544,8 @@ function estadoTxt() {
     a = `<b>${grab.nombre}</b> · ${nEje} · Δ ${+grab.delta.x.toFixed(3)}, ${+grab.delta.y.toFixed(3)}, ${+grab.delta.z.toFixed(3)}${grab.iman >= 0 ? ' · <b>imán</b>' : ''} — clic confirma · Esc cancela · X Y Z C eje · escribe un número para mover exacto · Mayús ½ · Alt libre · N agarre · R girar`;
   } else if (modo === 'v') a = '<b>WASD</b> moverse · <b>clic der.</b> mirar · clic selecciona · arrastra para mover · <b>G</b> mover · <b>L</b> pieza · <b>Ctrl C / V</b> copiar y pegar';
   else if (modo === 'f') a = 'Clic selecciona cara · clic en una textura la aplica · <b>Alt+clic</b> copia textura · <b>I</b> voltear · <b>⇧I</b> hacia ti · <b>E</b> extruir · <b>L</b> pieza';
-  else if (modo === 'd' && dibRect) a = 'Clic en una esquina y clic en la opuesta · <b>C</b> vuelve a puntos · <b>Y Z X</b> plano · <b>Mayús</b> media casilla · <b>T</b> de frente';
+  else if (modo === 'd' && dibCasillas) a = 'Clic o arrastra para pintar casillas · <b>Ctrl</b> borra · <b>Mayús</b> media casilla · <b>C</b> cambia de forma · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano';
+  else if (modo === 'd' && dibRect) a = 'Clic en una esquina y clic en la opuesta · <b>C</b> cambia de forma · <b>Y Z X</b> plano · <b>Mayús</b> media casilla · <b>T</b> de frente';
   else if (modo === 'd') a = 'Clic en puntos para unirlos · <b>C</b> rectángulo · <b>Intro</b> cierra · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano · <b>T</b> de frente · <b>B</b> arco en el último punto';
   else a = 'Arrastra para pintar · <b>[ ]</b> o <b>Mayús+rueda</b> tamaño del pincel · <b>Mayús</b> al pintar invierte · modo en Luz y color';
   const el = $('#ayudaCtx'); if (el.innerHTML !== a) el.innerHTML = a;
@@ -15147,7 +15193,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
