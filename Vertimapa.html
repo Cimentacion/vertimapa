@@ -238,9 +238,10 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="botones" style="margin-top:4px"><button data-op="mez1">Mezcla → B</button><button data-op="mez0">Mezcla → A</button><button data-op="mezAltura">Degradado por altura</button></div>
       <h3 style="margin-top:12px">Pincel (modo 4)</h3>
       <div class="fila">Pinta <select id="pModo"><option value="c">Color</option><option value="m">Mezcla (hacia B)</option><option value="o">Oscurecer</option><option value="a">Aclarar</option><option value="b">Blanco (borrar color)</option></select></div>
+      <div class="fila">Pinta en <select id="pAlcance"><option value="r">Círculo (radio)</option><option value="c">Cara entera</option><option value="d">Cara entera, borde duro</option></select></div>
       <div class="fila">Radio (m) <input id="pRadio" type="number" min="0.1" step="0.25" value="1.5"></div>
       <div class="fila">Fuerza <input id="pFuerza" type="range" min="0.02" max="1" step="0.02" value="0.3"></div>
-      <p class="nota">Mayús mientras pintas invierte. En la paleta: clic elige el color, Mayús+clic lo aplica a la selección.</p>
+      <p class="nota"><b>Cara entera</b> pinta todo el cuadrado de una vez; el color se funde a medias con las caras vecinas porque comparten vértices. <b>Borde duro</b> separa la cara de sus vecinas para que el color acabe justo en su borde (al mover sus vértices con G, muévela entera). Mayús mientras pintas invierte. En la paleta: clic elige el color, Mayús+clic lo aplica a la selección.</p>
     </section>
     <section>
       <h3>Vista PS2</h3>
@@ -9806,7 +9807,7 @@ gl.addEventListener('pointerdown', e => {
   if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; return; }
   if (e.button !== 0) return;
   if (modo === 'd') { dib.hover = hoverDib(x, y); clicDib(); return; }
-  if (modo === 'p') { pincel.activo = true; pincel.antes = estado(); pincel.pintado = false; pincel.inv = e.shiftKey; pintarEn(x, y); return; }
+  if (modo === 'p') { pincel.activo = true; pincel.caras = new Set(); pincel.antes = estado(); pincel.pintado = false; pincel.inv = e.shiftKey; pintarEn(x, y); return; }
   if (e.detail === 2) { ops.pieza(true); return; }
   Object.assign(pend, {on: true, x0: x, y0: y, x, y, ancla: -1, caja: false, resta: e.ctrlKey || e.metaKey});
   if (modo === 'v') {
@@ -9873,18 +9874,36 @@ function seleccionCaja() {
 }
 
 // ================================================================ pincel
+function separarCara(fi) {
+  const f = M.f[fi], usados = new Map();
+  M.f.forEach((g, gi) => { if (gi !== fi) g.i.forEach(i => usados.set(i, true)); });
+  f.i = f.i.map(i => { if (!usados.has(i)) return i; M.v.push(M.v[i].slice()); return M.v.length - 1; });
+}
+function pintarVert(v, w, tipo, c) {
+  if (tipo === 'm') v[6] += ((pincel.inv ? 0 : 1) - v[6]) * w;
+  else if (tipo === 'o' || tipo === 'a') { const osc = (tipo === 'o') !== pincel.inv, t = osc ? 0 : 1; for (let k = 0; k < 3; k++) v[3 + k] += (t - v[3 + k]) * w * .5; }
+  else { const t = (tipo === 'b' || pincel.inv) ? [1, 1, 1] : [c.r, c.g, c.b]; for (let k = 0; k < 3; k++) v[3 + k] += (t[k] - v[3 + k]) * w; }
+}
 function pintarEn(x, y) {
   const h = pickCara(x, y); pincel.punto = h.fi >= 0 ? h.p : null;
   if (!pincel.punto) return;
   const r = Math.max(.05, +$('#pRadio').value || 1), fu = +$('#pFuerza').value, tipo = $('#pModo').value, c = new THREE.Color($('#vcol').value);
+  const alcance = $('#pAlcance').value;
+  if (alcance !== 'r') {
+    // cara entera: cada cara se pinta una sola vez por trazo; color y blanco a tope, el resto con la fuerza
+    if (pincel.caras && pincel.caras.has(h.fi)) return;
+    if (pincel.caras) pincel.caras.add(h.fi);
+    if (alcance === 'd') separarCara(h.fi);
+    const w = (tipo === 'c' || tipo === 'b') ? 1 : Math.max(fu, .2) * 2;
+    M.f[h.fi].i.forEach(i => pintarVert(M.v[i], Math.min(1, w), tipo, c));
+    pincel.pintado = true; reconstruir(); return;
+  }
   let toco = false;
   M.v.forEach(v => {
     const d = Math.hypot(v[0] - pincel.punto.x, v[1] - pincel.punto.y, v[2] - pincel.punto.z);
     if (d > r) return;
     const w = fu * (1 - d / r);
-    if (tipo === 'm') v[6] += ((pincel.inv ? 0 : 1) - v[6]) * w;
-    else if (tipo === 'o' || tipo === 'a') { const osc = (tipo === 'o') !== pincel.inv, t = osc ? 0 : 1; for (let k = 0; k < 3; k++) v[3 + k] += (t - v[3 + k]) * w * .5; }
-    else { const t = (tipo === 'b' || pincel.inv) ? [1, 1, 1] : [c.r, c.g, c.b]; for (let k = 0; k < 3; k++) v[3 + k] += (t[k] - v[3 + k]) * w; }
+    pintarVert(v, w, tipo, c);
     toco = true;
   });
   if (toco) { pincel.pintado = true; reconstruir(); }
@@ -10129,7 +10148,10 @@ function dibujar() {
     if (modo === 'v' && selV.length <= 12) { ctx.fillStyle = '#ffc23d'; selV.forEach((i, k) => { const s = sp[i]; if (s) ctx.fillText(String(k + 1), s.x + 6, s.y - 6); }); }
   }
   if (modo === 'd') dibujarRejillaPuntos();
-  if (modo === 'p' && pincel.punto) {
+  if (modo === 'p' && pincel.punto && $('#pAlcance').value !== 'r') {
+    const h = pickCara(raton.x, raton.y);
+    if (h.fi >= 0) { const pts = M.f[h.fi].i.map(i => pantalla(P(i))); poligono(pts, 'rgba(255,255,255,.18)'); if (!pts.some(q => !q)) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); pts.forEach((q, k) => k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.stroke(); } }
+  } else if (modo === 'p' && pincel.punto) {
     const c = pantalla(pincel.punto), der = new V3().setFromMatrixColumn(cam.matrixWorld, 0), e = pantalla(pincel.punto.clone().addScaledVector(der, +$('#pRadio').value || 1));
     if (c && e) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x, c.y, Math.hypot(e.x - c.x, e.y - c.y), 0, 7); ctx.stroke(); }
   }
@@ -10634,7 +10656,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
