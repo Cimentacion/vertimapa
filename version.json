@@ -1,7 +1,7 @@
 {
-  "version": "1.10.1",
+  "version": "1.11.0",
   "archivo": "Vertimapa.html",
-  "sha256": "1d950a9fb8b0b666d7662a654ba44dcb6929068397853734c14e733f82f0d17c",
+  "sha256": "e739c69030ea800d62332a003da36196d821e2acdde7b5d84f0f1c36c4c1a37a",
   "electron_min": "33.2.1",
-  "notas": "Botón \"+ Agua del juego\" en Texturas: crea el material de agua animada y se lo pone a las caras seleccionadas."
+  "notas": "Agua infinita: en Texturas, marca \"Agua infinita a\" y pon la altura. Un plano de agua animada sin fin, solo para ver (no se exporta)."
 }

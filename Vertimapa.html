@@ -226,6 +226,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="fila">Recorte alfa (rejas, plantas) <input id="mAlfa" type="checkbox"></div>
       <div class="fila">Doble cara <input id="mDoble" type="checkbox"></div>
       <div class="fila" title="Pinta estas caras con el shader de agua del survival horror (agua_ps2), con sus colores, ondas, espuma en los bordes y transparencia según la profundidad. Solo es la vista previa: en Godot el agua la pone el sistema de inundación">Agua del juego (vista previa) <input id="mAgua" type="checkbox"></div>
+      <div class="fila" style="margin-bottom:6px" title="Un plano de agua sin fin a la altura que digas, con el agua animada del juego. Es solo para ver: no se exporta (en Godot el agua la pone el sistema de inundación)"><label style="display:flex;align-items:center;gap:6px"><input id="marOn" type="checkbox"> Agua infinita a</label><span><input id="marY" type="number" step="0.25" value="0" style="width:64px"> m</span></div>
       <div class="botones"><button id="mAguaNueva" title="Material ya preparado con el agua animada del survival horror. Si tienes caras seleccionadas, se la pone">+ Agua del juego</button><button id="mNuevo">+ Color liso</button><button id="mBorrar">Borrar material</button></div>
       <p class="nota">Con textura B el material mezcla A→B según la mezcla pintada en los vértices (pestaña Luz y color). Clic derecho en A o B la quita.</p>
     </section>
@@ -13196,6 +13197,7 @@ function migrar(o) {
   o.grupos = (o.grupos && o.grupos.length ? o.grupos : [GRUPO('General')]).map(g => ({...GRUPO('Capa'), ...g}));
   o.f.forEach(f => { f.g = (f.g >= 0 && f.g < o.grupos.length) ? f.g : 0; });
   o.marcas = o.marcas || [];
+  o.mar = {on: false, y: 0, ...(o.mar || {})};
   return o;
 }
 function normalDe(idx) {
@@ -13523,6 +13525,18 @@ function pasadaAgua(camara, x, y, w, h, cual) {
   u.vp.value.set(x * pr, y * pr, bw, bh);
 }
 
+// ---- agua infinita: un plano enorme a la altura elegida (solo en el editor)
+let mar = null;
+function ponerMar() {
+  const on = !!(M.mar && M.mar.on);
+  if (!on) { if (mar) mar.visible = false; return; }
+  if (!mar) {
+    const g = new THREE.PlaneGeometry(6000, 6000, 1, 1); g.rotateX(-Math.PI / 2);
+    const n = g.attributes.position.count; g.setAttribute('vc', new THREE.BufferAttribute(new Float32Array(n * 4).fill(.8), 4));
+    mar = new THREE.Mesh(g, matAgua()); mar.frustumCulled = false; mar.renderOrder = 1; escena.add(mar);
+  }
+  mar.material = matAgua(); mar.visible = true; mar.position.y = +M.mar.y || 0;
+}
 function matVista(s) {
   if (s.agua) return matAgua();
   const c = new THREE.Color(s.color), xr = $('#xray').checked;
@@ -13578,7 +13592,8 @@ function reconstruir() {
   for (let i = 0; i < M.v.length; i++) if (!usado[i]) { vertVis[i] = 1; vertEdit[i] = 1; }
   const {g, tri} = geometria(false);
   malla.geometry.dispose(); malla.geometry = g; triCara = tri;
-  malla.material = M.mats.map(matVista); agua.hay = M.mats.some(s => s.agua) && M.f.some(f => M.mats[f.m] && M.mats[f.m].agua);
+  malla.material = M.mats.map(matVista); agua.hay = (M.mats.some(s => s.agua) && M.f.some(f => M.mats[f.m] && M.mats[f.m].agua)) || !!(M.mar && M.mar.on);
+  ponerMar();
   escena.background = new THREE.Color($('#vNiebla').checked ? $('#vNieblaCol').value : '#24272c');
   pedir();
 }
@@ -14688,6 +14703,9 @@ $('#mCol').onchange = () => { pintarLib(); autoguardar(); };
 $('#mAlfa').onchange = () => { M.mats[matAct].alfa = $('#mAlfa').checked; reconstruir(); autoguardar(); };
 $('#mDoble').onchange = () => { M.mats[matAct].doble = $('#mDoble').checked; reconstruir(); autoguardar(); };
 $('#mAgua').onchange = () => { M.mats[matAct].agua = $('#mAgua').checked; reconstruir(); autoguardar(); };
+function marAPanel() { $('#marOn').checked = !!M.mar.on; $('#marY').value = M.mar.y; }
+$('#marOn').onchange = () => { M.mar.on = $('#marOn').checked; if (M.mar.on && document.activeElement !== $('#marY')) { const idx = indicesSel(); if (idx.length) { M.mar.y = +Math.max(...idx.map(i => M.v[i][1])).toFixed(3); } } marAPanel(); reconstruir(); autoguardar(); aviso(M.mar.on ? 'Agua infinita a ' + M.mar.y + ' m' : 'Agua infinita quitada'); };
+$('#marY').oninput = () => { M.mar.y = +$('#marY').value || 0; reconstruir(); autoguardar(); };
 $('#mAguaNueva').onclick = () => {
   let k = M.mats.findIndex(m => m.agua);
   if (k < 0) { M.mats.push({name: 'agua', color: '#4a5a46', tex: null, tex2: null, alfa: false, doble: false, agua: true}); k = M.mats.length - 1; }
@@ -15258,7 +15276,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.10.1';
+const VERSION = '1.11.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -15358,7 +15376,7 @@ async function leerArchivo(f, h) {
     const o = JSON.parse(txt);
     if (!Array.isArray(o.v) || !Array.isArray(o.f)) throw new Error('no es un proyecto de Vertimapa');
     hist.length = 0; fut.length = 0;
-    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas});
+    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar});
     hJSON = h; selV = []; selF = []; matAct = 0; aplicarAjustes(); reconstruir(); centrar(); autoguardar();
     const conHist = cargarHistorial(o.historial); guardarHistorialPronto();
     aviso('Abierto: ' + f.name + (conHist ? ` · ${hist.length} pasos para deshacer` : ''));
@@ -15382,7 +15400,7 @@ $('#bNuevo').onclick = () => {
 };
 $('#bAbrir').onclick = abrir; $('#bGuardar').onclick = guardarProyecto;
 $('#bGLB').onclick = () => exportarGLB(false); $('#bGLBcomo').onclick = () => exportarGLB(true);
-function aplicarAjustes() { $('#snap').value = M.snap; $('#mpt').value = M.mpt; grupoAct = Math.min(grupoAct, M.grupos.length - 1); ponerRejilla(); pintarLib(); luzAPanel(); pintarCapas(); pintarMarcas(); $('#planoOff').step = paso(); }
+function aplicarAjustes() { marAPanel(); $('#snap').value = M.snap; $('#mpt').value = M.mpt; grupoAct = Math.min(grupoAct, M.grupos.length - 1); ponerRejilla(); pintarLib(); luzAPanel(); pintarCapas(); pintarMarcas(); $('#planoOff').step = paso(); }
 let tToast = 0;
 function aviso(t) { const el = $('#toast'); el.textContent = t; el.classList.add('ver'); clearTimeout(tToast); tToast = setTimeout(() => el.classList.remove('ver'), 2400); }
 
