@@ -42,7 +42,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #pip.ver{display:block}
 #pipBar{pointer-events:auto;display:flex;gap:4px;align-items:center;background:#000c;padding:3px 5px;border-radius:6px 6px 0 0;font-size:12px}
 #pipBar select{flex:1;min-width:0;font-size:12px;padding:1px 3px}
-#pipBar button{padding:1px 7px}
+#pipBar button{padding:1px 6px}
 #pipCaja{height:240px;border:2px solid #ff963c;border-top:0;box-sizing:border-box}
 #panelRed{position:absolute;right:10px;top:10px;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none;font-size:13px;box-shadow:0 6px 24px #0008;z-index:5}
 #panelRed.ver{display:block}
@@ -175,7 +175,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <canvas id="ov"></canvas>
   <div id="ayudaCtx"></div>
   <div id="toast"></div>
-  <div id="pip"><div id="pipBar"><span>🎥</span><select id="pipSel" title="Cámara que se ve en el recuadro"></select><button id="pipTam" title="Recuadro grande o pequeño">⤢</button><button id="pipX" title="Cerrar el recuadro (se vuelve a abrir desde el botón Cámara)">×</button></div><div id="pipCaja"></div></div>
+  <div id="pip"><div id="pipBar"><button id="pipAnt" title="Cámara anterior (,)">◀</button><select id="pipSel" title="Cámara que se ve en el recuadro"></select><button id="pipSig" title="Cámara siguiente (.)">▶</button><button id="pipVer" title="Ver desde esta cámara en la vista grande">Ver</button><button id="pipAqui" title="Mover esta cámara a donde estás mirando ahora">Aquí</button><button id="pipBorrar" title="Borrar esta cámara">🗑</button><button id="pipTam" title="Recuadro grande o pequeño">⤢</button><button id="pipX" title="Cerrar el recuadro (se vuelve a abrir desde el botón Cámara)">×</button></div><div id="pipCaja"></div></div>
   <div id="panelRed">
     <h3 id="redTitulo">Arco</h3>
     <div class="fila">Tipo <select id="redTipo"><option value="arco">Arco</option><option value="columna">Columna</option></select></div>
@@ -14307,7 +14307,7 @@ addEventListener('keydown', e => {
   }
   const mapa = {
     '1': () => setModo('v'), '2': () => setModo('f'), '3': () => setModo('d'), '4': () => setModo('p'),
-    o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: ops.subdividir, b: ops.arco, j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
+    o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: ops.subdividir, b: ops.arco, ',': () => pasarCamara(-1), '.': () => pasarCamara(1), j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
     r: () => ops.girar(e.shiftKey ? -1 : 1), '[': () => modo === 'p' ? tamPincel(1 / 1.25) : ops.chico(), ']': () => modo === 'p' ? tamPincel(1.25) : ops.grande(),
     delete: ops.borrar, backspace: ops.borrar, ' ': centrar,
     escape: () => { selV = []; selF = []; refrescarUV(); pedir(); },
@@ -14752,6 +14752,23 @@ function renderPip() {
   mats.forEach((m, i) => m.side = lados[i]);
 }
 $('#pipSel').onchange = () => mostrarPip(+$('#pipSel').value);
+function pasarCamara(d) {
+  const cams = camarasMarcas().map(([, k]) => k); if (!cams.length) return aviso('No hay cámaras: pulsa + Cámara');
+  const i = cams.indexOf(pip.idx), n = cams[((i < 0 ? 0 : i + d) % cams.length + cams.length) % cams.length];
+  mostrarPip(n); aviso('🎥 ' + M.marcas[n].nombre);
+}
+$('#pipAnt').onclick = () => pasarCamara(-1);
+$('#pipSig').onclick = () => pasarCamara(1);
+$('#pipVer').onclick = () => { const mk = M.marcas[pip.idx]; if (mk) verCamara(mk); };
+$('#pipAqui').onclick = () => { const mk = M.marcas[pip.idx]; if (!mk) return; op(() => { mk.p = cam.position.toArray().map(r2); mk.t = orb.t.toArray().map(r2); }); pintarMarcas(); aviso(mk.nombre + ' ahora mira a donde miras tú'); };
+$('#pipBorrar').onclick = () => {
+  const k = pip.idx, mk = M.marcas[k]; if (!mk) return;
+  const cams = camarasMarcas().map(([, j]) => j), i = cams.indexOf(k);
+  op(() => { M.marcas.splice(k, 1); });
+  const resto = camarasMarcas().map(([, j]) => j);
+  pip.idx = resto.length ? resto[Math.min(i, resto.length - 1)] : -1;
+  pintarMarcas(); aviso(mk.nombre + ' borrada (Ctrl+Z la recupera)');
+};
 $('#pipX').onclick = () => mostrarPip(-1);
 $('#pipTam').onclick = () => { pip.grande = !pip.grande; try { localStorage.setItem('vertimapa_pip_grande', pip.grande ? '1' : '0'); } catch (e) {} refrescarPip(); };
 $('#bCamara').onclick = () => { nuevaMarca('camara'); mostrarPip(M.marcas.length - 1); aviso('Cámara puesta donde mirabas. Abajo a la derecha ves lo que ve; ajústala en Capas → Marcadores'); };
@@ -14947,7 +14964,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.7.1';
+const VERSION = '1.7.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

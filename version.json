@@ -1,7 +1,7 @@
 {
-  "version": "1.7.1",
+  "version": "1.7.2",
   "archivo": "Vertimapa.html",
-  "sha256": "59401c1f2af24914e8d978a0cf1c36d8eb66243de8203a6c1bebfd71fc600089",
+  "sha256": "8c2e1d06642c857c77bdb52c0d73e6c9080d6b7392fd07d9625c4d7baf4e1dd1",
   "electron_min": "33.2.1",
-  "notas": "Ya no deja hacer una cara encima de otra. Botón nuevo \"Quitar caras repetidas\" para limpiar las que ya tengas."
+  "notas": "Recuadro de cámaras: ◀ ▶ (o las teclas , y .) para pasar de una a otra, Ver, Aquí para recolocarla y 🗑 para borrarla."
 }
