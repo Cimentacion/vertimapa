@@ -1,7 +1,7 @@
 {
-  "version": "1.7.2",
+  "version": "1.8.0",
   "archivo": "Vertimapa.html",
-  "sha256": "8c2e1d06642c857c77bdb52c0d73e6c9080d6b7392fd07d9625c4d7baf4e1dd1",
+  "sha256": "467a18459ae8fd5e08215cc778327d3da8e6f1893cb958cf1bc4be761a88c7dc",
   "electron_min": "33.2.1",
-  "notas": "Recuadro de cámaras: ◀ ▶ (o las teclas , y .) para pasar de una a otra, Ver, Aquí para recolocarla y 🗑 para borrarla."
+  "notas": "Probar (tecla º): mueves al personaje como en el juego, con colisiones y rampas, y la vista salta entre tus cámaras fijas en 4:3. Controles relativos a la cámara, no de tanque."
 }
