@@ -177,7 +177,9 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <div class="fila" title="Gira el trozo de círculo alrededor del eje">Girar (°) <input id="redGiro" type="number" step="15" value="0"></div>
     <div class="fila" data-solo="arco" title="El borde de fuera es recto, en escuadra, para encajar el arco en una pared">Borde exterior recto <input id="redCuadro" type="checkbox"></div>
     <div class="fila" data-solo="columna">Tapas arriba y abajo <input id="redTapas" type="checkbox" checked></div>
-    <div class="fila" title="Mide el radio hasta el vértice seleccionado más lejano">Radio desde la selección <input id="redAuto" type="checkbox" checked></div>
+    <div class="fila" title="Qué punto de la pieza se engancha al vértice seleccionado (izquierda y derecha según la cámara)">Enganche <select id="redAncla"><option value="c">Centro del círculo</option><option value="ai">Esquina arriba izq.</option><option value="ac">Arriba, centro</option><option value="ad">Esquina arriba der.</option><option value="bi">Esquina abajo izq.</option><option value="bc">Abajo, centro</option><option value="bd">Esquina abajo der.</option></select></div>
+    <div class="fila" title="Desde el vértice, hacia dónde crece el fondo: hacia dentro es alejándose de la cámara">Fondo <select id="redLado"><option value="dentro">Hacia dentro</option><option value="centro">Centrado</option><option value="fuera">Hacia fuera</option></select></div>
+    <div class="fila" title="Con el centro: radio hasta el vértice seleccionado más lejano. Con una esquina: el ancho de la pieza llega hasta el vértice seleccionado más lejano">Medir desde la selección <input id="redAuto" type="checkbox" checked></div>
     <p class="nota" id="redCentro"></p>
     <div class="botones"><button id="redOk">Crear</button><button id="redNo">Cancelar</button></div>
   </div>
@@ -9934,7 +9936,7 @@ function pintarEn(x, y) {
 }
 
 // ================================================================ arcos y columnas
-const red = {abierto: false, base: null, selBase: null, centro: null, auto: 0};
+const red = {abierto: false, base: null, selBase: null, centro: null, otros: []};
 function ejeRed(e) {
   if (e === 'x') return [new V3(1, 0, 0), new V3(0, 1, 0)];
   if (e === 'y') return [new V3(0, 1, 0), new V3(1, 0, 0)];
@@ -9945,17 +9947,16 @@ function ejeRed(e) {
 function centroRed() {
   const [A] = ejeRed($('#redEje').value);
   if (modo === 'v' && selV.length) {
-    const c = P(selV[selV.length - 1]); let r = 0;
-    selV.slice(0, -1).forEach(i => { const d = P(i).sub(c); d.addScaledVector(A, -d.dot(A)); r = Math.max(r, d.length()); });
-    return {c, r, txt: selV.length > 1 ? 'Centro: el último vértice que seleccionaste. Radio: hasta el vértice seleccionado más lejano.' : 'Centro: el vértice seleccionado.'};
+    const c = P(selV[selV.length - 1]);
+    return {c, otros: selV.slice(0, -1).map(P), txt: selV.length > 1 ? 'Se engancha al último vértice que seleccionaste; los otros dan la medida.' : 'Se engancha al vértice seleccionado.'};
   }
-  if (selV.length || selF.length) return {c: centroSel(), r: 0, txt: 'Centro: el centro de la selección.'};
-  return {c: snapV(orb.t.clone()), r: 0, txt: 'Centro: el centro de la vista. Selecciona un vértice para usarlo de centro.'};
+  if (selV.length || selF.length) return {c: centroSel(), otros: [], txt: 'Se engancha al centro de la selección.'};
+  return {c: snapV(orb.t.clone()), otros: [], txt: 'Se engancha al centro de la vista. Selecciona un vértice para elegir el punto.'};
 }
 function abrirRedondo(tipo) {
   if (red.abierto) cerrarRedondo(false);
   if (modo === 'd' || modo === 'p') setModo('v');
-  const k = centroRed(); red.centro = k.c; red.auto = k.r;
+  const k = centroRed(); red.centro = k.c; red.otros = k.otros;
   red.base = estado(); red.selBase = {v: selV.slice(), f: selF.slice()}; red.abierto = true;
   $('#redTipo').value = tipo; $('#redCentro').textContent = k.txt;
   // el arco mira a la cámara; la columna, de pie
@@ -9971,19 +9972,53 @@ function cerrarRedondo(crear) {
   if (crear) confirmar(red.base);
   else { cargarEstado(red.base); selV = red.selBase.v; selF = red.selBase.f; tras(); }
 }
+// Ejes de pantalla dentro del plano perpendicular al eje: X2 = derecha, Y2 = arriba
+function marcoRed(A) {
+  const der = new V3().setFromMatrixColumn(cam.matrixWorld, 0), arr = new V3().setFromMatrixColumn(cam.matrixWorld, 1);
+  let X2 = der.clone().addScaledVector(A, -der.dot(A));
+  if (X2.lengthSq() < 1e-4) X2 = arr.clone().addScaledVector(A, -arr.dot(A)).cross(A);
+  X2.normalize(); let Y2 = new V3().crossVectors(A, X2).normalize();
+  if (Y2.dot(arr) < 0) Y2.negate();
+  return [X2, Y2];
+}
 function previaRedondo() {
   if (!red.abierto) return;
   const tipo = $('#redTipo').value;
   $('#redTitulo').textContent = tipo === 'arco' ? 'Arco' : 'Columna';
   $$('#panelRed [data-solo]').forEach(el => el.style.display = el.dataset.solo === tipo ? '' : 'none');
-  $('#redAuto').parentElement.style.display = red.auto > 0 ? '' : 'none';
   cargarEstado(red.base);
-  const autoR = red.auto > 0 && $('#redAuto').checked;
-  $('#redRadio').disabled = autoR; if (autoR) $('#redRadio').value = +red.auto.toFixed(3);
-  const radio = autoR ? red.auto : Math.max(.05, +$('#redRadio').value || 1);
-  const r = crearRedondo({tipo, c: red.centro, lados: Math.max(3, Math.round(+$('#redLados').value || 12)), pct: Math.min(1, Math.max(.01, (+$('#redPct').value || 50) / 100)),
-    radio, grosor: Math.max(.05, +$('#redGrosor').value || .5), fondo: Math.max(.05, +$('#redFondo').value || .5), eje: $('#redEje').value,
+  const [A] = ejeRed($('#redEje').value), [X2, Y2] = marcoRed(A), ancla = $('#redAncla').value, grosor = Math.max(.05, +$('#redGrosor').value || .5);
+  // medida automática desde los otros vértices seleccionados
+  let auto = 0;
+  if (red.otros.length) {
+    if (ancla === 'c') red.otros.forEach(q => { const d = q.clone().sub(red.centro); d.addScaledVector(A, -d.dot(A)); auto = Math.max(auto, d.length()); });
+    else {
+      let ancho = 0; red.otros.forEach(q => ancho = Math.max(ancho, Math.abs(q.clone().sub(red.centro).dot(X2))));
+      if (ancla[1] === 'c') ancho *= 2;
+      if (ancho > 0) auto = Math.max(.05, ancho / 2 - (tipo === 'arco' ? grosor : 0));
+    }
+  }
+  $('#redAuto').parentElement.style.display = auto > 0 ? '' : 'none';
+  const autoR = auto > 0 && $('#redAuto').checked;
+  $('#redRadio').disabled = autoR; if (autoR) $('#redRadio').value = +auto.toFixed(3);
+  const radio = autoR ? auto : Math.max(.05, +$('#redRadio').value || 1);
+  const r = crearRedondo({tipo, c: new V3(), lados: Math.max(3, Math.round(+$('#redLados').value || 12)), pct: Math.min(1, Math.max(.01, (+$('#redPct').value || 50) / 100)),
+    radio, grosor, fondo: Math.max(.05, +$('#redFondo').value || .5), eje: $('#redEje').value,
     giro: (+$('#redGiro').value || 0) * Math.PI / 180, cuadro: $('#redCuadro').checked, tapas: $('#redTapas').checked, m: matAct});
+  // colocar: el punto de enganche de la pieza va al vértice
+  const vs = r.verts.map(P), fw = new V3(); cam.getWorldDirection(fw);
+  const sA = fw.dot(A) >= 0 ? 1 : -1;   // +A se aleja de la cámara
+  const rango = eje => { let a = Infinity, b = -Infinity; vs.forEach(p => { const d = p.dot(eje); a = Math.min(a, d); b = Math.max(b, d); }); return [a, b]; };
+  const [x0, x1] = rango(X2), [y0, y1] = rango(Y2), [a0, a1] = rango(A);
+  let px = 0, py = 0;
+  if (ancla !== 'c') { px = ancla[1] === 'i' ? x0 : ancla[1] === 'd' ? x1 : (x0 + x1) / 2; py = ancla[0] === 'a' ? y1 : y0; }
+  const lado = $('#redLado').value;
+  const pa = lado === 'centro' ? (a0 + a1) / 2 : ((lado === 'dentro') === (sA > 0) ? a0 : a1);
+  const mov = red.centro.clone().sub(X2.clone().multiplyScalar(px)).sub(Y2.clone().multiplyScalar(py)).sub(A.clone().multiplyScalar(pa));
+  if (tipo === 'columna' && $('#redEje').value === 'y') {   // columna de pie: siempre apoyada en el vértice
+    mov.y = red.centro.y - a0; if (ancla === 'c') { mov.x = red.centro.x; mov.z = red.centro.z; }
+  }
+  r.verts.forEach(i => { M.v[i][0] += mov.x; M.v[i][1] += mov.y; M.v[i][2] += mov.z; });
   seleccionarResultado(r.verts, r.caras); reconstruir(); pedir();
 }
 function crearRedondo(o) {
@@ -10806,7 +10841,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
