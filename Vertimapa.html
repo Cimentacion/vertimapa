@@ -126,6 +126,8 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button id="bRedo" title="Ctrl+Y">↷</button>
   <span class="sep"></span>
  <button id="bCamara" title="Pone una cámara fija del survival horror donde estás mirando y enseña abajo a la derecha lo que ve">+ Cámara</button>
+  <button id="bAgua" title="Pone un plano de agua infinito y horizontal. Elige su altura al lado">AGUA</button>
+  <span id="aguaAltura" style="display:none;align-items:center;gap:3px"><button id="aguaBaja" title="Bajar el agua">▼</button><input id="aguaY" type="number" step="0.25" style="width:64px" title="Altura del agua en metros"><button id="aguaSube" title="Subir el agua">▲</button></span>
   <button id="bProbar" title="Probar como en el juego: mueves el personaje y la vista salta entre tus cámaras fijas (tecla º, a la izquierda del 1)">▶ Probar <kbd>º</kbd></button>
   <button id="bPersonaje" title="Pone el personaje del survival horror (1,8 m) para ver las proporciones. Arrástralo para moverlo; R lo gira mientras lo arrastras">Personaje</button>
   <span class="esp"></span>
@@ -14703,9 +14705,18 @@ $('#mCol').onchange = () => { pintarLib(); autoguardar(); };
 $('#mAlfa').onchange = () => { M.mats[matAct].alfa = $('#mAlfa').checked; reconstruir(); autoguardar(); };
 $('#mDoble').onchange = () => { M.mats[matAct].doble = $('#mDoble').checked; reconstruir(); autoguardar(); };
 $('#mAgua').onchange = () => { M.mats[matAct].agua = $('#mAgua').checked; reconstruir(); autoguardar(); };
-function marAPanel() { $('#marOn').checked = !!M.mar.on; $('#marY').value = M.mar.y; }
+function marAPanel() {
+  $('#marOn').checked = !!M.mar.on; $('#marY').value = M.mar.y;
+  $('#bAgua').classList.toggle('on', !!M.mar.on); $('#aguaAltura').style.display = M.mar.on ? 'inline-flex' : 'none';
+  if (document.activeElement !== $('#aguaY')) $('#aguaY').value = M.mar.y;
+}
+function alturaAgua(y) { M.mar.y = +(+y || 0).toFixed(3); marAPanel(); reconstruir(); autoguardar(); }
+$('#bAgua').onclick = () => { M.mar.on = !M.mar.on; marAPanel(); reconstruir(); autoguardar(); $('#bAgua').blur(); aviso(M.mar.on ? 'Agua a ' + M.mar.y + ' m: cambia la altura con ▲ ▼ o escribiéndola' : 'Agua quitada'); };
+$('#aguaY').oninput = () => alturaAgua($('#aguaY').value);
+$('#aguaSube').onclick = () => alturaAgua(M.mar.y + paso() / 2);
+$('#aguaBaja').onclick = () => alturaAgua(M.mar.y - paso() / 2);
 $('#marOn').onchange = () => { M.mar.on = $('#marOn').checked; if (M.mar.on && document.activeElement !== $('#marY')) { const idx = indicesSel(); if (idx.length) { M.mar.y = +Math.max(...idx.map(i => M.v[i][1])).toFixed(3); } } marAPanel(); reconstruir(); autoguardar(); aviso(M.mar.on ? 'Agua infinita a ' + M.mar.y + ' m' : 'Agua infinita quitada'); };
-$('#marY').oninput = () => { M.mar.y = +$('#marY').value || 0; reconstruir(); autoguardar(); };
+$('#marY').oninput = () => alturaAgua($('#marY').value);
 $('#mAguaNueva').onclick = () => {
   let k = M.mats.findIndex(m => m.agua);
   if (k < 0) { M.mats.push({name: 'agua', color: '#4a5a46', tex: null, tex2: null, alfa: false, doble: false, agua: true}); k = M.mats.length - 1; }
@@ -15276,7 +15287,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.11.0';
+const VERSION = '1.11.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

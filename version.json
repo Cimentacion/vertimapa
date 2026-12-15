@@ -1,7 +1,7 @@
 {
-  "version": "1.11.0",
+  "version": "1.11.1",
   "archivo": "Vertimapa.html",
-  "sha256": "e739c69030ea800d62332a003da36196d821e2acdde7b5d84f0f1c36c4c1a37a",
+  "sha256": "a44e90dc259c5bdf8c2c274ec8670257e1e6caf18c98981d8f33268593b01014",
   "electron_min": "33.2.1",
-  "notas": "Agua infinita: en Texturas, marca \"Agua infinita a\" y pon la altura. Un plano de agua animada sin fin, solo para ver (no se exporta)."
+  "notas": "Botón AGUA arriba: pone un plano de agua infinito. Su altura se cambia al lado con ▲ ▼ o escribiéndola."
 }
