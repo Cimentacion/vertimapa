@@ -13879,6 +13879,14 @@ function esquinasRect(a, b) {
   const q = (cu, cw) => { const p = a.clone(); p[u] = cu; p[w] = cw; return p; };
   return [q(a[u], a[w]), q(b[u], a[w]), q(b[u], b[w]), q(a[u], b[w])];
 }
+// Clic derecho en Dibujar (sin arrastrar): si estás dibujando una cara, la cancela;
+// si no, borra la cara que hay bajo el ratón.
+function borrarConDerecho(x, y) {
+  if (dib.pts.length) { dib.pts = []; pedir(); return aviso('Cara cancelada'); }
+  const h = pickCara(x, y); if (h.fi < 0) return;
+  op(() => { borrarCaras([h.fi]); selF = []; selV = []; });
+  dib.hover = hoverDib(x, y); aviso('Cara borrada (Ctrl+Z la recupera)');
+}
 function clicDib() {
   const h = dib.hover; if (!h) return;
   if (dibRect) {
@@ -13927,7 +13935,7 @@ gl.addEventListener('pointerdown', e => {
   if (juego.on) return;
   if (paseo.on) { if (document.pointerLockElement !== gl) try { gl.requestPointerLock(); } catch (err) {} return; }
   if (grab.on) { if (e.button === 0) confirmarGrab(); else if (e.button === 2) cancelarGrab(); return; }
-  if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; return; }
+  if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; camMov.x0 = x; camMov.y0 = y; return; }
   if (e.button !== 0) return;
   if (tocaPersonaje(x, y)) { pj.arrastre = true; pj.dy = 0; gl.style.cursor = 'grabbing'; return; }
   if (modo === 'd' && dibCasillas) { pinta.on = true; pinta.antes = estado(); pinta.hecho = false; pinta.borra = e.ctrlKey; pinta.ult = ''; pinta.px = x; pinta.py = y; pintarCelda(x, y); pedir(); return; }
@@ -13983,7 +13991,12 @@ gl.addEventListener('pointermove', e => {
 });
 gl.addEventListener('pointerup', e => {
   actTeclas(e);
-  if (camMov.tipo && (e.button === 1 || e.button === 2)) { camMov.tipo = null; mueve.delete('KeyQ'); mueve.delete('KeyE'); return; }
+  if (camMov.tipo && (e.button === 1 || e.button === 2)) {
+    const clic = e.button === 2 && Math.hypot(e.offsetX - camMov.x0, e.offsetY - camMov.y0) < 4;
+    camMov.tipo = null; mueve.delete('KeyQ'); mueve.delete('KeyE');
+    if (clic && modo === 'd') borrarConDerecho(e.offsetX, e.offsetY);
+    return;
+  }
   if (e.button !== 0) return;
   if (grab.on && grab.drag) { confirmarGrab(); return; }
   if (pj.arrastre) { pj.arrastre = false; gl.style.cursor = 'grab'; guardarPersonaje(); return; }
@@ -14544,9 +14557,9 @@ function estadoTxt() {
     a = `<b>${grab.nombre}</b> · ${nEje} · Δ ${+grab.delta.x.toFixed(3)}, ${+grab.delta.y.toFixed(3)}, ${+grab.delta.z.toFixed(3)}${grab.iman >= 0 ? ' · <b>imán</b>' : ''} — clic confirma · Esc cancela · X Y Z C eje · escribe un número para mover exacto · Mayús ½ · Alt libre · N agarre · R girar`;
   } else if (modo === 'v') a = '<b>WASD</b> moverse · <b>clic der.</b> mirar · clic selecciona · arrastra para mover · <b>G</b> mover · <b>L</b> pieza · <b>Ctrl C / V</b> copiar y pegar';
   else if (modo === 'f') a = 'Clic selecciona cara · clic en una textura la aplica · <b>Alt+clic</b> copia textura · <b>I</b> voltear · <b>⇧I</b> hacia ti · <b>E</b> extruir · <b>L</b> pieza';
-  else if (modo === 'd' && dibCasillas) a = 'Clic o arrastra para pintar casillas · <b>Ctrl</b> borra · <b>Mayús</b> media casilla · <b>C</b> cambia de forma · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano';
-  else if (modo === 'd' && dibRect) a = 'Clic en una esquina y clic en la opuesta · <b>C</b> cambia de forma · <b>Y Z X</b> plano · <b>Mayús</b> media casilla · <b>T</b> de frente';
-  else if (modo === 'd') a = 'Clic en puntos para unirlos · <b>C</b> rectángulo · <b>Intro</b> cierra · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano · <b>T</b> de frente · <b>B</b> arco en el último punto';
+  else if (modo === 'd' && dibCasillas) a = 'Clic o arrastra para pintar casillas · <b>Ctrl</b> o <b>clic derecho</b> borra · <b>Mayús</b> media casilla · <b>C</b> cambia de forma · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano';
+  else if (modo === 'd' && dibRect) a = 'Clic en una esquina y clic en la opuesta · <b>clic derecho</b> cancela o borra la cara · <b>C</b> cambia de forma · <b>Y Z X</b> plano · <b>Mayús</b> media casilla · <b>T</b> de frente';
+  else if (modo === 'd') a = 'Clic en puntos para unirlos · <b>Intro</b> cierra · <b>clic derecho</b> cancela o borra la cara · <b>C</b> rectángulo · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano · <b>T</b> de frente · <b>B</b> arco en el último punto';
   else a = 'Arrastra para pintar · <b>[ ]</b> o <b>Mayús+rueda</b> tamaño del pincel · <b>Mayús</b> al pintar invierte · modo en Luz y color';
   const el = $('#ayudaCtx'); if (el.innerHTML !== a) el.innerHTML = a;
 }
@@ -15193,7 +15206,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.9.1';
+const VERSION = '1.9.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

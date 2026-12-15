@@ -1,7 +1,7 @@
 {
-  "version": "1.9.1",
+  "version": "1.9.2",
   "archivo": "Vertimapa.html",
-  "sha256": "08160e79a9bd2c71cdf4544e4b774dc7a40beeb78fb82a849bdd3224fd4c75f5",
+  "sha256": "44955425118c41b8773e8fdb2988ca17e85204e66cecf18c56ec516802b581aa",
   "electron_min": "33.2.1",
-  "notas": "Dibujar por Casillas: clic o arrastra y cada casilla de la rejilla se vuelve una cara. Ctrl borra."
+  "notas": "En Dibujar, clic derecho cancela la cara que estás dibujando o borra la que hay bajo el ratón. Arrastrar con el derecho sigue moviendo la vista."
 }
