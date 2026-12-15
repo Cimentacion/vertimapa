@@ -1,7 +1,7 @@
 {
-  "version": "1.10.0",
+  "version": "1.10.1",
   "archivo": "Vertimapa.html",
-  "sha256": "43531616226a4c7840b9f833b6b292603f15fe93d1dff39ce8aeb8acd3d67900",
+  "sha256": "1d950a9fb8b0b666d7662a654ba44dcb6929068397853734c14e733f82f0d17c",
   "electron_min": "33.2.1",
-  "notas": "Plano de dibujo automático: sigue la cara o el borde que tienes bajo el ratón (colgar paredes de un borde es directo). Botones Auto / Y / Z / X para fijarlo."
+  "notas": "Botón \"+ Agua del juego\" en Texturas: crea el material de agua animada y se lo pone a las caras seleccionadas."
 }

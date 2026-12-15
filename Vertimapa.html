@@ -226,7 +226,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="fila">Recorte alfa (rejas, plantas) <input id="mAlfa" type="checkbox"></div>
       <div class="fila">Doble cara <input id="mDoble" type="checkbox"></div>
       <div class="fila" title="Pinta estas caras con el shader de agua del survival horror (agua_ps2), con sus colores, ondas, espuma en los bordes y transparencia según la profundidad. Solo es la vista previa: en Godot el agua la pone el sistema de inundación">Agua del juego (vista previa) <input id="mAgua" type="checkbox"></div>
-      <div class="botones"><button id="mNuevo">+ Color liso</button><button id="mBorrar">Borrar material</button></div>
+      <div class="botones"><button id="mAguaNueva" title="Material ya preparado con el agua animada del survival horror. Si tienes caras seleccionadas, se la pone">+ Agua del juego</button><button id="mNuevo">+ Color liso</button><button id="mBorrar">Borrar material</button></div>
       <p class="nota">Con textura B el material mezcla A→B según la mezcla pintada en los vértices (pestaña Luz y color). Clic derecho en A o B la quita.</p>
     </section>
     <section id="uvPanel" hidden>
@@ -14688,6 +14688,15 @@ $('#mCol').onchange = () => { pintarLib(); autoguardar(); };
 $('#mAlfa').onchange = () => { M.mats[matAct].alfa = $('#mAlfa').checked; reconstruir(); autoguardar(); };
 $('#mDoble').onchange = () => { M.mats[matAct].doble = $('#mDoble').checked; reconstruir(); autoguardar(); };
 $('#mAgua').onchange = () => { M.mats[matAct].agua = $('#mAgua').checked; reconstruir(); autoguardar(); };
+$('#mAguaNueva').onclick = () => {
+  let k = M.mats.findIndex(m => m.agua);
+  if (k < 0) { M.mats.push({name: 'agua', color: '#4a5a46', tex: null, tex2: null, alfa: false, doble: false, agua: true}); k = M.mats.length - 1; }
+  matAct = k;
+  const caras = modo === 'f' ? selF.slice() : carasObjetivo();
+  if (caras.length) op(() => caras.forEach(fi => { M.f[fi].m = k; }));
+  pintarLib(); reconstruir(); autoguardar();
+  aviso(caras.length ? `Agua puesta en ${caras.length} cara${caras.length > 1 ? 's' : ''}` : 'Material de agua listo: lo que dibujes ahora será agua');
+};
 $('#mNuevo').onclick = () => { M.mats.push({name: 'color ' + M.mats.length, color: '#a0a0a0', tex: null, tex2: null, alfa: false, doble: false}); matAct = M.mats.length - 1; pintarLib(); reconstruir(); autoguardar(); };
 $('#mBorrar').onclick = () => {
   if (M.mats.length <= 1) return aviso('Tiene que quedar al menos un material');
@@ -15249,7 +15258,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.10.0';
+const VERSION = '1.10.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
