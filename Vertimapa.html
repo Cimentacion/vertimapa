@@ -38,6 +38,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #ayudaCtx b{color:var(--sel)}
 #toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#000d;color:#fff;padding:6px 12px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
 #toast.ver{opacity:1}
+body.limpia #ayudaCtx{display:none}
 #pip{position:absolute;right:10px;bottom:10px;width:320px;display:none;pointer-events:none;z-index:4}
 #pip.ver{display:block}
 #pipBar{pointer-events:auto;display:flex;gap:4px;align-items:center;background:#000c;padding:3px 5px;border-radius:6px 6px 0 0;font-size:12px}
@@ -130,6 +131,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
  <button id="bCamara" title="Pone una cámara fija del survival horror donde estás mirando y enseña abajo a la derecha lo que ve">+ Cámara</button>
   <button id="bAgua" title="Pone un plano de agua infinito y horizontal. Elige su altura al lado">AGUA</button>
   <span id="aguaAltura" style="display:none;align-items:center;gap:3px"><button id="aguaBaja" title="Bajar el agua">▼</button><input id="aguaY" type="number" step="0.25" style="width:64px" title="Altura del agua en metros"><button id="aguaSube" title="Subir el agua">▲</button></span>
+  <button id="bLimpia" title="Vista limpia: quita líneas, puntos y rejilla para ver cómo queda (mantén Alt para verla un momento)">Vista limpia <kbd>Alt</kbd></button>
   <button id="bProbar" title="Probar como en el juego: mueves el personaje y la vista salta entre tus cámaras fijas (tecla º, a la izquierda del 1)">▶ Probar <kbd>º</kbd></button>
   <button id="bPersonaje" title="Pone el personaje del survival horror (1,8 m) para ver las proporciones. Arrástralo para moverlo; R lo gira mientras lo arrastras">Personaje</button>
   <span class="esp"></span>
@@ -13607,6 +13609,7 @@ function reconstruir() {
 }
 let sucio = true;
 function pedir() { sucio = true; }
+const limpia = {alt: false, fija: false};
 function pasarAgua(t) {   // el agua se mueve: se redibuja a unos 30 fotogramas por segundo
   if (!agua.hay || !agua.mat) return;
   const ahora = (t || performance.now()) / 1000;
@@ -13633,7 +13636,17 @@ function bucle(t) {
     }
   }
   pasarAgua(t);
-  if (sucio) { sucio = false; pasadaAgua(cam, 0, 0, W, H, 'rt'); ren.render(escena, cam); renderPip(); dibujar(); }
+  if (sucio) {
+    sucio = false; pasadaAgua(cam, 0, 0, W, H, 'rt');
+    document.body.classList.toggle('limpia', limpia.alt || limpia.fija);
+    if (limpia.alt || limpia.fija) {   // vista limpia: sin líneas, puntos, rejilla ni caras de espaldas, como en el juego
+      const rv = rejilla ? rejilla.visible : false; if (rejilla) rejilla.visible = false;
+      const mats = [].concat(malla.material), lados = mats.map(m => m.side);
+      mats.forEach((m, i) => { const st = M.mats[i]; if (st && !st.agua) m.side = st.doble ? THREE.DoubleSide : THREE.FrontSide; });
+      ren.render(escena, cam); mats.forEach((m, i) => m.side = lados[i]); if (rejilla) rejilla.visible = rv;
+      renderPip(); ctx.clearRect(0, 0, W, H);
+    } else { ren.render(escena, cam); renderPip(); dibujar(); }
+  }
   requestAnimationFrame(bucle);
 }
 function redimensionar() {
@@ -14748,7 +14761,7 @@ $('#bUndo').onclick = deshacer; $('#bRedo').onclick = rehacer;
 $('#bMedia').onclick = () => setFraccion(.5); $('#bCuarto').onclick = () => setFraccion(.25);
 $$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $$('.pag').forEach(p => p.classList.toggle('on', p.id === 'tab_' + b.dataset.tab)); });
 
-addEventListener('keyup', e => { mueve.delete(e.code); actTeclas(e); if (grab.on && (e.key === 'Shift' || e.key === 'Alt')) moverGrab(); });
+addEventListener('keyup', e => { mueve.delete(e.code); actTeclas(e); if (e.key === 'Alt') { e.preventDefault(); if (limpia.alt) { limpia.alt = false; pedir(); } } if (grab.on && (e.key === 'Shift' || e.key === 'Alt')) moverGrab(); });
 const mueve = new Set();
 const TECLAS_MOV = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
 addEventListener('blur', () => mueve.clear());
@@ -14761,6 +14774,7 @@ addEventListener('keydown', e => {
   if (herr.abierto && e.key === 'Escape') { e.preventDefault(); cerrarHerr(false); return; }
   if (e.target.closest && e.target.closest('input,textarea,select')) return;
   if ((red.abierto || herr.abierto) && !(TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { e.preventDefault(); return; }
+  if (e.key === 'Alt' && !e.repeat) { e.preventDefault(); limpia.alt = true; pedir(); }
   if (e.code === 'Backquote' && !e.ctrlKey && !e.altKey) { e.preventDefault(); entrarJuego(); return; }
   if (juego.on) {
     if (e.key === 'Escape') salirJuego();
@@ -15426,6 +15440,8 @@ function ponerPersonaje(estado, alCargar) {
 }
 $('#bPersonaje').onclick = () => ponerPersonaje(null);
 $('#bProbar').onclick = () => { entrarJuego(); $('#bProbar').blur(); };
+$('#bLimpia').onclick = () => { limpia.fija = !limpia.fija; $('#bLimpia').classList.toggle('on', limpia.fija); $('#bLimpia').blur(); pedir(); };
+addEventListener('blur', () => { if (limpia.alt) { limpia.alt = false; pedir(); } });
 try { const e = JSON.parse(localStorage.getItem('vertimapa_personaje') || 'null'); if (e && e.on) ponerPersonaje(e); } catch (err) {}
 
 // ================================================================ probar como en el juego (tecla º)
@@ -15602,7 +15618,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.12.1';
+const VERSION = '1.12.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
