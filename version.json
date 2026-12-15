@@ -1,0 +1,7 @@
+{
+  "version": "1.1.0",
+  "archivo": "Vertimapa.html",
+  "sha256": "5075ec58b094e3d86fb9027f0fa23083434bfcc0ae1257bca4f2807d98673223",
+  "electron_min": "33.2.1",
+  "notas": "Voltear cara (I) y voltear hacia la cámara (Mayús+I). Las caras de espaldas se ven en rojo rayado."
+}
