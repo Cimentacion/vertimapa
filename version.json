@@ -1,7 +1,7 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "archivo": "Vertimapa.html",
-  "sha256": "e630eb9a9d3df7904b09d7578f5b757563d8aeb6185c956429f0579db27b9eb2",
+  "sha256": "2fa1ceb2a43fb23b9c735f908121ea75b40a0cab278be76b4106e60372fece49",
   "electron_min": "33.2.1",
-  "notas": "Arcos: elige el punto de enganche (centro o una esquina) y hacia dónde crece el fondo. Con una esquina, el ancho se mide hasta el otro vértice seleccionado."
+  "notas": "Arco con B. En Dibujar se engancha al último punto que marques, sin necesidad de vértices."
 }

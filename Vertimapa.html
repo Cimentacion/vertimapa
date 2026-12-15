@@ -155,7 +155,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <h4>Crear</h4>
   <button data-op="cubo">Cubo</button>
   <button data-op="plano">Suelo</button>
-  <button data-op="arco" title="Arco de medio punto, apuntado o de cualquier fracción de círculo">Arco</button>
+  <button data-op="arco" title="Arco de medio punto o de cualquier fracción de círculo. En Dibujar, se engancha al último punto que marques">Arco <kbd>B</kbd></button>
   <button data-op="columna" title="Columna redonda o poligonal, entera o parcial">Columna</button>
   <button data-op="escalera">Escalera</button>
 </nav>
@@ -9946,6 +9946,12 @@ function ejeRed(e) {
 // alrededor del eje, al vértice seleccionado que más lejos está de ese centro.
 function centroRed() {
   const [A] = ejeRed($('#redEje').value);
+  if (modo === 'd' && (dib.pts.length || dib.hover)) {
+    // en Dibujar valen los puntos que has ido marcando: el último es el enganche
+    const pts = dib.pts.length ? dib.pts.map(q => q.p.clone()) : [dib.hover.p.clone()];
+    dib.pts = [];
+    return {c: pts[pts.length - 1], otros: pts.slice(0, -1), txt: pts.length > 1 ? 'Se engancha al último punto que marcaste; los otros dan la medida.' : 'Se engancha al punto marcado.'};
+  }
   if (modo === 'v' && selV.length) {
     const c = P(selV[selV.length - 1]);
     return {c, otros: selV.slice(0, -1).map(P), txt: selV.length > 1 ? 'Se engancha al último vértice que seleccionaste; los otros dan la medida.' : 'Se engancha al vértice seleccionado.'};
@@ -9955,8 +9961,8 @@ function centroRed() {
 }
 function abrirRedondo(tipo) {
   if (red.abierto) cerrarRedondo(false);
-  if (modo === 'd' || modo === 'p') setModo('v');
-  const k = centroRed(); red.centro = k.c; red.otros = k.otros;
+  const k = centroRed();
+  if (modo === 'd' || modo === 'p') setModo('v'); red.centro = k.c; red.otros = k.otros;
   red.base = estado(); red.selBase = {v: selV.slice(), f: selF.slice()}; red.abierto = true;
   $('#redTipo').value = tipo; $('#redCentro').textContent = k.txt;
   // el arco mira a la cámara; la columna, de pie
@@ -10291,7 +10297,7 @@ addEventListener('keydown', e => {
   }
   const mapa = {
     '1': () => setModo('v'), '2': () => setModo('f'), '3': () => setModo('d'), '4': () => setModo('p'),
-    o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: ops.subdividir, j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
+    o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: ops.subdividir, b: ops.arco, j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
     r: () => ops.girar(e.shiftKey ? -1 : 1), '[': () => modo === 'p' ? tamPincel(1 / 1.25) : ops.chico(), ']': () => modo === 'p' ? tamPincel(1.25) : ops.grande(),
     delete: ops.borrar, backspace: ops.borrar, ' ': centrar,
     escape: () => { selV = []; selF = []; refrescarUV(); pedir(); },
@@ -10401,7 +10407,7 @@ function estadoTxt() {
     a = `<b>${grab.nombre}</b> · ${nEje} · Δ ${+grab.delta.x.toFixed(3)}, ${+grab.delta.y.toFixed(3)}, ${+grab.delta.z.toFixed(3)}${grab.iman >= 0 ? ' · <b>imán</b>' : ''} — clic confirma · Esc cancela · X Y Z C eje · escribe un número para mover exacto · Mayús ½ · Alt libre · N agarre · R girar`;
   } else if (modo === 'v') a = '<b>WASD</b> moverse · <b>clic der.</b> mirar · clic selecciona · arrastra para mover · <b>G</b> mover · <b>L</b> pieza · <b>Ctrl C / V</b> copiar y pegar';
   else if (modo === 'f') a = 'Clic selecciona cara · clic en una textura la aplica · <b>Alt+clic</b> copia textura · <b>I</b> voltear · <b>⇧I</b> hacia ti · <b>E</b> extruir · <b>L</b> pieza';
-  else if (modo === 'd') a = 'Clic en puntos para unirlos · <b>Intro</b> cierra · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano · <b>T</b> de frente';
+  else if (modo === 'd') a = 'Clic en puntos para unirlos · <b>Intro</b> cierra · <b>Y Z X</b> plano · <b>Mayús+rueda</b> mover plano · <b>T</b> de frente · <b>B</b> arco en el último punto';
   else a = 'Arrastra para pintar · <b>[ ]</b> o <b>Mayús+rueda</b> tamaño del pincel · <b>Mayús</b> al pintar invierte · modo en Luz y color';
   const el = $('#ayudaCtx'); if (el.innerHTML !== a) el.innerHTML = a;
 }
@@ -10841,7 +10847,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
