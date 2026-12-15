@@ -1,7 +1,7 @@
 {
-  "version": "1.9.2",
+  "version": "1.10.0",
   "archivo": "Vertimapa.html",
-  "sha256": "44955425118c41b8773e8fdb2988ca17e85204e66cecf18c56ec516802b581aa",
+  "sha256": "43531616226a4c7840b9f833b6b292603f15fe93d1dff39ce8aeb8acd3d67900",
   "electron_min": "33.2.1",
-  "notas": "En Dibujar, clic derecho cancela la cara que estás dibujando o borra la que hay bajo el ratón. Arrastrar con el derecho sigue moviendo la vista."
+  "notas": "Plano de dibujo automático: sigue la cara o el borde que tienes bajo el ratón (colgar paredes de un borde es directo). Botones Auto / Y / Z / X para fijarlo."
 }
