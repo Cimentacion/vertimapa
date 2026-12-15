@@ -1,7 +1,7 @@
 {
-  "version": "1.11.1",
+  "version": "1.12.0",
   "archivo": "Vertimapa.html",
-  "sha256": "a44e90dc259c5bdf8c2c274ec8670257e1e6caf18c98981d8f33268593b01014",
+  "sha256": "7bb344f55839e863d7b6dfa0aebb8f5a5d7fbea5b38db3e1f9cc7f2de513fc08",
   "electron_min": "33.2.1",
-  "notas": "Botón AGUA arriba: pone un plano de agua infinito. Su altura se cambia al lado con ▲ ▼ o escribiéndola."
+  "notas": "Herramientas nuevas en Crear: Escalera (recta o curva, con rampa invisible para Godot), Barandilla, Tubería y Repetir / espejo (en fila, en círculo o reflejado)."
 }

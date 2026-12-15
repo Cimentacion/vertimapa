@@ -47,6 +47,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .rej.fila2 button{min-width:0;padding:4px 2px!important;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav{overflow-x:hidden}
 #pipCaja{height:240px;border:2px solid #ff963c;border-top:0;box-sizing:border-box}
+#panelHerr{position:absolute;right:10px;top:10px;width:270px;max-height:calc(100% - 20px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none;font-size:13px;box-shadow:0 6px 24px #0008;z-index:5}
+#panelHerr.ver{display:block}#panelHerr h3{margin:0 0 8px;font-size:14px}#panelHerr .fila{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}#panelHerr input[type=number]{width:70px}#panelHerr select{max-width:140px}#panelHerr .nota{margin:6px 0;opacity:.75;font-size:12px}#panelHerr .botones{display:flex;gap:6px;margin-top:8px}#panelHerr .botones button{flex:1}
 #panelRed{position:absolute;right:10px;top:10px;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none;font-size:13px;box-shadow:0 6px 24px #0008;z-index:5}
 #panelRed.ver{display:block}
 #panelRed h3{margin:0 0 8px;font-size:14px}
@@ -175,7 +177,10 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="plano">Suelo</button>
   <button data-op="arco" title="Arco de medio punto o de cualquier fracción de círculo. En Dibujar, se engancha al último punto que marques">Arco <kbd>B</kbd></button>
   <button data-op="columna" title="Columna redonda o poligonal, entera o parcial">Columna</button>
-  <button data-op="escalera">Escalera</button>
+  <button data-op="escalera" title="Escalera recta o curva, con su rampa invisible para Godot">Escalera</button>
+  <button data-op="barandilla" title="Barandilla por un recorrido de puntos">Barandilla</button>
+  <button data-op="tuberia" title="Tubería por un recorrido de puntos">Tubería</button>
+  <button data-op="repetir" title="Repite lo seleccionado en fila, en círculo o en espejo">Repetir / espejo</button>
 </nav>
 
 <div id="vista">
@@ -184,6 +189,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <div id="ayudaCtx"></div>
   <div id="toast"></div>
   <div id="pip"><div id="pipBar"><button id="pipAnt" title="Cámara anterior (,)">◀</button><select id="pipSel" title="Cámara que se ve en el recuadro"></select><button id="pipSig" title="Cámara siguiente (.)">▶</button><button id="pipVer" title="Ver desde esta cámara en la vista grande">Ver</button><button id="pipAqui" title="Mover esta cámara a donde estás mirando ahora">Aquí</button><button id="pipBorrar" title="Borrar esta cámara">🗑</button><button id="pipTam" title="Recuadro grande o pequeño">⤢</button><button id="pipX" title="Cerrar el recuadro (se vuelve a abrir desde el botón Cámara)">×</button></div><div id="pipCaja"></div></div>
+  <div id="panelHerr"></div>
   <div id="panelRed">
     <h3 id="redTitulo">Arco</h3>
     <div class="fila">Tipo <select id="redTipo"><option value="arco">Arco</option><option value="columna">Columna</option></select></div>
@@ -14276,6 +14282,290 @@ $$('#panelRed input, #panelRed select').forEach(el => el.addEventListener('input
 $('#redOk').onclick = () => cerrarRedondo(true);
 $('#redNo').onclick = () => cerrarRedondo(false);
 
+// ================================================================ herramientas: repetir/espejo, barandilla, tubería, escalera
+// Todas usan el mismo panel (arriba a la derecha) con vista previa en vivo: Intro crea, Esc cancela.
+const Y = new V3(0, 1, 0);
+// Cara con la normal hacia "fuera"
+function caraHacia(idx, fuera, m, g) {
+  const ps = idx.map(P), n = new V3();
+  for (let k = 0; k < ps.length; k++) { const a = ps[k], b = ps[(k + 1) % ps.length]; n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y); }
+  if (n.dot(fuera) < 0) idx = idx.slice().reverse();
+  M.f.push(cara(idx, m, null, g)); return M.f.length - 1;
+}
+// Prisma vertical: base de 4 (o más) puntos convexos en el suelo, de y0 a y1, con todas las caras hacia fuera
+function prisma(base, y0, y1, m, g) {
+  const ab = base.map(p => nuevoV(new V3(p.x, y0, p.z))), ar = base.map(p => nuevoV(new V3(p.x, y1, p.z)));
+  const c = base.reduce((s, p) => s.add(new V3(p.x, 0, p.z)), new V3()).multiplyScalar(1 / base.length);
+  const out = [caraHacia(ar.slice(), Y, m, g), caraHacia(ab.slice(), Y.clone().negate(), m, g)];
+  base.forEach((p, k) => { const j = (k + 1) % base.length, mid = new V3(p.x, 0, p.z).add(new V3(base[j].x, 0, base[j].z)).multiplyScalar(.5).sub(c); out.push(caraHacia([ab[k], ab[j], ar[j], ar[k]], mid, m, g)); });
+  return {verts: [...ab, ...ar], caras: out};
+}
+// Viga de sección rectangular entre dos puntos (ancho en horizontal, alto en vertical)
+function viga(a, b, ancho, alto, m, g) {
+  const d = b.clone().sub(a); if (d.lengthSq() < 1e-9) return {verts: [], caras: []};
+  d.normalize();
+  let lado = new V3().crossVectors(d, Y); if (lado.lengthSq() < 1e-6) lado.set(1, 0, 0); lado.normalize();
+  const arr = new V3().crossVectors(lado, d).normalize(), hw = ancho / 2, hh = alto / 2;
+  const esq = (p, sx, sy) => nuevoV(p.clone().addScaledVector(lado, sx * hw).addScaledVector(arr, sy * hh));
+  const A = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => esq(a, x, y)), B = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => esq(b, x, y));
+  const caras = [caraHacia(A.slice(), d.clone().negate(), m, g), caraHacia(B.slice(), d, m, g)];
+  for (let k = 0; k < 4; k++) { const j = (k + 1) % 4, fuera = P(A[k]).add(P(A[j])).multiplyScalar(.5).sub(a); caras.push(caraHacia([A[k], A[j], B[j], B[k]], fuera, m, g)); }
+  return {verts: [...A, ...B], caras};
+}
+function juntar(rs) { return {verts: rs.flatMap(r => r.verts), caras: rs.flatMap(r => r.caras)}; }
+// Recorrido: puntos marcados en Dibujar, o vértices seleccionados en orden
+function rutaSel() {
+  if (modo === 'd' && dib.pts.length >= 2) { const r = dib.pts.map(q => q.p.clone()); dib.pts = []; return r; }
+  if (modo === 'v' && selV.length >= 2) return selV.map(P);
+  return 'Marca el recorrido: en Vértice selecciona los puntos en orden (Mayús+clic), o en Dibujar haz clic en los puntos';
+}
+// Punto de partida: último punto de Dibujar, último vértice seleccionado o centro de la vista
+function anclaSel() {
+  if (modo === 'd' && (dib.pts.length || dib.hover)) { const p = (dib.pts.length ? dib.pts[dib.pts.length - 1] : dib.hover).p.clone(); dib.pts = []; return p; }
+  if (modo === 'v' && selV.length) return P(selV[selV.length - 1]);
+  if (selV.length || selF.length) return centroSel();
+  return snapV(orb.t.clone());
+}
+function dirCamara() { const fw = new V3(); cam.getWorldDirection(fw); return Math.abs(fw.x) > Math.abs(fw.z) ? new V3(Math.sign(fw.x), 0, 0) : new V3(0, 0, Math.sign(fw.z) || -1); }
+function grupoRampas() {
+  let k = M.grupos.findIndex(g => g.name === 'Rampas');
+  if (k < 0) { M.grupos.push({...GRUPO('Rampas'), soloColision: true, visible: false}); k = M.grupos.length - 1; pintarCapas(); }
+  return k;
+}
+const DIRS = [['camara', 'Hacia donde miras'], ['+x', '+X'], ['-x', '−X'], ['+z', '+Z'], ['-z', '−Z']];
+const dirDe = (v, ctx) => v === 'camara' ? ctx.dir.clone() : new V3(v[1] === 'x' ? (v[0] === '+' ? 1 : -1) : 0, 0, v[1] === 'z' ? (v[0] === '+' ? 1 : -1) : 0);
+
+const HERR = {
+  repetir: {
+    titulo: 'Repetir / espejo',
+    campos: [
+      {id: 'modo', txt: 'Cómo', tipo: 'sel', v: 'lineal', ops: [['lineal', 'En fila'], ['circular', 'En círculo'], ['espejo', 'Espejo']]},
+      {id: 'copias', txt: 'Copias', tipo: 'num', v: 3, paso: 1, min: 1, max: 500, solo: o => o.modo !== 'espejo'},
+      {id: 'eje', txt: 'Dirección', tipo: 'sel', v: '+x', ops: [['+x', '+X'], ['-x', '−X'], ['+z', '+Z'], ['-z', '−Z'], ['+y', '+Y (arriba)'], ['-y', '−Y']], solo: o => o.modo === 'lineal'},
+      {id: 'sep', txt: 'Separación (m, 0 = pegadas)', tipo: 'num', v: 0, paso: .25, solo: o => o.modo === 'lineal'},
+      {id: 'subir', txt: 'Subir cada copia (m)', tipo: 'num', v: 0, paso: .05, solo: o => o.modo === 'lineal'},
+      {id: 'girEje', txt: 'Eje de giro', tipo: 'sel', v: 'y', ops: [['y', 'Y (en el suelo)'], ['x', 'X'], ['z', 'Z']], solo: o => o.modo === 'circular'},
+      {id: 'angulo', txt: 'Ángulo total (°)', tipo: 'num', v: 360, paso: 15, solo: o => o.modo === 'circular'},
+      {id: 'espEje', txt: 'Reflejar en', tipo: 'sel', v: 'x', ops: [['x', 'X'], ['y', 'Y'], ['z', 'Z']], solo: o => o.modo === 'espejo'},
+      {id: 'pivote', txt: 'Alrededor de', tipo: 'sel', v: 'borde+', ops: [['borde+', 'Su borde (+)'], ['borde-', 'Su borde (−)'], ['centro', 'Su centro'], ['ultimo', 'Último vértice seleccionado'], ['vista', 'Centro de la vista']], solo: o => o.modo !== 'lineal'},
+      {id: 'soldar', txt: 'Unir vértices que coinciden', tipo: 'chk', v: true},
+    ],
+    nota: 'Selecciona lo que quieres repetir (caras, o vértices que formen caras).',
+    ctx() {
+      const caras = carasObjetivo(); if (!caras.length) return 'Selecciona primero lo que quieres repetir (caras, o los vértices de esas caras)';
+      const vs = [...new Set(caras.flatMap(fi => M.f[fi].i))], bb = new THREE.Box3(); vs.forEach(i => bb.expandByPoint(P(i)));
+      return {caras, vs, bb, ultimo: modo === 'v' && selV.length ? P(selV[selV.length - 1]) : null, vista: snapV(orb.t.clone())};
+    },
+    crear(o, c) {
+      const mapa = new Map(), clave = p => p.toArray().map(n => Math.round(n * 1000)).join(',');
+      if (o.soldar) c.vs.forEach(i => mapa.set(clave(P(i)), i));
+      const nuevasV = [], nuevasF = [];
+      const copiar = (tf, invertir) => {
+        const m = new Map();
+        c.vs.forEach(i => {
+          const p = tf(P(i)), k = clave(p);
+          if (o.soldar && mapa.has(k)) { m.set(i, mapa.get(k)); return; }
+          const v = M.v[i].slice(); v[0] = p.x; v[1] = p.y; v[2] = p.z; M.v.push(v); const ni = M.v.length - 1;
+          m.set(i, ni); nuevasV.push(ni); if (o.soldar) mapa.set(k, ni);
+        });
+        c.caras.forEach(fi => { const f = JSON.parse(JSON.stringify(M.f[fi])); f.i = f.i.map(i => m.get(i)); if (invertir) f.i.reverse(); if (new Set(f.i).size >= 3) { M.f.push(f); nuevasF.push(M.f.length - 1); } });
+      };
+      const piv = () => o.pivote === 'ultimo' && c.ultimo ? c.ultimo.clone() : o.pivote === 'vista' ? c.vista.clone() : o.pivote === 'centro' ? c.bb.getCenter(new V3()) : null;
+      const n = Math.max(1, Math.min(500, Math.round(o.copias)));
+      if (o.modo === 'lineal') {
+        const ax = o.eje[1], sg = o.eje[0] === '+' ? 1 : -1, tam = c.bb.max[ax] - c.bb.min[ax];
+        const paso = (o.sep > 0 ? o.sep : tam) * sg; if (Math.abs(paso) < 1e-6 && !o.subir) return 'Esta selección no tiene tamaño en esa dirección: pon una separación';
+        for (let k = 1; k <= n; k++) copiar(p => { const q = p.clone(); q[ax] += paso * k; q.y += o.subir * k; return q; });
+      } else if (o.modo === 'circular') {
+        const ax = new V3(); ax[o.girEje] = 1; let cpiv = piv();
+        if (!cpiv) cpiv = c.vista.clone();
+        const total = o.angulo * Math.PI / 180, paso = Math.abs(o.angulo) >= 360 ? total / (n + 1) : total / n;
+        for (let k = 1; k <= n; k++) { const q = new THREE.Quaternion().setFromAxisAngle(ax, paso * k); copiar(p => p.clone().sub(cpiv).applyQuaternion(q).add(cpiv)); }
+      } else {
+        const ax = o.espEje; let plano;
+        if (o.pivote === 'borde+') plano = c.bb.max[ax]; else if (o.pivote === 'borde-') plano = c.bb.min[ax]; else plano = (piv() || c.bb.getCenter(new V3()))[ax];
+        copiar(p => { const q = p.clone(); q[ax] = 2 * plano - q[ax]; return q; }, true);
+      }
+      return {verts: nuevasV, caras: nuevasF};
+    }
+  },
+  barandilla: {
+    titulo: 'Barandilla',
+    campos: [
+      {id: 'altura', txt: 'Altura (m)', tipo: 'num', v: 1, paso: .05, min: .1},
+      {id: 'postes', txt: 'Postes cada (m)', tipo: 'num', v: 1.5, paso: .25, min: .1},
+      {id: 'gPoste', txt: 'Grosor postes (m)', tipo: 'num', v: .08, paso: .01, min: .01},
+      {id: 'gPasa', txt: 'Grosor pasamanos (m)', tipo: 'num', v: .07, paso: .01, min: .01},
+      {id: 'trav', txt: 'Travesaños', tipo: 'num', v: 1, paso: 1, min: 0, max: 8},
+      {id: 'barrotes', txt: 'Barrotes cada (m, 0 = sin)', tipo: 'num', v: 0, paso: .05, min: 0},
+      {id: 'gBarrote', txt: 'Grosor barrotes (m)', tipo: 'num', v: .025, paso: .005, min: .005, solo: o => o.barrotes > 0},
+      {id: 'cerrar', txt: 'Cerrar el recorrido', tipo: 'chk', v: false},
+    ],
+    nota: 'Recorrido: vértices seleccionados en orden (Mayús+clic) o puntos marcados en Dibujar.',
+    ctx() { const r = rutaSel(); return typeof r === 'string' ? r : {ruta: r}; },
+    crear(o, c) {
+      const r = c.ruta.slice(); if (o.cerrar && r.length > 2) r.push(r[0].clone());
+      const up = Y.clone().multiplyScalar(o.altura), partes = [], postes = [];
+      for (let k = 0; k < r.length - 1; k++) {
+        const a = r[k], b = r[k + 1], L = a.distanceTo(b); if (L < 1e-4) continue;
+        const n = Math.max(1, Math.round(L / o.postes));
+        for (let j = 0; j < n; j++) postes.push(a.clone().lerp(b, j / n));
+        partes.push(viga(a.clone().add(up), b.clone().add(up), o.gPasa, o.gPasa, matAct));
+        for (let t = 1; t <= o.trav; t++) { const h = Y.clone().multiplyScalar(o.altura * t / (o.trav + 1)); partes.push(viga(a.clone().add(h), b.clone().add(h), o.gPasa * .7, o.gPasa * .7, matAct)); }
+        if (o.barrotes > 0) { const nb = Math.max(1, Math.round(L / o.barrotes)); for (let j = 1; j < nb; j++) { const p = a.clone().lerp(b, j / nb); partes.push(viga(p, p.clone().add(up), o.gBarrote, o.gBarrote, matAct)); } }
+      }
+      if (!o.cerrar) postes.push(r[r.length - 1].clone());
+      postes.forEach(p => partes.push(viga(p, p.clone().add(up).add(Y.clone().multiplyScalar(o.gPasa / 2)), o.gPoste, o.gPoste, matAct)));
+      return juntar(partes);
+    }
+  },
+  tuberia: {
+    titulo: 'Tubería',
+    campos: [
+      {id: 'radio', txt: 'Radio (m)', tipo: 'num', v: .1, paso: .025, min: .01},
+      {id: 'lados', txt: 'Lados', tipo: 'num', v: 8, paso: 1, min: 3, max: 48},
+      {id: 'tapas', txt: 'Tapar los extremos', tipo: 'chk', v: true},
+      {id: 'separar', txt: 'Separar del recorrido (m)', tipo: 'num', v: 0, paso: .05},
+      {id: 'sepDir', txt: 'Hacia', tipo: 'sel', v: 'y', ops: [['y', 'Arriba'], ['camara', 'La cámara']], solo: o => o.separar !== 0},
+    ],
+    nota: 'Recorrido: vértices seleccionados en orden (Mayús+clic) o puntos marcados en Dibujar. En los codos se corta en inglete.',
+    ctx() { const r = rutaSel(); if (typeof r === 'string') return r; const fw = new V3(); cam.getWorldDirection(fw); return {ruta: r, haciaCam: fw.negate()}; },
+    crear(o, c) {
+      const desp = o.sepDir === 'camara' ? c.haciaCam.clone().multiplyScalar(o.separar) : Y.clone().multiplyScalar(o.separar);
+      const r = c.ruta.map(p => p.clone().add(desp)).filter((p, k, a) => k === 0 || p.distanceTo(a[k - 1]) > 1e-4);
+      if (r.length < 2) return 'El recorrido necesita dos puntos distintos';
+      const n = Math.max(3, Math.round(o.lados)), segs = r.slice(1).map((p, k) => p.clone().sub(r[k]).normalize());
+      // marco inicial y transporte paralelo por los tramos
+      let nr = new V3().crossVectors(segs[0], Math.abs(segs[0].y) > .9 ? new V3(1, 0, 0) : Y).normalize();
+      const anillos = [];
+      for (let k = 0; k < r.length; k++) {
+        const din = segs[Math.max(0, k - 1)], dout = segs[Math.min(segs.length - 1, k)];
+        if (k > 0 && k < r.length) { const q = new THREE.Quaternion().setFromUnitVectors(segs[Math.max(0, k - 2)] || din, din); if (k > 1) nr.applyQuaternion(q); }
+        const bn = new V3().crossVectors(din, nr).normalize(), t = din.clone().add(dout).normalize();
+        const anillo = [];
+        for (let j = 0; j < n; j++) {
+          const ang = j / n * Math.PI * 2, off = nr.clone().multiplyScalar(Math.cos(ang) * o.radio).addScaledVector(bn, Math.sin(ang) * o.radio);
+          const q = r[k].clone().add(off), den = din.dot(t);
+          if (k > 0 && k < r.length - 1 && Math.abs(den) > .05) q.addScaledVector(din, -off.dot(t) / den);   // inglete
+          anillo.push(nuevoV(q));
+        }
+        anillos.push(anillo);
+      }
+      const caras = [];
+      for (let k = 0; k < anillos.length - 1; k++) for (let j = 0; j < n; j++) {
+        const j2 = (j + 1) % n, idx = [anillos[k][j], anillos[k][j2], anillos[k + 1][j2], anillos[k + 1][j]];
+        const cm = idx.map(P).reduce((s, p) => s.add(p), new V3()).multiplyScalar(.25), eje = r[k].clone().add(r[k + 1]).multiplyScalar(.5);
+        caras.push(caraHacia(idx, cm.sub(eje), matAct));
+      }
+      if (o.tapas) { caras.push(caraHacia(anillos[0].slice(), segs[0].clone().negate(), matAct)); caras.push(caraHacia(anillos[anillos.length - 1].slice(), segs[segs.length - 1], matAct)); }
+      return {verts: anillos.flat(), caras};
+    }
+  },
+  escalera: {
+    titulo: 'Escalera',
+    campos: [
+      {id: 'tipo', txt: 'Tipo', tipo: 'sel', v: 'recta', ops: [['recta', 'Recta'], ['curva', 'Curva / caracol']]},
+      {id: 'escalones', txt: 'Escalones', tipo: 'num', v: 12, paso: 1, min: 1, max: 200},
+      {id: 'alto', txt: 'Altura total (m)', tipo: 'num', v: 2.4, paso: .1, min: .1},
+      {id: 'ancho', txt: 'Ancho (m)', tipo: 'num', v: 1.2, paso: .1, min: .1},
+      {id: 'huella', txt: 'Fondo de cada escalón (m)', tipo: 'num', v: .3, paso: .05, min: .05, solo: o => o.tipo === 'recta'},
+      {id: 'dir', txt: 'Sube hacia', tipo: 'sel', v: 'camara', ops: DIRS},
+      {id: 'rInt', txt: 'Radio interior (m)', tipo: 'num', v: .3, paso: .1, min: 0, solo: o => o.tipo === 'curva'},
+      {id: 'angulo', txt: 'Ángulo que gira (°)', tipo: 'num', v: 270, paso: 15, solo: o => o.tipo === 'curva'},
+      {id: 'sentido', txt: 'Gira a la', tipo: 'sel', v: 'izq', ops: [['izq', 'Izquierda'], ['der', 'Derecha']], solo: o => o.tipo === 'curva'},
+      {id: 'macizo', txt: 'Maciza hasta el suelo', tipo: 'chk', v: true},
+      {id: 'grosor', txt: 'Grosor de escalón (m)', tipo: 'num', v: .08, paso: .02, min: .01, solo: o => !o.macizo},
+      {id: 'rampa', txt: 'Rampa invisible para Godot', tipo: 'chk', v: true},
+    ],
+    nota: 'Empieza en el último vértice seleccionado, el último punto de Dibujar o el centro de la vista. Recta: ese punto es el centro del primer escalón, a ras de suelo. Curva: es el centro del giro.',
+    ctx() { return {a: anclaSel(), dir: dirCamara()}; },
+    crear(o, c) {
+      const N = Math.max(1, Math.round(o.escalones)), sube = o.alto / N, D = dirDe(o.dir, c), R = new V3().crossVectors(D, Y).normalize(), A = c.a, y0 = A.y;
+      const partes = [], gR = o.rampa ? grupoRampas() : -1, pt = (l, a) => A.clone().addScaledVector(D, l).addScaledVector(R, a);
+      if (o.tipo === 'recta') {
+        const h = o.huella, w = o.ancho / 2;
+        for (let k = 0; k < N; k++) {
+          const top = y0 + (k + 1) * sube, bot = o.macizo ? y0 : top - o.grosor;
+          partes.push(prisma([pt(k * h, -w), pt(k * h, w), pt((k + 1) * h, w), pt((k + 1) * h, -w)], bot, top, matAct));
+        }
+        if (o.rampa) {   // pasa por las narices de los escalones, empezando un escalón antes a ras de suelo
+          const q = [[-h, -w, y0], [-h, w, y0], [(N - 1) * h, w, y0 + o.alto], [(N - 1) * h, -w, y0 + o.alto]].map(([l, a, y]) => nuevoV(pt(l, a).setY(y)));
+          partes.push({verts: q, caras: [caraHacia(q, Y, matAct, gR)]});
+        }
+      } else {
+        const ri = o.rInt, ro = o.rInt + o.ancho, sg = o.sentido === 'izq' ? -1 : 1, d = o.angulo * Math.PI / 180 / N;
+        const enAng = (t, r) => A.clone().addScaledVector(D, Math.cos(t) * r).addScaledVector(R, Math.sin(t) * r * sg);
+        for (let k = 0; k < N; k++) {
+          const t0 = k * d, t1 = (k + 1) * d, top = y0 + (k + 1) * sube, bot = o.macizo ? y0 : top - o.grosor;
+          const base = ri > .001 ? [enAng(t0, ri), enAng(t0, ro), enAng(t1, ro), enAng(t1, ri)] : [A.clone(), enAng(t0, ro), enAng(t1, ro)];
+          partes.push(prisma(base, bot, top, matAct));
+        }
+        if (o.rampa) {
+          const filas = [];
+          for (let k = -1; k < N; k++) { const t = k * d, y = k < 0 ? y0 : y0 + (k + 1) * sube; filas.push([nuevoV(enAng(t, Math.max(ri, .001)).setY(y)), nuevoV(enAng(t, ro).setY(y))]); }
+          const caras = [];
+          for (let k = 0; k < filas.length - 1; k++) caras.push(caraHacia([filas[k][0], filas[k][1], filas[k + 1][1], filas[k + 1][0]], Y, matAct, gR));
+          partes.push({verts: filas.flat(), caras});
+        }
+      }
+      return juntar(partes);
+    }
+  }
+};
+
+const herr = {abierto: false, tipo: null, base: null, selBase: null, ctx: null, grupos: 0};
+function valoresHerr(t) { try { return {...Object.fromEntries(HERR[t].campos.map(c => [c.id, c.v])), ...JSON.parse(localStorage.getItem('vertimapa_herr_' + t) || '{}')}; } catch (e) { return Object.fromEntries(HERR[t].campos.map(c => [c.id, c.v])); } }
+function leerHerr() {
+  const o = {};
+  HERR[herr.tipo].campos.forEach(c => { const el = $('#h_' + c.id); o[c.id] = c.tipo === 'chk' ? el.checked : c.tipo === 'num' ? (+el.value || 0) : el.value; });
+  return o;
+}
+function abrirHerr(tipo) {
+  if (herr.abierto) cerrarHerr(false);
+  if (red.abierto) cerrarRedondo(false);
+  if (grab.on) confirmarGrab();
+  const T = HERR[tipo], ctx = T.ctx(); if (typeof ctx === 'string') return aviso(ctx);
+  herr.tipo = tipo; herr.ctx = ctx; herr.base = estado(); herr.selBase = {v: selV.slice(), f: selF.slice()}; herr.grupos = M.grupos.length; herr.abierto = true;
+  if (modo === 'd' || modo === 'p') setModo('v');
+  const pn = $('#panelHerr'), vals = valoresHerr(tipo); pn.textContent = '';
+  const h = document.createElement('h3'); h.textContent = T.titulo; pn.append(h);
+  T.campos.forEach(c => {
+    const fila = document.createElement('div'); fila.className = 'fila'; fila.dataset.campo = c.id;
+    const l = document.createElement('span'); l.textContent = c.txt; fila.append(l);
+    let el;
+    if (c.tipo === 'sel') { el = document.createElement('select'); c.ops.forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; el.append(op); }); el.value = vals[c.id]; }
+    else { el = document.createElement('input'); el.type = c.tipo === 'chk' ? 'checkbox' : 'number'; if (c.tipo === 'chk') el.checked = !!vals[c.id]; else { el.value = vals[c.id]; el.step = c.paso || 'any'; if (c.min !== undefined) el.min = c.min; if (c.max !== undefined) el.max = c.max; } }
+    el.id = 'h_' + c.id; el.addEventListener('input', previaHerr); el.addEventListener('change', previaHerr); fila.append(el); pn.append(fila);
+  });
+  const nota = document.createElement('p'); nota.className = 'nota'; nota.textContent = T.nota; pn.append(nota);
+  const bs = document.createElement('div'); bs.className = 'botones';
+  const ok = document.createElement('button'); ok.textContent = 'Crear'; ok.onclick = () => cerrarHerr(true);
+  const no = document.createElement('button'); no.textContent = 'Cancelar'; no.onclick = () => cerrarHerr(false);
+  bs.append(ok, no); pn.append(bs); pn.classList.add('ver');
+  previaHerr();
+}
+function previaHerr() {
+  if (!herr.abierto) return;
+  const T = HERR[herr.tipo], o = leerHerr();
+  T.campos.forEach(c => { const f = $('#panelHerr [data-campo="' + c.id + '"]'); if (f) f.style.display = !c.solo || c.solo(o) ? '' : 'none'; });
+  try { localStorage.setItem('vertimapa_herr_' + herr.tipo, JSON.stringify(o)); } catch (e) {}
+  cargarEstado(herr.base);
+  let r; try { r = T.crear(o, herr.ctx); } catch (e) { console.error(e); r = 'No se pudo crear: ' + e.message; }
+  if (typeof r === 'string') { aviso(r); selV = herr.selBase.v.slice(); selF = herr.selBase.f.slice(); }
+  else seleccionarResultado(r.verts, r.caras);
+  reconstruir(); pedir();
+}
+function cerrarHerr(crear) {
+  if (!herr.abierto) return;
+  herr.abierto = false; $('#panelHerr').classList.remove('ver');
+  if (crear) { confirmar(herr.base); aviso(HERR[herr.tipo].titulo + ' creada'); }
+  else {
+    cargarEstado(herr.base); selV = herr.selBase.v; selF = herr.selBase.f;
+    if (M.grupos.length > herr.grupos) { M.grupos.length = herr.grupos; grupoAct = Math.min(grupoAct, M.grupos.length - 1); pintarCapas(); }
+    tras();
+  }
+}
+
 function tamPincel(f) {
   const el = $('#pRadio'); el.value = +Math.max(.1, Math.min(50, (+el.value || 1.5) * f)).toFixed(2);
   aviso(`Pincel: ${el.value} m`); pedir();
@@ -14336,9 +14626,13 @@ const ops = {
     aviso(quitar.size === 1 ? 'Quitada 1 cara repetida' : 'Quitadas ' + quitar.size + ' caras repetidas');
   },
   arco() { abrirRedondo('arco'); },
+  escalera() { abrirHerr('escalera'); },
+  barandilla() { abrirHerr('barandilla'); },
+  tuberia() { abrirHerr('tuberia'); },
+  repetir() { abrirHerr('repetir'); },
   columna() { abrirRedondo('columna'); },
   cil() { const s = paso(), c = centroSel(); op(() => { const v = addCil(c, s / 2, s * 3, 8, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(-10)); }); },
-  escalera() { const s = paso(), c = centroSel(); op(() => { const n0 = M.f.length; const v = addEscalera(c, s * 2, s / 4, s / 2, 6, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(n0)); }); },
+  escaleraSimple() { const s = paso(), c = centroSel(); op(() => { const n0 = M.f.length; const v = addEscalera(c, s * 2, s / 4, s / 2, 6, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(n0)); }); },
   cara() {
     if (modo === 'd') return cerrarDib();
     if (modo !== 'v' || selV.length < 3) return aviso('Selecciona 3 o más vértices en orden');
@@ -14444,8 +14738,10 @@ addEventListener('keydown', e => {
   if (pj.arrastre && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); girarPersonaje(e.shiftKey ? -Math.PI / 4 : Math.PI / 4); return; }
   if (red.abierto && e.key === 'Enter') { e.preventDefault(); cerrarRedondo(true); return; }
   if (red.abierto && e.key === 'Escape') { e.preventDefault(); cerrarRedondo(false); return; }
+  if (herr.abierto && e.key === 'Enter') { e.preventDefault(); cerrarHerr(true); return; }
+  if (herr.abierto && e.key === 'Escape') { e.preventDefault(); cerrarHerr(false); return; }
   if (e.target.closest && e.target.closest('input,textarea,select')) return;
-  if (red.abierto && !(TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { e.preventDefault(); return; }
+  if ((red.abierto || herr.abierto) && !(TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { e.preventDefault(); return; }
   if (e.code === 'Backquote' && !e.ctrlKey && !e.altKey) { e.preventDefault(); entrarJuego(); return; }
   if (juego.on) {
     if (e.key === 'Escape') salirJuego();
@@ -15287,7 +15583,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.11.1';
+const VERSION = '1.12.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
