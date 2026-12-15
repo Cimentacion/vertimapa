@@ -11,3 +11,7 @@ Editor de mapas por vértices estilo PS2 para Godot. Exporta `.glb` con texturas
 1. Cambia `VERSION` dentro de `Vertimapa.html`.
 2. En `version.json` pon la misma versión y la huella: `sha256sum Vertimapa.html`.
 3. Si la versión necesita una Electron más nueva, sube `electron_min`: el programa pedirá descargar el zip completo en vez de actualizarse solo.
+
+## Créditos
+
+El personaje del botón Personaje es de Quaternius (CC0), el mismo que usa el survival horror.
