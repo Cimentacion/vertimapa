@@ -14484,31 +14484,46 @@ const HERR = {
       const desp = o.sepDir === 'camara' ? c.haciaCam.clone().multiplyScalar(o.separar) : Y.clone().multiplyScalar(o.separar);
       const r = c.ruta.map(p => p.clone().add(desp)).filter((p, k, a) => k === 0 || p.distanceTo(a[k - 1]) > 1e-4);
       if (r.length < 2) return 'El recorrido necesita dos puntos distintos';
-      const n = Math.max(3, Math.round(o.lados)), R0 = Math.max(.005, o.radio), normales = new Map(), tinte = new Map(), partes = [];
+      const n = Math.max(3, Math.round(o.lados)), R0 = Math.max(.005, o.radio), normales = new Map(), tinte = new Map(), brillo = new Set(), partes = [];
+      const Lz = o.sombra ? dirLuzHerr(o.luzDe, c) : null, medio = {fina: .07, media: .14, ancha: .26}[o.ancho] || .14;
       let sem = Math.round(o.semilla) * 9301 + 49297; const azar = () => (sem = (sem * 9301 + 49297) % 233280) / 233280;
       // Tubo con cortes en inglete por una polilínea. Guarda la normal de cada vértice para el sombreado.
       const tubo = (pts, rad, tapIni, tapFin, color) => {
         const segs = pts.slice(1).map((p, k) => p.clone().sub(pts[k]).normalize());
         let nr = new V3().crossVectors(segs[0], Math.abs(segs[0].y) > .9 ? new V3(1, 0, 0) : Y).normalize();
         const anillos = [];
+        // ángulos de los vértices del anillo; con sombreado se añade una franja estrecha mirando a la luz
+        let angs = [...Array(n).keys()].map(j => j / n * Math.PI * 2), franja = new Set();
+        if (Lz && o.franja > 0) {
+          const bn0 = new V3().crossVectors(segs[0], nr).normalize(), Lp = Lz.clone().projectOnPlane(segs[0]);
+          if (Lp.lengthSq() > 1e-4) {
+            const th = Math.atan2(Lp.dot(bn0), Lp.dot(nr)), d = medio * Math.PI;
+            const mod = a => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+            angs = angs.filter(a => { const df = Math.abs(Math.atan2(Math.sin(a - th), Math.cos(a - th))); return df > d * 1.05; });
+            const extra = [th - d, th - d / 3, th + d / 3, th + d].map(mod);
+            extra.slice(1, 3).forEach(a => franja.add(+a.toFixed(6)));
+            angs = [...angs, ...extra].sort((x, y) => x - y);
+          }
+        }
+        const nA = angs.length;
         for (let k = 0; k < pts.length; k++) {
           const din = segs[Math.max(0, k - 1)], dout = segs[Math.min(segs.length - 1, k)];
           if (k > 1) nr.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(segs[k - 2], din));
           const bn = new V3().crossVectors(din, nr).normalize(), t = din.clone().add(dout).normalize(), anillo = [], anillo2 = [];
           const codo = k > 0 && k < pts.length - 1 && din.dot(dout) < .999;
-          for (let j = 0; j < n; j++) {
-            const ang = j / n * Math.PI * 2, off = nr.clone().multiplyScalar(Math.cos(ang) * rad).addScaledVector(bn, Math.sin(ang) * rad);
+          for (let j = 0; j < nA; j++) {
+            const ang = angs[j], off = nr.clone().multiplyScalar(Math.cos(ang) * rad).addScaledVector(bn, Math.sin(ang) * rad), enFranja = franja.has(+ang.toFixed(6));
             const q = pts[k].clone().add(off), den = din.dot(t);
             if (codo && Math.abs(den) > .05) q.addScaledVector(din, -off.dot(t) / den);
-            const vi = nuevoV(q); normales.set(vi, off.clone().normalize()); if (color) tinte.set(vi, color); anillo.push(vi);
+            const vi = nuevoV(q); normales.set(vi, off.clone().normalize()); if (color) tinte.set(vi, color); if (enFranja) brillo.add(vi); anillo.push(vi);
             // en el codo, la otra mitad lleva sus propios vértices con su normal: así la luz no hace rayas en la junta
-            if (codo) { const v2 = nuevoV(q), n2 = off.clone().projectOnPlane(dout); normales.set(v2, (n2.lengthSq() > 1e-8 ? n2 : off).normalize()); if (color) tinte.set(v2, color); anillo2.push(v2); }
+            if (codo) { const v2 = nuevoV(q), n2 = off.clone().projectOnPlane(dout); normales.set(v2, (n2.lengthSq() > 1e-8 ? n2 : off).normalize()); if (color) tinte.set(v2, color); if (enFranja) brillo.add(v2); anillo2.push(v2); }
           }
           anillos.push(codo ? [anillo, anillo2] : [anillo, anillo]);
         }
         const caras = [];
-        for (let k = 0; k < anillos.length - 1; k++) for (let j = 0; j < n; j++) {
-          const a = anillos[k][1], b = anillos[k + 1][0], j2 = (j + 1) % n, idx = [a[j], a[j2], b[j2], b[j]];
+        for (let k = 0; k < anillos.length - 1; k++) for (let j = 0; j < nA; j++) {
+          const a = anillos[k][1], b = anillos[k + 1][0], j2 = (j + 1) % nA, idx = [a[j], a[j2], b[j2], b[j]];
           const cm = idx.map(P).reduce((s, p) => s.add(p), new V3()).multiplyScalar(.25), eje = pts[k].clone().add(pts[k + 1]).multiplyScalar(.5);
           caras.push(caraHacia(idx, cm.sub(eje), matAct));
         }
@@ -14561,12 +14576,16 @@ const HERR = {
       });
       // sombreado de metal: tono base, lado oscuro y una franja de brillo hacia la luz
       if (o.sombra) {
-        const L = dirLuzHerr(o.luzDe, c), exp = {fina: 14, media: 6, ancha: 3}[o.ancho] || 6;
+        const L = Lz;
         normales.forEach((nm, vi) => {
-          const d = nm.dot(L), dif = Math.max(0, d);
-          let k = o.base * (o.oscuro + (1 - o.oscuro) * dif) + o.franja * Math.pow(dif, exp);
+          const dif = Math.max(0, nm.dot(L));
+          // cuerpo: tono base que se oscurece hacia el lado contrario a la luz; franja: una línea clara y estrecha
+          let k = o.base * (o.oscuro + (1 - o.oscuro) * dif);
+          if (brillo.has(vi)) k = Math.max(k, Math.min(1, o.base + o.franja * .6));
           const t = tinte.get(vi) || [1, 1, 1];
-          for (let q = 0; q < 3; q++) M.v[vi][3 + q] = +Math.min(1, k * t[q] / Math.max(t[0], t[1], t[2]) * (tinte.has(vi) ? 1.25 : 1)).toFixed(3);
+          // en la franja, el color se satura un poco más (como el reflejo del metal)
+          const sat = brillo.has(vi) ? 1.25 : 1, g = (t[0] + t[1] + t[2]) / 3;
+          for (let q = 0; q < 3; q++) { const ct = g + (t[q] - g) * sat; M.v[vi][3 + q] = +Math.min(1, k * ct / Math.max(t[0], t[1], t[2]) * (tinte.has(vi) ? 1.25 : 1)).toFixed(3); }
         });
       } else tinte.forEach((t, vi) => { for (let q = 0; q < 3; q++) M.v[vi][3 + q] = t[q]; });
       return juntar(partes);
@@ -15697,7 +15716,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.13.1';
+const VERSION = '1.13.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

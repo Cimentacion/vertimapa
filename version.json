@@ -1,7 +1,7 @@
 {
-  "version": "1.13.1",
+  "version": "1.13.2",
   "archivo": "Vertimapa.html",
-  "sha256": "38b476b696f15ab0b18c4e54d63af987644224e48bed09d5ddb4a5649ea6c1ef",
+  "sha256": "092bf61403e50edbcd2b0795243b487ba09a0397c22f1d9d0fe60bcb78fd2fcd",
   "electron_min": "33.2.1",
-  "notas": "Tubería: los codos ya no hacen rayas de luz. Llaves de paso opcionales: sin llaves, con volante 3D o con volante plano de textura."
+  "notas": "Tubería: la franja de brillo ahora es una línea estrecha y algo más saturada a lo largo de cada tubo, del lado de la luz."
 }
