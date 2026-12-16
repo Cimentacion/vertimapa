@@ -13828,6 +13828,63 @@ function guardarRel() { try { localStorage.setItem('vertimapa_relleno', JSON.str
 function confirmarRelleno() { if (!rel.on) return; rel.on = false; confirmar(rel.base); selE = []; selV = []; aviso('Relleno hecho: ' + rel.nCaras + ' caras'); pedir(); }
 function cancelarRelleno() { if (!rel.on) return; rel.on = false; cargarEstado(rel.base); selE = rel.selE; selV = vertsDeSelE(); reconstruir(); aviso('Relleno cancelado'); pedir(); }
 
+
+// ================================================================ pincel de selección (C): coge solo lo que se ve delante
+const circ = {on: false, r: 40, pintando: false, resta: false, geo: null, obj: null, fuente: null, antes: null};
+try { circ.r = +localStorage.getItem('vertimapa_circ_r') || 40; } catch (e) {}
+function mallaPick() {
+  if (circ.fuente === malla.geometry && circ.obj) return circ.obj;
+  const g = malla.geometry, pos = g.attributes.position; if (!pos) return null;
+  const idx = g.index, nt = idx ? idx.count / 3 : pos.count / 3, arr = new Float32Array(nt * 9), fid = new Float32Array(nt * 3);
+  for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) { const v = idx ? idx.getX(t * 3 + k) : t * 3 + k; arr[t * 9 + k * 3] = pos.getX(v); arr[t * 9 + k * 3 + 1] = pos.getY(v); arr[t * 9 + k * 3 + 2] = pos.getZ(v); fid[t * 3 + k] = triCara[t]; }
+  if (circ.geo) circ.geo.dispose();
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3)); geo.setAttribute('fid', new THREE.BufferAttribute(fid, 1));
+  const obj = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({side: THREE.DoubleSide}));
+  if (window.MeshBVHLib) { geo.boundsTree = new MeshBVHLib.MeshBVH(geo); obj.raycast = MeshBVHLib.acceleratedRaycast; }
+  obj.matrixWorld.copy(malla.matrixWorld);
+  circ.geo = geo; circ.obj = obj; circ.fuente = g; return obj;
+}
+const rcC = new THREE.Raycaster(); rcC.firstHitOnly = true;
+// caras que se ven de frente dentro del círculo (la primera que toca cada rayo: lo de detrás no cuenta)
+function carasEnCirculo(x, y) {
+  const obj = mallaPick(), out = new Set(); if (!obj) return out;
+  const r = circ.r, st = Math.max(3, r / 7), fid = obj.geometry.attributes.fid;
+  for (let dy = -r; dy <= r; dy += st) for (let dx = -r; dx <= r; dx += st) {
+    if (dx * dx + dy * dy > r * r) continue;
+    const px = x + dx, py = y + dy;
+    rcC.setFromCamera(new THREE.Vector2(px / W * 2 - 1, -(py / H) * 2 + 1), cam);
+    const h = rcC.intersectObject(obj, false)[0]; if (!h) continue;
+    if (h.face.normal.dot(rcC.ray.direction) >= 0) continue;   // de espaldas: no
+    const fi = fid.getX(h.face.a); const f = M.f[fi]; if (f && caraEdit(f) && caraVis(f)) out.add(fi);
+  }
+  return out;
+}
+function pintarSeleccion(x, y) {
+  const fis = carasEnCirculo(x, y); if (!fis.size) return;
+  const dentro = i => { const q = pantalla(P(i)); return q && Math.hypot(q.x - x, q.y - y) <= circ.r + 2; };
+  if (modo === 'f') { const s = new Set(selF); fis.forEach(fi => circ.resta ? s.delete(fi) : s.add(fi)); selF = [...s]; if (selF.length) { matAct = M.f[selF[selF.length - 1]].m; } refrescarUV(); }
+  else if (modo === 'v') { const s = new Set(selV); fis.forEach(fi => M.f[fi].i.forEach(i => { if (dentro(i)) circ.resta ? s.delete(i) : s.add(i); })); selV = [...s]; }
+  else if (modo === 'b') {
+    const ks = new Map(selE.map(q => [claveE(q[0], q[1]), q]));
+    fis.forEach(fi => { const f = M.f[fi]; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; if (a === b || !dentro(a) || !dentro(b)) return; const key = claveE(a, b); if (circ.resta) ks.delete(key); else ks.set(key, [Math.min(a, b), Math.max(a, b)]); }); });
+    selE = [...ks.values()]; sincronizarSelE();
+  }
+  pedir();
+}
+function alternarCirculo(on) {
+  if (on === undefined) on = !circ.on;
+  if (on && !(modo === 'v' || modo === 'f' || modo === 'b')) setModo('f');
+  circ.on = on; circ.pintando = false; gl.style.cursor = on ? 'none' : '';
+  aviso(on ? 'Pincel de selección: arrastra para coger lo que ves delante · Ctrl quita · ruleta tamaño · C o Esc sale' : 'Pincel de selección apagado'); pedir();
+}
+function tamCirculo(f) { circ.r = Math.max(6, Math.min(400, circ.r * f)); try { localStorage.setItem('vertimapa_circ_r', String(Math.round(circ.r))); } catch (e) {} pedir(); }
+function dibujarCirculo() {
+  if (!circ.on) return;
+  ctx.strokeStyle = circ.resta || teclas.ctrl ? '#ff6060' : '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.arc(raton.x, raton.y, circ.r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#fff'; ctx.fillRect(raton.x - 1, raton.y - 1, 2, 2);
+}
+
 function cargarEstado(s) { const o = JSON.parse(s); M.v = o.v; M.f = o.f; if (o.marcas) M.marcas = o.marcas; pintarMarcas(); }
 // El historial guarda solo lo que cambia en cada paso (no el mapa entero), así caben muchos pasos
 // y se puede guardar con el proyecto para deshacer aunque lo abras otro día.
@@ -14147,6 +14204,7 @@ gl.addEventListener('pointerdown', e => {
   if (paseo.on) { if (document.pointerLockElement !== gl) try { gl.requestPointerLock(); } catch (err) {} return; }
   if (grab.on) { if (e.button === 0) confirmarGrab(); else if (e.button === 2) cancelarGrab(); return; }
   if (rel.on && e.button === 0) { confirmarRelleno(); return; }
+  if (circ.on && e.button === 0) { circ.pintando = true; circ.resta = e.ctrlKey || e.metaKey; circ.antes = estado(); pintarSeleccion(x, y); return; }
   if (rel.on && e.button === 2) { cancelarRelleno(); return; }
   if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; camMov.x0 = x; camMov.y0 = y; return; }
   if (e.button !== 0) return;
@@ -14192,6 +14250,7 @@ gl.addEventListener('pointermove', e => {
     colocarCam(); if (modo === 'd') dib.hover = hoverDib(x, y); pedir(); return;
   }
   if (grab.on) { moverGrab(); return; }
+  if (circ.on) { if (circ.pintando) pintarSeleccion(x, y); pedir(); return; }
   if (pj.arrastre) { moverPersonaje(x, y); return; }
   if (giz.arr) { moverGizmo(x, y); return; }
   gl.style.cursor = tocaPersonaje(x, y) ? 'grab' : '';
@@ -14223,6 +14282,7 @@ gl.addEventListener('pointerup', e => {
   if (grab.on && grab.drag) { confirmarGrab(); return; }
   if (pj.arrastre) { pj.arrastre = false; gl.style.cursor = 'grab'; guardarPersonaje(); return; }
   if (giz.arr) { soltarGizmo(); return; }
+  if (circ.pintando) { circ.pintando = false; circ.resta = false; pedir(); return; }
   if (pincel.activo) { pincel.activo = false; if (pincel.pintado) confirmar(pincel.antes); return; }
   if (pinta.on) { pinta.on = false; if (pinta.hecho) confirmar(pinta.antes); return; }
   if (pend.on && pend.caja) seleccionCaja();
@@ -14232,6 +14292,7 @@ gl.addEventListener('pointerleave', () => { pincel.punto = null; hoverF = -1; if
 gl.addEventListener('wheel', e => {
   e.preventDefault();
   if (rel.on) { ruedaRelleno(e); return; }
+  if (circ.on && !e.ctrlKey) { tamCirculo(e.deltaY < 0 ? 1.15 : 1 / 1.15); return; }
   if (modo === 'd' && (e.shiftKey || e.altKey)) { moverPlano(e.deltaY < 0 ? 1 : -1); return; }
   if (modo === 'p' && (e.shiftKey || e.altKey || e.ctrlKey)) { tamPincel(e.deltaY < 0 ? 1.15 : 1 / 1.15); return; }
   orb.d *= Math.pow(1.12, Math.sign(e.deltaY)); orb.d = Math.max(.5, Math.min(1500, orb.d)); colocarCam();
@@ -15087,6 +15148,7 @@ function ejeCercano(v) { return Math.abs(v.x) >= Math.abs(v.z) ? new V3(Math.sig
 function setModo(m) {
   if (grab.on) confirmarGrab();
   if (rel.on) confirmarRelleno();
+  if (circ.on && (m === 'd' || m === 'p')) alternarCirculo(false);
   if (m === 'f' && (modo === 'v' || modo === 'b') && selV.length) selF = carasObjetivo();
   if ((m === 'v' || m === 'b') && modo === 'f' && selF.length) selDeCaras(selF);
   if (m === 'b' && modo !== 'b') { selE = aristasEntre(selV); selV = vertsDeSelE(); }
@@ -15148,6 +15210,11 @@ addEventListener('keydown', e => {
     else if (e.key === 'Escape') salirPaseo();
     e.preventDefault(); return;
   }
+  if (circ.on && !(e.target.closest && e.target.closest('input,textarea,select'))) {
+    const k = e.key.toLowerCase();
+    if (k === 'escape' || k === 'enter' || (k === 'c' && !e.ctrlKey)) { e.preventDefault(); alternarCirculo(false); return; }
+    if (k === '[') { e.preventDefault(); tamCirculo(1 / 1.25); return; } if (k === ']') { e.preventDefault(); tamCirculo(1.25); return; }
+  }
   if (e.altKey && e.code === 'KeyH') { e.preventDefault(); mostrarCapas(); return; }
   if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyD' && !e.repeat && modo !== 'd' && modo !== 'p') { e.preventDefault(); mueve.delete('KeyD'); ops.duplicar(); return; }
   if (!e.ctrlKey && !e.metaKey && !e.altKey && (TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { mueve.add(e.code); e.preventDefault(); return; }
@@ -15182,7 +15249,7 @@ addEventListener('keydown', e => {
     if (md) { e.preventDefault(); md(); return; }
   }
   const mapa = {
-    '1': () => setModo('v'), '2': () => setModo('f'), '3': () => setModo('d'), '4': () => setModo('p'), '5': () => setModo('b'),
+    '1': () => setModo('v'), '2': () => setModo('f'), '3': () => setModo('d'), '4': () => setModo('p'), '5': () => setModo('b'), c: () => alternarCirculo(),
     o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: ops.subdividir, b: ops.arco, ',': () => pasarCamara(-1), '.': () => pasarCamara(1), j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
     r: () => ops.girar(e.shiftKey ? -1 : 1), '[': () => modo === 'p' ? tamPincel(1 / 1.25) : ops.chico(), ']': () => modo === 'p' ? tamPincel(1.25) : ops.grande(),
     delete: ops.borrar, backspace: ops.borrar, ' ': centrar,
@@ -15205,7 +15272,7 @@ $('#bVistaPlano').onclick = () => { if (modo !== 'd') setModo('d'); vistaPlano()
 // ================================================================ dibujo superpuesto
 // ================================================================ flechas para mover la selección (como en Blender)
 const giz = {ejes: [], arr: null};
-function gizmoVisible() { return (modo === 'v' || modo === 'f' || modo === 'b') && !rel.on && !grab.on && !paseo.on && !juego.on && !limpia.alt && !limpia.fija && indicesSel().length > 0; }
+function gizmoVisible() { return (modo === 'v' || modo === 'f' || modo === 'b') && !rel.on && !circ.on && !grab.on && !paseo.on && !juego.on && !limpia.alt && !limpia.fija && indicesSel().length > 0; }
 function calcGizmo() {
   giz.ejes = []; if (!gizmoVisible()) return;
   const idx = indicesSel(), c = giz.arr ? giz.arr.c0 : centroDe(idx), pc = pantalla(c); if (!pc) return;
@@ -15304,6 +15371,7 @@ function dibujar() {
   }
   dibujarMarcas();
   dibujarGizmo();
+  dibujarCirculo();
   estadoTxt();
 }
 function dibujarRejillaPuntos() {
@@ -15353,6 +15421,7 @@ function estadoTxt() {
   $('#estado').textContent = t;
   let a = '';
   if (rel.on) a = `<b>Relleno</b> · <b>${rel.cortes}</b> divisiones · forma <b>${FORMAS.find(f => f[0] === rel.forma)[1]}</b>${rel.forma === 'arco' || rel.forma === 's' ? ' ' + (+rel.flecha.toFixed(3)) + ' m' : ''} — <b>ruleta</b> divisiones · <b>Ctrl+ruleta</b> curvar · <b>C</b> cambia la forma · <b>clic</b> o <b>Intro</b> acepta · <b>Esc</b> o <b>clic der.</b> cancela`;
+  else if (circ.on) a = '<b>Pincel de selección</b> · arrastra para coger lo que se ve delante (lo de detrás y las caras de espaldas no) · <b>Ctrl</b>+arrastrar quita · <b>ruleta</b> o <b>[ ]</b> tamaño · <b>clic der.</b> mirar · <b>C</b> o <b>Esc</b> sale';
   else if (grab.on) {
     const nEje = grab.eje === -1 ? 'suelo' : grab.eje === 3 ? 'libre' : 'eje ' + 'XYZ'[grab.eje];
     if (grab.num) a = `<b>${grab.nombre}</b> · escribe la distancia: <b>${grab.num}_ m</b> en ${'XYZ'[grab.ejeNum ?? 0]} · Intro confirma · Retroceso borra · X Y Z cambia el eje`; else
@@ -16068,7 +16137,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.16.1';
+const VERSION = '1.17.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -16204,7 +16273,7 @@ aplicarAjustes(); pintarPiezas(); pintarPaleta(); colocarCam(); reconstruir(); r
 cargarBiblio();
 bdLee('historial').then(o => { if (cargarHistorial(o)) aviso(`Puedes deshacer ${hist.length} pasos de la última vez`); });
 marcarGuardado(localStorage.getItem ? 'Autoguardado en el navegador' : 'Autoguardado activo');
-window.vertimapa = {pantalla: (x, y, z) => pantalla(new V3(x, y, z)), get selE() { return selE; }, get rel() { return rel; }, get M() { return M; }, get hist() { return hist; }, planoDesdeRaton, get planoAuto() { return planoAuto; }, proyectoJSON, pj, juego, ops, glbBlob, setModo, hornear, sel: (v, f) => { selV = v || []; selF = f || []; refrescarUV(); pedir(); },
+window.vertimapa = {pantalla: (x, y, z) => pantalla(new V3(x, y, z)), get selE() { return selE; }, get selF() { return selF; }, get circ() { return circ; }, get rel() { return rel; }, get M() { return M; }, get hist() { return hist; }, planoDesdeRaton, get planoAuto() { return planoAuto; }, proyectoJSON, pj, juego, ops, glbBlob, setModo, hornear, sel: (v, f) => { selV = v || []; selF = f || []; refrescarUV(); pedir(); },
   cargarTex: (i, cual, url) => { M.mats[i][cual] = url; pintarLib(); reconstruir(); }, grab, raton: (x, y) => { raton = {x, y}; }, pant: (x, y, z) => pantalla(new V3(x, y, z)), nuevaMarca, entrarPaseo, salirPaseo, paseo, mueve, pintarCapas, camara: (x, y, z, d, yaw, pitch) => { orb.t.set(x, y, z); orb.d = d; orb.yaw = yaw; orb.pitch = pitch; colocarCam(); pedir(); }};
 }
 </script>

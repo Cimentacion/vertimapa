@@ -1,7 +1,7 @@
 {
-  "version": "1.16.1",
+  "version": "1.17.0",
   "archivo": "Vertimapa.html",
-  "sha256": "d665d35e408d95901bfaa514f270762919a75198b7e234ccf7ec8bbfa39bf263",
+  "sha256": "96332caba0c9ecba34a81a93cf28130ce3de1215c082d39720f3705ed559ff94",
   "electron_min": "33.2.1",
-  "notas": "Mayús+D duplica y mueve, igual que Ctrl+D."
+  "notas": "C: pincel de selección que solo coge lo que se ve delante (ni lo tapado ni las caras de espaldas). Ruleta cambia el tamaño, Ctrl quita."
 }
