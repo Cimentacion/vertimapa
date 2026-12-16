@@ -1,7 +1,7 @@
 {
-  "version": "1.14.1",
+  "version": "1.15.0",
   "archivo": "Vertimapa.html",
-  "sha256": "a47e1f54a7c255d7047df65942eae5618d8272cf5f0e4a73de0b008553c9450b",
+  "sha256": "3d94f66df7f165c04ae6b2d89b426dfa1e8a6259695d0a41200ca3244b0a6b85",
   "electron_min": "33.2.1",
-  "notas": "Botón \"1ª persona\" arriba. Dentro de Probar, V pasa a primera persona desde los ojos del personaje."
+  "notas": "Unir dos bordes (con divisiones, arco, curva en S o esquina redondeada). Flechas para mover la selección por ejes ajustando a la rejilla. Botón 45° para girar la rejilla en diagonal."
 }

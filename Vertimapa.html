@@ -151,7 +151,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <div class="rej fila2" style="margin-top:4px" title="Cómo dibuja el modo Dibujar (C cambia)"><button id="dPuntos" class="on" style="flex:1" title="Clic en cada esquina e Intro">Puntos</button><button id="dRect" style="flex:1" title="Clic en una esquina y en la opuesta">Rect.</button><button id="dCasillas" style="flex:1" title="Pinta casillas de la rejilla: clic o arrastra. Ctrl borra">Casillas</button></div>
   <div class="rej fila2" style="margin-top:4px" title="Plano en el que se dibuja. Auto lo elige según dónde pones el ratón"><button id="pAuto" class="on" style="flex:1.4" title="Elige solo el plano: sigue el borde o la cara que tienes al lado">Auto</button><button id="pY" style="flex:1" title="Suelo (Y)">Y</button><button id="pZ" style="flex:1" title="Pared frontal (Z)">Z</button><button id="pX" style="flex:1" title="Pared lateral (X)">X</button></div>
   <h4>Rejilla</h4>
-  <div class="rej"><input id="snap" type="number" min="0" step="0.25" value="1" title="Tamaño de casilla en metros"><button id="bMedia" title="Media casilla (o mantén Mayús al mover)">½</button><button id="bCuarto" title="Cuarto de casilla">¼</button></div>
+  <div class="rej"><input id="snap" type="number" min="0" step="0.25" value="1" title="Tamaño de casilla en metros"><button id="bMedia" title="Media casilla (o mantén Mayús al mover)">½</button><button id="bCuarto" title="Cuarto de casilla">¼</button><button id="bGiro45" title="Girar la rejilla 45° para trabajar en diagonal (otra vez para volver)">45°</button></div>
   <h4>Seleccionar</h4>
   <button data-op="todo">Todo / nada <kbd>Ctrl A</kbd></button>
   <button data-op="pieza">Pieza conectada <kbd>L</kbd></button>
@@ -185,6 +185,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="barandilla" title="Barandilla por un recorrido de puntos">Barandilla</button>
   <button data-op="tuberia" title="Tubería por un recorrido de puntos">Tubería</button>
   <button data-op="repetir" title="Repite lo seleccionado en fila, en círculo o en espejo">Repetir / espejo</button>
+  <button data-op="puente" title="Rellena con caras el hueco entre dos bordes seleccionados, con las divisiones que quieras, recto o curvado">Unir dos bordes</button>
 </nav>
 
 <div id="vista">
@@ -13201,7 +13202,12 @@ const setP = (i, p) => { M.v[i][0] = p.x; M.v[i][1] = p.y; M.v[i][2] = p.z; };
 const nuevoV = p => { M.v.push([p.x, p.y, p.z, 1, 1, 1, 0, 1, 1, 1]); return M.v.length - 1; };
 const paso = () => (M.snap > 0 ? M.snap : 1) * fraccion;
 const redondea = (x, s) => Math.round(x / s) * s;
-const snapV = p => { const s = paso(); return new V3(redondea(p.x, s), redondea(p.y, s), redondea(p.z, s)); };
+// Rejilla girada (por ejemplo 45°) alrededor del eje Y: se redondea en el espacio de la rejilla
+let giroRej = 0;
+const EJE_Y = new V3(0, 1, 0);
+const aRej = p => giroRej ? p.clone().applyAxisAngle(EJE_Y, -giroRej) : p.clone();
+const deRej = q => giroRej ? q.clone().applyAxisAngle(EJE_Y, giroRej) : q.clone();
+const snapV = p => { const s = paso(), q = aRej(p); return deRej(new V3(redondea(q.x, s), redondea(q.y, s), redondea(q.z, s))); };
 const cara = (i, m, uv, g) => ({i, m, uv: {...UVD, ...(uv || {})}, g: g ?? grupoAct});
 const GRUPO = n => ({name: n, visible: true, bloqueado: false, exportar: true, colision: true, soloColision: false});
 const grupoDe = f => M.grupos[f.g] || M.grupos[0];
@@ -13213,7 +13219,7 @@ function migrar(o) {
   o.f.forEach(f => { f.uv = {...UVD, ...(f.uv || {})}; });
   o.mats = (o.mats && o.mats.length ? o.mats : MATS_INI()).map(s => ({tex: null, tex2: null, alfa: false, doble: false, ...s}));
   o.luz = {...JSON.parse(JSON.stringify(LUZD)), ...(o.luz || {})};
-  o.snap = o.snap ?? 1; o.mpt = o.mpt ?? 2;
+  o.snap = o.snap ?? 1; o.mpt = o.mpt ?? 2; o.giroRej = o.giroRej || 0;
   o.grupos = (o.grupos && o.grupos.length ? o.grupos : [GRUPO('General')]).map(g => ({...GRUPO('Capa'), ...g}));
   o.f.forEach(f => { f.g = (f.g >= 0 && f.g < o.grupos.length) ? f.g : 0; });
   o.marcas = o.marcas || [];
@@ -13447,7 +13453,7 @@ function ponerRejilla() {
   if (rejilla) { escena.remove(rejilla); rejilla.geometry.dispose(); }
   const s = paso(), n = Math.min(160, Math.round(80 / fraccion));
   rejilla = new THREE.GridHelper(s * n, n, 0x6a7380, 0x353a42);
-  rejilla.position.y = -0.002; escena.add(rejilla); pedir();
+  rejilla.position.y = -0.002; rejilla.rotation.y = giroRej; escena.add(rejilla); pedir();
 }
 function textura(url) {
   if (texCache.has(url)) return texCache.get(url);
@@ -13811,6 +13817,7 @@ function planoGrab() {
   return new THREE.Plane().setFromNormalAndCoplanarPoint(n, grab.aP);
 }
 const EJES = [new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, 1)];
+function ajustarEjes() { EJES[0].copy(deRej(new V3(1, 0, 0))); EJES[2].copy(deRej(new V3(0, 0, 1))); }
 function moverGrab() {
   const aP = grab.aP;
   let nuevo = null;
@@ -13826,8 +13833,9 @@ function moverGrab() {
     else if (grab.eje === -1 && pl.normal.y === 1) d.y = 0;
     nuevo = aP.clone().add(d);
     if (!teclas.alt) {
-      const s = paso() * (teclas.shift ? .5 : 1);
-      ['x', 'y', 'z'].forEach((k, j) => { const libre = grab.eje === 3 || (grab.eje === -1 ? (pl.normal.y === 1 ? k !== 'y' : true) : grab.eje === j); if (libre) nuevo[k] = redondea(nuevo[k], s); });
+      const s = paso() * (teclas.shift ? .5 : 1), q = aRej(nuevo);
+      ['x', 'y', 'z'].forEach((k, j) => { const libre = grab.eje === 3 || (grab.eje === -1 ? (pl.normal.y === 1 ? k !== 'y' : true) : grab.eje === j); if (libre) q[k] = redondea(q[k], s); });
+      nuevo = deRej(q);
     }
   }
   let delta = nuevo.sub(aP);
@@ -13868,7 +13876,7 @@ function siguienteAncla() {
 const dib = {pts: [], hover: null};
 function planoDib() {
   const ax = $('#plano').value, off = +$('#planoOff').value || 0;
-  const n = ax === 'y' ? new V3(0, 1, 0) : ax === 'z' ? new V3(0, 0, 1) : new V3(1, 0, 0);
+  const n = deRej(ax === 'y' ? new V3(0, 1, 0) : ax === 'z' ? new V3(0, 0, 1) : new V3(1, 0, 0));
   return {ax, off, n, pl: new THREE.Plane(n, -off)};
 }
 function hoverDib(x, y) {
@@ -13876,9 +13884,9 @@ function hoverDib(x, y) {
   if (vi >= 0) return {p: P(vi), vi};
   const {ax, off, pl} = planoDib(), h = new V3();
   if (!rayo(x, y).ray.intersectPlane(pl, h)) return null;
-  const s = paso() * (teclas.shift ? .5 : 1), p = new V3(redondea(h.x, s), redondea(h.y, s), redondea(h.z, s));
+  const s = paso() * (teclas.shift ? .5 : 1), q = aRej(h), p = new V3(redondea(q.x, s), redondea(q.y, s), redondea(q.z, s));
   p[ax] = off;
-  return {p, vi: -1};
+  return {p: deRej(p), vi: -1};
 }
 function anclaDib() {
   if (dib.pts.length) return dib.pts[dib.pts.length - 1].p.clone();
@@ -13886,7 +13894,7 @@ function anclaDib() {
   if (selV.length && selV[selV.length - 1] < M.v.length) return P(selV[selV.length - 1]);
   return dib.hover ? dib.hover.p.clone() : null;
 }
-function ponerPlano(ax, p) { $('#plano').value = ax; if (p) $('#planoOff').value = +p[ax].toFixed(4); $('#planoOff').step = paso(); botonesPlano(); dib.hover = hoverDib(raton.x, raton.y); pedir(); }
+function ponerPlano(ax, p) { $('#plano').value = ax; if (p) $('#planoOff').value = +aRej(p)[ax].toFixed(4); $('#planoOff').step = paso(); botonesPlano(); dib.hover = hoverDib(raton.x, raton.y); pedir(); }
 // ---- plano automático: según lo que hay bajo el ratón o el vértice más cercano en pantalla
 let planoAuto = true;
 function botonesPlano() { const ax = $('#plano').value; $('#pAuto').classList.toggle('on', planoAuto); ['y', 'z', 'x'].forEach(a => $('#p' + a.toUpperCase()).classList.toggle('sel', a === ax)); }
@@ -13897,8 +13905,8 @@ function planoDesdeRaton(x, y) {
   // sobre una cara recta: su mismo plano (para seguir pintando suelo o pared)
   const h = pickCara(x, y);
   if (h.fi >= 0 && h.p) {
-    const n = normalDe(M.f[h.fi].i), k = ['x', 'y', 'z'].find(a => Math.abs(n[a]) > .99);
-    if (k) { ax = k; off = h.p[k]; }
+    const n = aRej(normalDe(M.f[h.fi].i)), k = ['x', 'y', 'z'].find(a => Math.abs(n[a]) > .99);
+    if (k) { ax = k; off = aRej(h.p)[k]; }
   }
   if (!ax) {
     // en el vacío: la arista más cercana en pantalla; de los planos que la contienen, el que corta el rayo más cerca
@@ -13912,12 +13920,13 @@ function planoDesdeRaton(x, y) {
     }); });
     if (!A) return;
     const ray = rayo(x, y).ray; let dmin = Infinity;
-    const eje = E.lengthSq() > 1e-9 ? ['x', 'y', 'z'].find(k => Math.abs(E.clone().normalize()[k]) > .99) : null;
+    const Eg = aRej(E), Ag = aRej(A);
+    const eje = Eg.lengthSq() > 1e-9 ? ['x', 'y', 'z'].find(k => Math.abs(Eg.clone().normalize()[k]) > .99) : null;
     ['y', 'z', 'x'].filter(k => k !== eje).forEach(k => {
-      const nn = new V3(); nn[k] = 1; const hit = new V3();
-      if (!ray.intersectPlane(new THREE.Plane(nn, -A[k]), hit)) return;
+      const nn = new V3(); nn[k] = 1; const hit = new V3(), nw = deRej(nn);
+      if (!ray.intersectPlane(new THREE.Plane(nw, -Ag[k]), hit)) return;
       const d = hit.distanceTo(A) * (k === 'y' ? 1.7 : 1);   // en el vacío junto a un borde gana la pared (el suelo se sigue empezando a pintar encima del suelo)
-      if (d < dmin) { dmin = d; ax = k; off = A[k]; }
+      if (d < dmin) { dmin = d; ax = k; off = Ag[k]; }
     });
   }
   if (ax && ($('#plano').value !== ax || Math.abs(+$('#planoOff').value - off) > 1e-4)) { $('#plano').value = ax; $('#planoOff').value = +off.toFixed(4); botonesPlano(); }
@@ -13937,10 +13946,10 @@ const pinta = {on: false, antes: null, hecho: false, borra: false, ult: ''};
 function celdaEn(x, y) {
   const {ax, off, pl} = planoDib(), h = new V3();
   if (!rayo(x, y).ray.intersectPlane(pl, h)) return null;
-  const s = paso() * (teclas.shift ? .5 : 1), [u, w] = ax === 'y' ? ['x', 'z'] : ax === 'z' ? ['x', 'y'] : ['z', 'y'];
-  const a = new V3(); a[ax] = off; a[u] = Math.floor(h[u] / s + 1e-6) * s; a[w] = Math.floor(h[w] / s + 1e-6) * s;
+  const s = paso() * (teclas.shift ? .5 : 1), [u, w] = ax === 'y' ? ['x', 'z'] : ax === 'z' ? ['x', 'y'] : ['z', 'y'], q = aRej(h);
+  const a = new V3(); a[ax] = off; a[u] = Math.floor(q[u] / s + 1e-6) * s; a[w] = Math.floor(q[w] / s + 1e-6) * s;
   const b = a.clone(); b[u] += s; b[w] += s;
-  return esquinasRect(a, b);
+  return esquinasRect(deRej(a), deRej(b));
 }
 function pintarCelda(x, y) {
   const es = celdaEn(x, y); if (!es) return;
@@ -13960,9 +13969,9 @@ function pintarCelda(x, y) {
 }
 // Las 4 esquinas del rectángulo entre dos puntos, dentro del plano de dibujo
 function esquinasRect(a, b) {
-  const ax = $('#plano').value, [u, w] = ax === 'y' ? ['x', 'z'] : ax === 'z' ? ['x', 'y'] : ['z', 'y'];
-  const q = (cu, cw) => { const p = a.clone(); p[u] = cu; p[w] = cw; return p; };
-  return [q(a[u], a[w]), q(b[u], a[w]), q(b[u], b[w]), q(a[u], b[w])];
+  const ax = $('#plano').value, [u, w] = ax === 'y' ? ['x', 'z'] : ax === 'z' ? ['x', 'y'] : ['z', 'y'], A = aRej(a), B = aRej(b);
+  const q = (cu, cw) => { const p = A.clone(); p[u] = cu; p[w] = cw; return deRej(p); };
+  return [q(A[u], A[w]), q(B[u], A[w]), q(B[u], B[w]), q(A[u], B[w])];
 }
 // Clic derecho en Dibujar (sin arrastrar): si estás dibujando una cara, la cancela;
 // si no, borra la cara que hay bajo el ratón.
@@ -14023,6 +14032,7 @@ gl.addEventListener('pointerdown', e => {
   if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; camMov.x0 = x; camMov.y0 = y; return; }
   if (e.button !== 0) return;
   if (tocaPersonaje(x, y)) { pj.arrastre = true; pj.dy = 0; gl.style.cursor = 'grabbing'; return; }
+  { const e = tocaGizmo(x, y); if (e) { empezarGizmo(e, x, y); return; } }
   if (modo === 'd') planoDesdeRaton(x, y);
   if (modo === 'd' && dibCasillas) { pinta.on = true; pinta.antes = estado(); pinta.hecho = false; pinta.borra = e.ctrlKey; pinta.ult = ''; pinta.px = x; pinta.py = y; pintarCelda(x, y); pedir(); return; }
   if (modo === 'd') { dib.hover = hoverDib(x, y); clicDib(); return; }
@@ -14060,6 +14070,7 @@ gl.addEventListener('pointermove', e => {
   }
   if (grab.on) { moverGrab(); return; }
   if (pj.arrastre) { moverPersonaje(x, y); return; }
+  if (giz.arr) { moverGizmo(x, y); return; }
   gl.style.cursor = tocaPersonaje(x, y) ? 'grab' : '';
   if (modo === 'd') planoDesdeRaton(x, y);
   if (modo === 'd' && dibCasillas) {
@@ -14087,6 +14098,7 @@ gl.addEventListener('pointerup', e => {
   if (e.button !== 0) return;
   if (grab.on && grab.drag) { confirmarGrab(); return; }
   if (pj.arrastre) { pj.arrastre = false; gl.style.cursor = 'grab'; guardarPersonaje(); return; }
+  if (giz.arr) { soltarGizmo(); return; }
   if (pincel.activo) { pincel.activo = false; if (pincel.pintado) confirmar(pincel.antes); return; }
   if (pinta.on) { pinta.on = false; if (pinta.hecho) confirmar(pinta.antes); return; }
   if (pend.on && pend.caja) seleccionCaja();
@@ -14383,6 +14395,81 @@ const DIRS = [['camara', 'Hacia donde miras'], ['+x', '+X'], ['-x', '−X'], ['+
 const dirDe = (v, ctx) => v === 'camara' ? ctx.dir.clone() : new V3(v[1] === 'x' ? (v[0] === '+' ? 1 : -1) : 0, 0, v[1] === 'z' ? (v[0] === '+' ? 1 : -1) : 0);
 
 const HERR = {
+  puente: {
+    titulo: 'Unir dos bordes',
+    campos: [
+      {id: 'cortes', txt: 'Divisiones entre los bordes', tipo: 'num', v: 4, paso: 1, min: 1, max: 64},
+      {id: 'subdiv', txt: 'Divisiones a lo largo', tipo: 'num', v: 0, paso: 1, min: 0, max: 32},
+      {id: 'perfil', txt: 'Forma', tipo: 'sel', v: 'recta', ops: [['recta', 'Recta'], ['arco', 'Arco (comba)'], ['cuarto', 'Cuarto de curva (esquina redondeada)'], ['s', 'Curva en S']]},
+      {id: 'flecha', txt: 'Cuánto se curva (m)', tipo: 'num', v: .5, paso: .1, solo: o => o.perfil === 'arco' || o.perfil === 's'},
+      {id: 'haciaDonde', txt: 'Se curva hacia', tipo: 'sel', v: 'camara', ops: [['camara', 'Ti (la cámara)'], ['arriba', 'Arriba'], ['abajo', 'Abajo'], ['contra', 'Lejos de ti']], solo: o => o.perfil === 'arco' || o.perfil === 's'},
+      {id: 'girar', txt: 'Invertir la curva', tipo: 'chk', v: false, solo: o => o.perfil === 'cuarto'},
+    ],
+    nota: 'En Vértice, selecciona con Mayús+clic los vértices del primer borde y luego los del segundo (2 y 2, o la misma cantidad en cada uno). "Cuarto de curva" redondea la esquina entre los dos bordes, como un chaflán curvo.',
+    ctx() {
+      if (modo !== 'v' || selV.length < 4 || selV.length % 2) return 'Selecciona en Vértice los vértices de un borde y luego los del otro (la misma cantidad en cada uno: 2 y 2, 3 y 3…)';
+      const h = selV.length / 2; let A = selV.slice(0, h), B = selV.slice(h);
+      // que los dos bordes vayan en el mismo sentido
+      const d1 = P(A[0]).distanceTo(P(B[0])) + P(A[h - 1]).distanceTo(P(B[h - 1])), d2 = P(A[0]).distanceTo(P(B[h - 1])) + P(A[h - 1]).distanceTo(P(B[0]));
+      if (d2 < d1) B = B.slice().reverse();
+      const fw = new V3(); cam.getWorldDirection(fw);
+      // hacia dónde "seguiría" la cara que ya tiene cada borde (para redondear la esquina entre las dos)
+      const sigue = ids => {
+        const a = ids[0], b = ids[1], f = M.f.find(f => f.i.includes(a) && f.i.includes(b)); if (!f) return null;
+        const e = P(b).sub(P(a)).normalize(), cf = f.i.map(P).reduce((s, p) => s.add(p), new V3()).multiplyScalar(1 / f.i.length);
+        const d = P(a).sub(cf); d.addScaledVector(e, -d.dot(e)); return d.lengthSq() > 1e-8 ? d.normalize() : null;
+      };
+      return {A, B, dA: sigue(A), dB: sigue(B), haciaCam: fw.negate(), camPos: cam.position.clone()};
+    },
+    crear(o, c) {
+      const n = Math.max(1, Math.round(o.cortes)), m = Math.max(0, Math.round(o.subdiv)), h = c.A.length;
+      // puntos de cada borde, con divisiones extra a lo largo
+      const borde = ids => { const out = []; for (let k = 0; k < ids.length - 1; k++) for (let j = 0; j <= m; j++) out.push(P(ids[k]).lerp(P(ids[k + 1]), j / (m + 1))); out.push(P(ids[ids.length - 1])); return out; };
+      const PA = borde(c.A), PB = borde(c.B), cols = PA.length;
+      const esOrig = (j) => j % (m + 1) === 0;   // columnas que caen en vértices que ya existen
+      const idxOrig = (ids, j) => ids[j / (m + 1)];
+      let haciaD = o.haciaDonde === 'arriba' ? new V3(0, 1, 0) : o.haciaDonde === 'abajo' ? new V3(0, -1, 0) : o.haciaDonde === 'contra' ? c.haciaCam.clone().negate() : c.haciaCam.clone();
+      // esquina para el cuarto de curva: donde se cortarían las prolongaciones (aprox.: la arista entre los bordes vista desde fuera)
+      const filas = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, fila = [];
+        for (let j = 0; j < cols; j++) {
+          const a = PA[j], b = PB[j];
+          if (i === 0 && esOrig(j)) { fila.push(idxOrig(c.A, j)); continue; }
+          if (i === n && esOrig(j)) { fila.push(idxOrig(c.B, j)); continue; }
+          let p = a.clone().lerp(b, t);
+          if (o.perfil === 'arco') p.addScaledVector(haciaD, Math.sin(Math.PI * t) * o.flecha);
+          else if (o.perfil === 's') p.addScaledVector(haciaD, Math.sin(Math.PI * 2 * t) * o.flecha * .5);
+          else if (o.perfil === 'cuarto') {
+            // la esquina es el punto que forma escuadra con los dos extremos (lado de la cámara o el contrario)
+            const mid = a.clone().add(b).multiplyScalar(.5), ab = b.clone().sub(a), L = ab.length() / 2;
+            let perp = new V3().crossVectors(ab, new V3().crossVectors(c.haciaCam, ab)).normalize();
+            if (perp.lengthSq() < .5) perp = haciaD.clone();
+            if (perp.dot(c.haciaCam) < 0) perp.negate(); if (o.girar) perp.negate();
+            let esquina = mid.clone().addScaledVector(perp, L);
+            // si los dos bordes vienen de caras, la esquina es donde se cortarían sus prolongaciones
+            if (c.dA && c.dB && !o.girar) {
+              const r = b.clone().sub(a), aa = c.dA.dot(c.dA), bb = c.dA.dot(c.dB), cc = c.dB.dot(c.dB), dd = c.dA.dot(r), ee = c.dB.dot(r), den = aa * cc - bb * bb;
+              if (Math.abs(den) > 1e-6) { const sA = (dd * cc - bb * ee) / den, sB = (bb * dd - aa * ee) / den; if (sA > 0 && sB < 0) esquina = a.clone().addScaledVector(c.dA, sA).add(b.clone().addScaledVector(c.dB, sB)).multiplyScalar(.5); }
+            }
+            // curva de Bézier cuadrática con la esquina de control: sale redondeada como un cuarto de círculo
+            const u = 1 - t; p = a.clone().multiplyScalar(u * u).addScaledVector(esquina, 2 * u * t).addScaledVector(b, t * t);
+          }
+          fila.push(nuevoV(p));
+        }
+        filas.push(fila);
+      }
+      const caras = [];
+      for (let i = 0; i < n; i++) for (let j = 0; j < cols - 1; j++) {
+        const idx = [filas[i][j], filas[i][j + 1], filas[i + 1][j + 1], filas[i + 1][j]];
+        if (new Set(idx).size < 3) continue;
+        const cm = idx.map(P).reduce((s, p) => s.add(p), new V3()).multiplyScalar(.25);
+        caras.push(caraHacia(idx, c.camPos.clone().sub(cm), matAct));
+      }
+      const verts = [...new Set(filas.flat())].filter(v => !c.A.includes(v) && !c.B.includes(v));
+      return {verts, caras};
+    }
+  },
   repetir: {
     titulo: 'Repetir / espejo',
     campos: [
@@ -14759,7 +14846,7 @@ function puntoBajoRaton(alturaRef) {
   const vi = pickVert(raton.x, raton.y, 12); if (vi >= 0) return P(vi);
   const h = pickCara(raton.x, raton.y); if (h.fi >= 0) return snapV(h.p);
   const t = new V3();
-  if (rayo(raton.x, raton.y).ray.intersectPlane(new THREE.Plane(new V3(0, 1, 0), -(alturaRef || 0)), t)) { const s = paso(); t.x = redondea(t.x, s); t.z = redondea(t.z, s); return t; }
+  if (rayo(raton.x, raton.y).ray.intersectPlane(new THREE.Plane(new V3(0, 1, 0), -(alturaRef || 0)), t)) { const s = paso(), q = aRej(t); q.x = redondea(q.x, s); q.z = redondea(q.z, s); return deRej(q); }
   return orb.t.clone();
 }
 function colocarPaquete(pk, nombre) {
@@ -14802,6 +14889,7 @@ const ops = {
   barandilla() { abrirHerr('barandilla'); },
   tuberia() { abrirHerr('tuberia'); },
   repetir() { abrirHerr('repetir'); },
+  puente() { abrirHerr('puente'); },
   columna() { abrirRedondo('columna'); },
   cil() { const s = paso(), c = centroSel(); op(() => { const v = addCil(c, s / 2, s * 3, 8, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(-10)); }); },
   escaleraSimple() { const s = paso(), c = centroSel(); op(() => { const n0 = M.f.length; const v = addEscalera(c, s * 2, s / 4, s / 2, 6, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(n0)); }); },
@@ -14899,6 +14987,8 @@ $$('[data-op]').forEach(b => b.addEventListener('click', () => ops[b.dataset.op]
 ['v', 'f', 'd', 'p'].forEach(k => $('#m_' + k).onclick = () => setModo(k));
 $('#bUndo').onclick = deshacer; $('#bRedo').onclick = rehacer;
 $('#bMedia').onclick = () => setFraccion(.5); $('#bCuarto').onclick = () => setFraccion(.25);
+function aplicarGiroRej() { giroRej = (M.giroRej || 0) * Math.PI / 180; ajustarEjes(); $('#bGiro45').classList.toggle('on', !!M.giroRej); ponerRejilla(); if (modo === 'd') { dib.hover = hoverDib(raton.x, raton.y); } pedir(); }
+$('#bGiro45').onclick = () => { M.giroRej = M.giroRej ? 0 : 45; aplicarGiroRej(); autoguardar(); $('#bGiro45').blur(); aviso(M.giroRej ? 'Rejilla girada 45°: dibujar, mover y casillas siguen la diagonal' : 'Rejilla recta'); };
 $$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $$('.pag').forEach(p => p.classList.toggle('on', p.id === 'tab_' + b.dataset.tab)); });
 
 addEventListener('keyup', e => { mueve.delete(e.code); actTeclas(e); if (e.key === 'Alt') { e.preventDefault(); if (limpia.alt) { limpia.alt = false; pedir(); } } if (grab.on && (e.key === 'Shift' || e.key === 'Alt')) moverGrab(); });
@@ -14983,6 +15073,51 @@ $('#dCasillas').onclick = () => ponerForma('casillas');
 $('#bVistaPlano').onclick = () => { if (modo !== 'd') setModo('d'); vistaPlano(); };
 
 // ================================================================ dibujo superpuesto
+// ================================================================ flechas para mover la selección (como en Blender)
+const giz = {ejes: [], arr: null};
+function gizmoVisible() { return (modo === 'v' || modo === 'f') && !grab.on && !paseo.on && !juego.on && !limpia.alt && !limpia.fija && indicesSel().length > 0; }
+function calcGizmo() {
+  giz.ejes = []; if (!gizmoVisible()) return;
+  const idx = indicesSel(), c = giz.arr ? giz.arr.c0 : centroDe(idx), pc = pantalla(c); if (!pc) return;
+  const L = cam.position.distanceTo(c) * .13;
+  ['#ff5a5a', '#6ad46a', '#5a8cff'].forEach((col, k) => { const d = EJES[k].clone(), p2 = pantalla(c.clone().addScaledVector(d, L)); if (p2) giz.ejes.push({k, d, col, a: pc, b: p2, L, c}); });
+}
+function dibujarGizmo() {
+  calcGizmo();
+  giz.ejes.forEach(e => {
+    const act = giz.arr && giz.arr.k === e.k, w = act ? 4 : 3;
+    linea(e.a, e.b, e.col, w);
+    const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+    ctx.fillStyle = e.col; ctx.beginPath(); ctx.moveTo(e.b.x + ux * 12, e.b.y + uy * 12); ctx.lineTo(e.b.x - uy * 6, e.b.y + ux * 6); ctx.lineTo(e.b.x + uy * 6, e.b.y - ux * 6); ctx.closePath(); ctx.fill();
+    if (act) {   // marcas de la rejilla a lo largo de la flecha mientras arrastras
+      const s = paso() * (teclas.shift ? .5 : 1);
+      for (let t = -12; t <= 12; t++) { const q = pantalla(e.c.clone().addScaledVector(e.d, giz.arr.t0 + t * s)); if (q) { ctx.fillStyle = t ? 'rgba(255,255,255,.55)' : '#fff'; ctx.fillRect(q.x - 2, q.y - 2, 4, 4); } }
+      ctx.font = '600 13px system-ui,sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText((giz.arr.t >= 0 ? '+' : '') + giz.arr.t.toFixed(3) + ' m', e.b.x + 14, e.b.y - 8);
+    }
+  });
+  if (giz.ejes.length && !giz.arr) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(giz.ejes[0].a.x, giz.ejes[0].a.y, 3.5, 0, 7); ctx.fill(); }
+}
+function tocaGizmo(x, y) {
+  calcGizmo(); let mejor = null, dm = 9;
+  giz.ejes.forEach(e => { const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, l2 = dx * dx + dy * dy || 1, t = Math.max(.15, Math.min(1.2, ((x - e.a.x) * dx + (y - e.a.y) * dy) / l2)), d = Math.hypot(e.a.x + dx * t - x, e.a.y + dy * t - y); if (d < dm) { dm = d; mejor = e; } });
+  return mejor;
+}
+function empezarGizmo(e, x, y) {
+  const idx = indicesSel();
+  giz.arr = {k: e.k, d: e.d.clone(), c0: e.c.clone(), x0: x, y0: y, antes: estado(), idx, pos: idx.map(i => M.v[i].slice(0, 3)), t: 0, t0: 0,
+    // metros por píxel a lo largo de la flecha en pantalla
+    ux: (e.b.x - e.a.x), uy: (e.b.y - e.a.y), escala: e.L / (Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y) || 1)};
+  const l = Math.hypot(giz.arr.ux, giz.arr.uy) || 1; giz.arr.ux /= l; giz.arr.uy /= l;
+}
+function moverGizmo(x, y) {
+  const g = giz.arr; let t = ((x - g.x0) * g.ux + (y - g.y0) * g.uy) * g.escala;
+  if (!teclas.alt) { const s = paso() * (teclas.shift ? .5 : 1); t = Math.round(t / s) * s; }
+  g.t = t;
+  g.idx.forEach((i, j) => { M.v[i][0] = g.pos[j][0] + g.d.x * t; M.v[i][1] = g.pos[j][1] + g.d.y * t; M.v[i][2] = g.pos[j][2] + g.d.z * t; });
+  reconstruir(); pedir();
+}
+function soltarGizmo() { const g = giz.arr; giz.arr = null; if (g.t) confirmar(g.antes); pedir(); }
+
 function linea(a, b, col, w) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
 function poligono(pts, relleno) { if (pts.some(p => !p)) return; ctx.fillStyle = relleno; ctx.beginPath(); pts.forEach((q, k) => k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
 function dibujar() {
@@ -15033,14 +15168,15 @@ function dibujar() {
     ctx.strokeStyle = pend.resta ? 'rgba(255,90,90,.8)' : 'rgba(255,194,61,.8)'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w, h);
   }
   dibujarMarcas();
+  dibujarGizmo();
   estadoTxt();
 }
 function dibujarRejillaPuntos() {
   const {ax, off} = planoDib(), s = paso(), N = 16;
-  const c = dib.hover ? dib.hover.p.clone() : orb.t.clone();
+  const c = aRej(dib.hover ? dib.hover.p.clone() : orb.t.clone());
   const ejes = ax === 'y' ? ['x', 'z'] : ax === 'z' ? ['x', 'y'] : ['z', 'y'];
   const c0 = redondea(c[ejes[0]], s), c1 = redondea(c[ejes[1]], s);
-  const punto = (a, b) => { const p = new V3(); p[ax] = off; p[ejes[0]] = c0 + a * s; p[ejes[1]] = c1 + b * s; return p; };
+  const punto = (a, b) => { const p = new V3(); p[ax] = off; p[ejes[0]] = c0 + a * s; p[ejes[1]] = c1 + b * s; return deRej(p); };
   poligono([punto(-N, -N), punto(N, -N), punto(N, N), punto(-N, N)].map(pantalla), ax === 'y' ? 'rgba(80,150,255,.05)' : 'rgba(80,150,255,.10)');
   for (let k = -N; k <= N; k++) {
     const al = 0.35 * (1 - Math.abs(k) / N), col = `rgba(120,190,255,${al.toFixed(3)})`;
@@ -15795,7 +15931,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.14.1';
+const VERSION = '1.15.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -15895,7 +16031,7 @@ async function leerArchivo(f, h) {
     const o = JSON.parse(txt);
     if (!Array.isArray(o.v) || !Array.isArray(o.f)) throw new Error('no es un proyecto de Vertimapa');
     hist.length = 0; fut.length = 0;
-    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar});
+    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar, giroRej: o.giroRej});
     hJSON = h; selV = []; selF = []; matAct = 0; aplicarAjustes(); reconstruir(); centrar(); autoguardar();
     const conHist = cargarHistorial(o.historial); guardarHistorialPronto();
     aviso('Abierto: ' + f.name + (conHist ? ` · ${hist.length} pasos para deshacer` : ''));
@@ -15919,7 +16055,7 @@ $('#bNuevo').onclick = () => {
 };
 $('#bAbrir').onclick = abrir; $('#bGuardar').onclick = guardarProyecto;
 $('#bGLB').onclick = () => exportarGLB(false); $('#bGLBcomo').onclick = () => exportarGLB(true);
-function aplicarAjustes() { marAPanel(); $('#snap').value = M.snap; $('#mpt').value = M.mpt; grupoAct = Math.min(grupoAct, M.grupos.length - 1); ponerRejilla(); pintarLib(); luzAPanel(); pintarCapas(); pintarMarcas(); $('#planoOff').step = paso(); }
+function aplicarAjustes() { marAPanel(); aplicarGiroRej(); $('#snap').value = M.snap; $('#mpt').value = M.mpt; grupoAct = Math.min(grupoAct, M.grupos.length - 1); ponerRejilla(); pintarLib(); luzAPanel(); pintarCapas(); pintarMarcas(); $('#planoOff').step = paso(); }
 let tToast = 0;
 function aviso(t) { const el = $('#toast'); el.textContent = t; el.classList.add('ver'); clearTimeout(tToast); tToast = setTimeout(() => el.classList.remove('ver'), 2400); }
 
