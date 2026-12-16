@@ -176,6 +176,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="unir">Unir vértices <kbd>M</kbd></button>
   <button data-op="dividir">Dividir arista <kbd>J</kbd></button>
   <button data-op="subdividir">Subdividir <kbd>U</kbd></button>
+  <button data-op="suavizar" title="Redondea los vértices seleccionados acercándolos a la media de sus vecinos">Suavizar vértices <kbd>⇧S</kbd></button>
   <button data-op="borrar">Borrar <kbd>Supr</kbd></button>
   <h4>Crear</h4>
   <button data-op="cubo">Cubo</button>
@@ -14646,6 +14647,38 @@ const HERR = {
       return {verts, caras};
     }
   },
+  suavizar: {
+    titulo: 'Suavizar vértices',
+    campos: [
+      {id: 'veces', txt: 'Repeticiones', tipo: 'num', v: 3, paso: 1, min: 1, max: 100},
+      {id: 'fuerza', txt: 'Fuerza (0 a 1)', tipo: 'num', v: .5, paso: .1, min: 0, max: 1},
+      {id: 'ejes', txt: 'Mover en', tipo: 'sel', v: 'xyz', ops: [['xyz', 'Todos los ejes'], ['y', 'Solo altura (terreno)'], ['xz', 'Solo en horizontal']]},
+      {id: 'bordes', txt: 'No mover los bordes abiertos', tipo: 'chk', v: true},
+      {id: 'volumen', txt: 'Mantener el volumen (encoge menos)', tipo: 'chk', v: true},
+    ],
+    nota: 'Selecciona vértices (o caras) y ajusta: cada vértice se acerca a la media de los que tiene alrededor. Con "Solo altura" suaviza un terreno sin mover su planta. Los vértices sin seleccionar no se mueven, pero cuentan como vecinos.',
+    ctx() {
+      const idx = indicesSel(); if (!idx.length) return 'Selecciona los vértices (o caras) que quieres suavizar';
+      const vec = new Map(), cuenta = new Map();
+      M.f.forEach(f => f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; if (a === b) return;
+        [[a, b], [b, a]].forEach(([x, y]) => { if (!vec.has(x)) vec.set(x, new Set()); vec.get(x).add(y); });
+        const key = a < b ? a + '_' + b : b + '_' + a; cuenta.set(key, (cuenta.get(key) || 0) + 1); }));
+      const borde = new Set(); cuenta.forEach((n, key) => { if (n === 1) key.split('_').forEach(v => borde.add(+v)); });
+      return {idx, vec, borde, caras: modo === 'f' ? selF.slice() : []};
+    },
+    crear(o, c) {
+      const f = Math.max(0, Math.min(1, +o.fuerza)), mueve = c.idx.filter(i => !(o.bordes && c.borde.has(i)) && c.vec.has(i));
+      if (!mueve.length) return 'Todos los vértices seleccionados están en un borde abierto: desmarca "No mover los bordes abiertos"';
+      const ej = o.ejes === 'y' ? [1] : o.ejes === 'xz' ? [0, 2] : [0, 1, 2];
+      const paso = fac => {
+        const nuevo = mueve.map(i => { const vs = [...c.vec.get(i)], m = [0, 0, 0]; vs.forEach(j => { m[0] += M.v[j][0]; m[1] += M.v[j][1]; m[2] += M.v[j][2]; }); return m.map(x => x / vs.length); });
+        mueve.forEach((i, k) => ej.forEach(e => { M.v[i][e] += (nuevo[k][e] - M.v[i][e]) * fac; }));
+      };
+      // Taubin: un paso hacia dentro y otro un poco hacia fuera, para que no se encoja
+      for (let n = 0; n < Math.round(o.veces); n++) { paso(f); if (o.volumen) paso(-f * 1.04); }
+      return {verts: c.idx, caras: c.caras};
+    }
+  },
   repetir: {
     titulo: 'Repetir / espejo',
     campos: [
@@ -15066,6 +15099,7 @@ const ops = {
   tuberia() { abrirHerr('tuberia'); },
   repetir() { abrirHerr('repetir'); },
   puente() { abrirHerr('puente'); },
+  suavizar() { abrirHerr('suavizar'); },
   columna() { abrirRedondo('columna'); },
   cil() { const s = paso(), c = centroSel(); op(() => { const v = addCil(c, s / 2, s * 3, 8, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(-10)); }); },
   escaleraSimple() { const s = paso(), c = centroSel(); op(() => { const n0 = M.f.length; const v = addEscalera(c, s * 2, s / 4, s / 2, 6, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(n0)); }); },
@@ -15216,6 +15250,7 @@ addEventListener('keydown', e => {
     if (k === '[') { e.preventDefault(); tamCirculo(1 / 1.25); return; } if (k === ']') { e.preventDefault(); tamCirculo(1.25); return; }
   }
   if (e.altKey && e.code === 'KeyH') { e.preventDefault(); mostrarCapas(); return; }
+  if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyS' && !e.repeat && (modo === 'v' || modo === 'f' || modo === 'b') && !juego.on && !paseo.on) { e.preventDefault(); mueve.delete('KeyS'); ops.suavizar(); return; }
   if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyD' && !e.repeat && modo !== 'd' && modo !== 'p') { e.preventDefault(); mueve.delete('KeyD'); ops.duplicar(); return; }
   if (!e.ctrlKey && !e.metaKey && !e.altKey && (TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { mueve.add(e.code); e.preventDefault(); return; }
   const k = e.key.toLowerCase();
@@ -16137,7 +16172,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.17.0';
+const VERSION = '1.18.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

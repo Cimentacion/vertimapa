@@ -1,7 +1,7 @@
 {
-  "version": "1.17.0",
+  "version": "1.18.0",
   "archivo": "Vertimapa.html",
-  "sha256": "96332caba0c9ecba34a81a93cf28130ce3de1215c082d39720f3705ed559ff94",
+  "sha256": "a9e29abcef8c63c94f010b44a7fbd302bbe53a20f5512baeed1b330b3f2e5b56",
   "electron_min": "33.2.1",
-  "notas": "C: pincel de selección que solo coge lo que se ve delante (ni lo tapado ni las caras de espaldas). Ruleta cambia el tamaño, Ctrl quita."
+  "notas": "Suavizar vértices (Mayús+S): repeticiones, fuerza, solo altura para terrenos, bordes fijos y mantener volumen."
 }
