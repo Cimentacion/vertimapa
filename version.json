@@ -1,7 +1,7 @@
 {
-  "version": "1.12.2",
+  "version": "1.13.0",
   "archivo": "Vertimapa.html",
-  "sha256": "b2a07f91d5cb23a0413f136484adc309694c1f20bb60f572c28c15f734bb9ad2",
+  "sha256": "a21a36785f51bff56d17e1c83d7aa4f9744748887d3773a3ea368d1c8572ad1b",
   "electron_min": "33.2.1",
-  "notas": "Vista limpia: mantén Alt para quitar un momento líneas, puntos y rejilla, o pulsa el botón Vista limpia para dejarla fija."
+  "notas": "Tuberías de verdad: codos y uniones más gruesos, grosor distinto por tramo, manguitos, bridas y llaves de paso con volante. Sombreado de metal con tono base, lado oscuro y franja de brillo."
 }
