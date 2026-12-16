@@ -167,7 +167,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <h4>Copiar</h4>
   <button data-op="copiar">Copiar <kbd>Ctrl C</kbd></button>
   <button data-op="pegar">Pegar <kbd>Ctrl V</kbd></button>
-  <button data-op="duplicar">Duplicar <kbd>Ctrl D</kbd></button>
+  <button data-op="duplicar">Duplicar <kbd>⇧D</kbd></button>
   <h4>Modelar</h4>
   <button data-op="cara">Hacer cara <kbd>F</kbd></button>
   <button data-op="invertir" title="Le da la vuelta a las caras seleccionadas">Voltear cara <kbd>I</kbd></button>
@@ -384,7 +384,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
         <dt>G</dt><dd>Mover con el ratón. Clic confirma, Esc cancela</dd>
         <dt>Al mover</dt><dd>X Y Z eje · C libre · Mayús ½ casilla · Alt sin imán · N vértice de agarre · R girar</dd>
         <dt>Ctrl C / V / X</dt><dd>Copiar / pegar / cortar</dd>
-        <dt>Ctrl D · E</dt><dd>Duplicar · extruir (y mover)</dd>
+        <dt>Ctrl D o Mayús D · E</dt><dd>Duplicar · extruir (y mover)</dd>
         <dt>F · M · J · U</dt><dd>Cara · unir · dividir arista · subdividir</dd>
         <dt>R · K · [ ]</dt><dd>Girar 90° · espejo · escala</dd>
         <dt>P · V</dt><dd>Aplicar material · pintar color</dd>
@@ -15149,6 +15149,7 @@ addEventListener('keydown', e => {
     e.preventDefault(); return;
   }
   if (e.altKey && e.code === 'KeyH') { e.preventDefault(); mostrarCapas(); return; }
+  if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyD' && !e.repeat && modo !== 'd' && modo !== 'p') { e.preventDefault(); mueve.delete('KeyD'); ops.duplicar(); return; }
   if (!e.ctrlKey && !e.metaKey && !e.altKey && (TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { mueve.add(e.code); e.preventDefault(); return; }
   const k = e.key.toLowerCase();
   if (grab.on) {
@@ -16067,7 +16068,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.16.0';
+const VERSION = '1.16.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

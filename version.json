@@ -1,7 +1,7 @@
 {
-  "version": "1.16.0",
+  "version": "1.16.1",
   "archivo": "Vertimapa.html",
-  "sha256": "ffc7e5e0a1e37ead39324e91e3d537a9241609cde80d0a598a22d52f609f9203",
+  "sha256": "d665d35e408d95901bfaa514f270762919a75198b7e234ccf7ec8bbfa39bf263",
   "electron_min": "33.2.1",
-  "notas": "Modo Borde (5): selecciona líneas, F rellena entre dos y la ruleta subdivide; Ctrl+ruleta curva y C cambia la forma (recta, arco, esquina redondeada, S)."
+  "notas": "Mayús+D duplica y mueve, igual que Ctrl+D."
 }
