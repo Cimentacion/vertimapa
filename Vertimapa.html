@@ -147,11 +147,12 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <button id="m_f">Cara <kbd>2</kbd></button>
     <button id="m_d">Dibujar <kbd>3</kbd></button>
     <button id="m_p">Pincel <kbd>4</kbd></button>
+    <button id="m_b" title="Selecciona líneas (aristas). Mayús+clic añade. F rellena entre dos líneas y la ruleta subdivide" style="grid-column:span 2;height:30px;flex-direction:row!important;align-items:center!important;justify-content:space-between">Borde (líneas) <kbd>5</kbd></button>
   </div>
   <div class="rej fila2" style="margin-top:4px" title="Cómo dibuja el modo Dibujar (C cambia)"><button id="dPuntos" class="on" style="flex:1" title="Clic en cada esquina e Intro">Puntos</button><button id="dRect" style="flex:1" title="Clic en una esquina y en la opuesta">Rect.</button><button id="dCasillas" style="flex:1" title="Pinta casillas de la rejilla: clic o arrastra. Ctrl borra">Casillas</button></div>
   <div class="rej fila2" style="margin-top:4px" title="Plano en el que se dibuja. Auto lo elige según dónde pones el ratón"><button id="pAuto" class="on" style="flex:1.4" title="Elige solo el plano: sigue el borde o la cara que tienes al lado">Auto</button><button id="pY" style="flex:1" title="Suelo (Y)">Y</button><button id="pZ" style="flex:1" title="Pared frontal (Z)">Z</button><button id="pX" style="flex:1" title="Pared lateral (X)">X</button></div>
   <h4>Rejilla</h4>
-  <div class="rej"><input id="snap" type="number" min="0" step="0.25" value="1" title="Tamaño de casilla en metros"><button id="bMedia" title="Media casilla (o mantén Mayús al mover)">½</button><button id="bCuarto" title="Cuarto de casilla">¼</button><button id="bGiro45" title="Girar la rejilla 45° para trabajar en diagonal (otra vez para volver)">45°</button></div>
+  <div class="rej"><input id="snap" style="min-width:0;width:100%;flex:1" type="number" min="0" step="0.25" value="1" title="Tamaño de casilla en metros"><button id="bMedia" title="Media casilla (o mantén Mayús al mover)">½</button><button id="bCuarto" title="Cuarto de casilla">¼</button><button id="bGiro45" style="padding:0 6px" title="Girar la rejilla 45° para trabajar en diagonal (otra vez para volver)">45°</button></div>
   <h4>Seleccionar</h4>
   <button data-op="todo">Todo / nada <kbd>Ctrl A</kbd></button>
   <button data-op="pieza">Pieza conectada <kbd>L</kbd></button>
@@ -13194,7 +13195,7 @@ const MATS_INI = () => [
   {name: 'techo', color: '#6d7480', tex: null, tex2: null, alfa: false, doble: false}];
 let M = {v: [], f: [], mats: MATS_INI(), snap: 1, mpt: 2, luz: JSON.parse(JSON.stringify(LUZD)), grupos: [{name: 'General', visible: true, bloqueado: false, exportar: true, colision: true}], marcas: []};
 let grupoAct = 0, vertEdit = new Uint8Array(0), vertVis = new Uint8Array(0);
-let modo = 'v', selV = [], selF = [], matAct = 0, uvPortapapeles = null, fraccion = 1, hoverF = -1;
+let modo = 'v', selV = [], selF = [], selE = [], hoverE = null, matAct = 0, uvPortapapeles = null, fraccion = 1, hoverF = -1;
 const hist = [], fut = [];
 
 const P = i => new V3(M.v[i][0], M.v[i][1], M.v[i][2]);
@@ -13711,6 +13712,122 @@ function seleccionarResultado(verts, caras) { if (modo === 'f') { selF = caras; 
 
 // ================================================================ historial y autoguardado
 const estado = () => JSON.stringify({v: M.v, f: M.f, marcas: M.marcas});
+
+// ================================================================ modo Borde: seleccionar líneas y rellenar entre ellas
+const claveE = (a, b) => a < b ? a + '_' + b : b + '_' + a;
+function aristasVisibles() {
+  const vistas = new Map();
+  M.f.forEach(f => { if (!caraVis(f) || !caraEdit(f)) return; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; if (a !== b) vistas.set(claveE(a, b), [Math.min(a, b), Math.max(a, b)]); }); });
+  return [...vistas.values()];
+}
+function pickArista(x, y, radio = 9) {
+  let mejor = null, md = radio, mz = Infinity;
+  aristasVisibles().forEach(([a, b]) => {
+    const pa = pantalla(P(a)), pb = pantalla(P(b)); if (!pa || !pb) return;
+    const dx = pb.x - pa.x, dy = pb.y - pa.y, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - pa.x) * dx + (y - pa.y) * dy) / l2));
+    const d = Math.hypot(pa.x + dx * t - x, pa.y + dy * t - y); if (d > radio) return;
+    const z = cam.position.distanceTo(P(a).lerp(P(b), t));
+    if (d < md - 2 || (Math.abs(d - md) <= 2 && z < mz)) { mejor = [a, b]; md = d; mz = z; }
+  });
+  return mejor;
+}
+function limpiarSelE() { const n = M.v.length; selE = selE.filter(([a, b]) => a < n && b < n); }
+function vertsDeSelE() { const s = new Set(); selE.forEach(([a, b]) => { s.add(a); s.add(b); }); return [...s]; }
+function sincronizarSelE() { limpiarSelE(); selV = vertsDeSelE(); }
+function aristasEntre(vs) {
+  const s = new Set(vs), out = new Map();
+  M.f.forEach(f => f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; if (s.has(a) && s.has(b) && a !== b) out.set(claveE(a, b), [Math.min(a, b), Math.max(a, b)]); }));
+  return [...out.values()];
+}
+function toggleArista(ar, sumar) {
+  const k = selE.findIndex(([a, b]) => claveE(a, b) === claveE(ar[0], ar[1]));
+  if (sumar) { if (k >= 0) selE.splice(k, 1); else selE.push(ar); }
+  else if (k < 0) selE = [ar];
+  sincronizarSelE();
+}
+// agrupa las líneas seleccionadas en tiras (cada tira = lista de vértices en orden)
+function cadenas() {
+  limpiarSelE();
+  const ady = new Map(); const add = (a, b) => { if (!ady.has(a)) ady.set(a, []); ady.get(a).push(b); };
+  selE.forEach(([a, b]) => { add(a, b); add(b, a); });
+  const visto = new Set(), out = [];
+  for (const ini of ady.keys()) {
+    if (visto.has(ini)) continue;
+    // componente
+    const comp = [], pila = [ini]; visto.add(ini);
+    while (pila.length) { const v = pila.pop(); comp.push(v); ady.get(v).forEach(w => { if (!visto.has(w)) { visto.add(w); pila.push(w); } }); }
+    if (comp.some(v => ady.get(v).length > 2)) return 'Las líneas seleccionadas se cruzan o se ramifican: elige dos tiras sencillas';
+    const extremos = comp.filter(v => ady.get(v).length === 1), cerrada = !extremos.length;
+    let prev = -1, cur = cerrada ? comp[0] : extremos[0]; const ruta = [cur];
+    for (;;) { const sig = ady.get(cur).find(w => w !== prev && !(cerrada && w === ruta[0] && ruta.length > 2) && !ruta.includes(w)); if (sig === undefined) break; prev = cur; cur = sig; ruta.push(cur); }
+    out.push({ruta, cerrada});
+  }
+  return out;
+}
+function ctxPuente(A, B) {
+  const h = A.length;
+  const d1 = P(A[0]).distanceTo(P(B[0])) + P(A[h - 1]).distanceTo(P(B[h - 1])), d2 = P(A[0]).distanceTo(P(B[h - 1])) + P(A[h - 1]).distanceTo(P(B[0]));
+  if (d2 < d1) B = B.slice().reverse();
+  const fw = new V3(); cam.getWorldDirection(fw);
+  const sigue = ids => {
+    const a = ids[0], b = ids[1], f = M.f.find(f => f.i.includes(a) && f.i.includes(b)); if (!f) return null;
+    const e = P(b).sub(P(a)).normalize(), cf = f.i.map(P).reduce((s, p) => s.add(p), new V3()).multiplyScalar(1 / f.i.length);
+    const d = P(a).sub(cf); d.addScaledVector(e, -d.dot(e)); return d.lengthSq() > 1e-8 ? d.normalize() : null;
+  };
+  return {A, B, dA: sigue(A), dB: sigue(B), haciaCam: fw.negate(), camPos: cam.position.clone()};
+}
+// si una tira tiene más tramos que la otra, reparte puntos en la corta para que encajen
+function igualarTira(ruta, n) {
+  if (ruta.length === n) return {ids: ruta, nuevos: []};
+  const pts = ruta.map(P), lon = [0]; for (let k = 1; k < pts.length; k++) lon.push(lon[k - 1] + pts[k].distanceTo(pts[k - 1]));
+  const tot = lon[lon.length - 1] || 1, ids = [], nuevos = [];
+  for (let j = 0; j < n; j++) {
+    if (j === 0) { ids.push(ruta[0]); continue; } if (j === n - 1) { ids.push(ruta[ruta.length - 1]); continue; }
+    const d = tot * j / (n - 1); let k = 1; while (k < lon.length - 1 && lon[k] < d) k++;
+    const t = (d - lon[k - 1]) / ((lon[k] - lon[k - 1]) || 1), p = pts[k - 1].clone().lerp(pts[k], t), vi = nuevoV(p); ids.push(vi); nuevos.push(vi);
+  }
+  return {ids, nuevos};
+}
+const FORMAS = [['recta', 'Recta'], ['arco', 'Arco'], ['cuarto', 'Esquina redondeada'], ['s', 'Curva en S']];
+const rel = {on: false};
+try { Object.assign(rel, {cortes: 1, forma: 'recta', flecha: .5}, JSON.parse(localStorage.getItem('vertimapa_relleno') || '{}'), {on: false}); } catch (e) { Object.assign(rel, {cortes: 1, forma: 'recta', flecha: .5}); }
+function rellenarBordes() {
+  if (rel.on) return confirmarRelleno();
+  const cs = cadenas(); if (typeof cs === 'string') return aviso(cs);
+  if (!cs.length) return aviso('Selecciona líneas: clic en una, Mayús+clic en otra, y F');
+  if (cs.length === 1) {   // una sola tira (p. ej. 2 líneas que se tocan): cara con esos vértices, como la F de Blender
+    const r = cs[0].ruta; if (r.length < 3) return aviso('Selecciona dos líneas (Mayús+clic en la segunda) y pulsa F');
+    if (solapa(r.map(P)) >= 0) return aviso('Ahí ya hay una cara');
+    op(() => { hacerCara(r, cam.position, matAct); }); selE = []; selV = []; return aviso('Cara creada');
+  }
+  if (cs.length > 2) return aviso('Hay ' + cs.length + ' tiras de líneas seleccionadas: deja solo dos');
+  if (cs.some(c => c.cerrada)) return aviso('Una de las tiras es un contorno cerrado: elige dos tiras abiertas');
+  rel.on = true; rel.base = estado(); rel.selE = selE.map(a => a.slice()); rel.tiras = cs.map(c => c.ruta);
+  previaRelleno();
+}
+function previaRelleno() {
+  cargarEstado(rel.base);
+  let [A, B] = rel.tiras; const n = Math.max(A.length, B.length);
+  const ia = igualarTira(A, n), ib = igualarTira(B, n);
+  const c = ctxPuente(ia.ids, ib.ids);
+  const r = HERR.puente.crear({cortes: rel.cortes, subdiv: 0, perfil: rel.forma, flecha: Math.abs(rel.flecha), haciaDonde: rel.flecha < 0 ? 'contra' : 'camara', girar: false}, c);
+  // las tiras que se igualaron: sus tramos viejos se reparten en las caras nuevas, no hace falta tocar las caras de al lado
+  selE = rel.selE.map(a => a.slice()); selV = vertsDeSelE();
+  rel.nCaras = r.caras.length; reconstruir(); pedir();
+}
+function ruedaRelleno(e) {
+  const d = e.deltaY < 0 ? 1 : -1;
+  if (e.ctrlKey || e.altKey) {
+    if (rel.forma === 'recta' || rel.forma === 'cuarto') rel.forma = 'arco';
+    rel.flecha = +(rel.flecha + d * paso() * .25).toFixed(4);
+  } else rel.cortes = Math.max(1, Math.min(64, rel.cortes + d));
+  guardarRel(); previaRelleno();
+}
+function formaRelleno() { const k = FORMAS.findIndex(f => f[0] === rel.forma); rel.forma = FORMAS[(k + 1) % FORMAS.length][0]; guardarRel(); previaRelleno(); aviso('Forma: ' + FORMAS.find(f => f[0] === rel.forma)[1]); }
+function guardarRel() { try { localStorage.setItem('vertimapa_relleno', JSON.stringify({cortes: rel.cortes, forma: rel.forma, flecha: rel.flecha})); } catch (e) {} }
+function confirmarRelleno() { if (!rel.on) return; rel.on = false; confirmar(rel.base); selE = []; selV = []; aviso('Relleno hecho: ' + rel.nCaras + ' caras'); pedir(); }
+function cancelarRelleno() { if (!rel.on) return; rel.on = false; cargarEstado(rel.base); selE = rel.selE; selV = vertsDeSelE(); reconstruir(); aviso('Relleno cancelado'); pedir(); }
+
 function cargarEstado(s) { const o = JSON.parse(s); M.v = o.v; M.f = o.f; if (o.marcas) M.marcas = o.marcas; pintarMarcas(); }
 // El historial guarda solo lo que cambia en cada paso (no el mapa entero), así caben muchos pasos
 // y se puede guardar con el proyecto para deshacer aunque lo abras otro día.
@@ -14029,6 +14146,8 @@ gl.addEventListener('pointerdown', e => {
   if (juego.on) return;
   if (paseo.on) { if (document.pointerLockElement !== gl) try { gl.requestPointerLock(); } catch (err) {} return; }
   if (grab.on) { if (e.button === 0) confirmarGrab(); else if (e.button === 2) cancelarGrab(); return; }
+  if (rel.on && e.button === 0) { confirmarRelleno(); return; }
+  if (rel.on && e.button === 2) { cancelarRelleno(); return; }
   if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; camMov.x0 = x; camMov.y0 = y; return; }
   if (e.button !== 0) return;
   if (tocaPersonaje(x, y)) { pj.arrastre = true; pj.dy = 0; gl.style.cursor = 'grabbing'; return; }
@@ -14039,7 +14158,11 @@ gl.addEventListener('pointerdown', e => {
   if (modo === 'p') { pincel.activo = true; pincel.caras = new Set(); pincel.antes = estado(); pincel.pintado = false; pincel.inv = e.shiftKey; pintarEn(x, y); return; }
   if (e.detail === 2) { ops.pieza(true); return; }
   Object.assign(pend, {on: true, x0: x, y0: y, x, y, ancla: -1, caja: false, resta: e.ctrlKey || e.metaKey});
-  if (modo === 'v') {
+  if (modo === 'b') {
+    const ar = pickArista(x, y);
+    if (ar) { toggleArista(ar, e.shiftKey); if (vertsDeSelE().length) { const pa = pantalla(P(ar[0])), pb = pantalla(P(ar[1])); pend.ancla = !pb || (pa && Math.hypot(pa.x - x, pa.y - y) < Math.hypot(pb.x - x, pb.y - y)) ? ar[0] : ar[1]; if (!selE.some(([a, b]) => claveE(a, b) === claveE(ar[0], ar[1]))) pend.ancla = -1; } }
+    else { if (!e.shiftKey && !pend.resta) { selE = []; selV = []; } pend.caja = true; }
+  } else if (modo === 'v') {
     const h = pickVert(x, y);
     if (h >= 0) {
       if (e.shiftKey) { const k = selV.indexOf(h); k >= 0 ? selV.splice(k, 1) : selV.push(h); }
@@ -14082,6 +14205,7 @@ gl.addEventListener('pointermove', e => {
     dib.hover = hoverDib(x, y); pedir(); return; }
   if (modo === 'd') { dib.hover = hoverDib(x, y); pedir(); return; }
   if (modo === 'p') { const h = pickCara(x, y); pincel.punto = h.fi >= 0 ? h.p : null; if (pincel.activo) pintarEn(x, y); pedir(); return; }
+  if (!pend.on && modo === 'b') { const h = pickArista(x, y), k = h && claveE(h[0], h[1]); if (k !== (hoverE && claveE(hoverE[0], hoverE[1]))) { hoverE = h; pedir(); } return; }
   if (!pend.on) { if (modo === 'f') { const h = pickCara(x, y).fi; if (h !== hoverF) { hoverF = h; pedir(); } } return; }
   pend.x = x; pend.y = y;
   if (pend.caja) { pedir(); return; }
@@ -14107,6 +14231,7 @@ gl.addEventListener('pointerup', e => {
 gl.addEventListener('pointerleave', () => { pincel.punto = null; hoverF = -1; if (!grab.on) dib.hover = null; pedir(); });
 gl.addEventListener('wheel', e => {
   e.preventDefault();
+  if (rel.on) { ruedaRelleno(e); return; }
   if (modo === 'd' && (e.shiftKey || e.altKey)) { moverPlano(e.deltaY < 0 ? 1 : -1); return; }
   if (modo === 'p' && (e.shiftKey || e.altKey || e.ctrlKey)) { tamPincel(e.deltaY < 0 ? 1.15 : 1 / 1.15); return; }
   orb.d *= Math.pow(1.12, Math.sign(e.deltaY)); orb.d = Math.max(.5, Math.min(1500, orb.d)); colocarCam();
@@ -14117,6 +14242,7 @@ function seleccionCaja() {
   const x1 = Math.min(pend.x0, pend.x), x2 = Math.max(pend.x0, pend.x), y1 = Math.min(pend.y0, pend.y), y2 = Math.max(pend.y0, pend.y);
   if (x2 - x1 + y2 - y1 < 4) return;
   const dentro = s => s && s.x >= x1 && s.x <= x2 && s.y >= y1 && s.y <= y2;
+  if (modo === 'b') { aristasVisibles().forEach(ar => { if (!dentro(pantalla(P(ar[0]))) || !dentro(pantalla(P(ar[1])))) return; const k = selE.findIndex(q => claveE(q[0], q[1]) === claveE(ar[0], ar[1])); if (pend.resta) { if (k >= 0) selE.splice(k, 1); } else if (k < 0) selE.push(ar); }); sincronizarSelE(); return; }
   if (modo === 'v') M.v.forEach((v, i) => { if (!vertEdit[i] || !dentro(pantalla(new V3(v[0], v[1], v[2])))) return; if (pend.resta) selV = selV.filter(j => j !== i); else if (!selV.includes(i)) selV.push(i); });
   else M.f.forEach((f, fi) => { if (!caraEdit(f) || !dentro(pantalla(centroDe(f.i)))) return; if (pend.resta) selF = selF.filter(j => j !== fi); else if (!selF.includes(fi)) selF.push(fi); });
 }
@@ -14408,18 +14534,7 @@ const HERR = {
     nota: 'En Vértice, selecciona con Mayús+clic los vértices del primer borde y luego los del segundo (2 y 2, o la misma cantidad en cada uno). "Cuarto de curva" redondea la esquina entre los dos bordes, como un chaflán curvo.',
     ctx() {
       if (modo !== 'v' || selV.length < 4 || selV.length % 2) return 'Selecciona en Vértice los vértices de un borde y luego los del otro (la misma cantidad en cada uno: 2 y 2, 3 y 3…)';
-      const h = selV.length / 2; let A = selV.slice(0, h), B = selV.slice(h);
-      // que los dos bordes vayan en el mismo sentido
-      const d1 = P(A[0]).distanceTo(P(B[0])) + P(A[h - 1]).distanceTo(P(B[h - 1])), d2 = P(A[0]).distanceTo(P(B[h - 1])) + P(A[h - 1]).distanceTo(P(B[0]));
-      if (d2 < d1) B = B.slice().reverse();
-      const fw = new V3(); cam.getWorldDirection(fw);
-      // hacia dónde "seguiría" la cara que ya tiene cada borde (para redondear la esquina entre las dos)
-      const sigue = ids => {
-        const a = ids[0], b = ids[1], f = M.f.find(f => f.i.includes(a) && f.i.includes(b)); if (!f) return null;
-        const e = P(b).sub(P(a)).normalize(), cf = f.i.map(P).reduce((s, p) => s.add(p), new V3()).multiplyScalar(1 / f.i.length);
-        const d = P(a).sub(cf); d.addScaledVector(e, -d.dot(e)); return d.lengthSq() > 1e-8 ? d.normalize() : null;
-      };
-      return {A, B, dA: sigue(A), dB: sigue(B), haciaCam: fw.negate(), camPos: cam.position.clone()};
+      const h = selV.length / 2; return ctxPuente(selV.slice(0, h), selV.slice(h));
     },
     crear(o, c) {
       const n = Math.max(1, Math.round(o.cortes)), m = Math.max(0, Math.round(o.subdiv)), h = c.A.length;
@@ -14895,6 +15010,7 @@ const ops = {
   escaleraSimple() { const s = paso(), c = centroSel(); op(() => { const n0 = M.f.length; const v = addEscalera(c, s * 2, s / 4, s / 2, 6, matAct); seleccionarResultado(v, M.f.map((_, i) => i).slice(n0)); }); },
   cara() {
     if (modo === 'd') return cerrarDib();
+    if (modo === 'b') return rellenarBordes();
     if (modo !== 'v' || selV.length < 3) return aviso('Selecciona 3 o más vértices en orden');
     if (solapa(selV.map(P)) >= 0) return aviso('Ahí ya hay una cara: no la creo. Si se ve en rojo, es que mira al revés: selecciónala y pulsa I');
     op(() => { hacerCara(selV, cam.position, matAct); });
@@ -14950,6 +15066,7 @@ const ops = {
   },
   borrar() {
     if (modo === 'f' && selF.length) op(() => { borrarCaras(selF); selF = []; });
+    else if (modo === 'b') { const ks = new Set(selE.map(([a, b]) => claveE(a, b))); const fis = M.f.map((f, fi) => f.i.some((a, k) => ks.has(claveE(a, f.i[(k + 1) % f.i.length]))) ? fi : -1).filter(fi => fi >= 0); if (!fis.length) return aviso('Selecciona líneas'); op(() => { borrarCaras(fis); }); selE = []; selV = []; }
     else if (selV.length) op(() => { borrarVerts(selV); selV = []; });
   },
   pintar() { const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona caras'); op(() => fis.forEach(fi => M.f[fi].m = matAct)); },
@@ -14969,9 +15086,12 @@ function empujar(d) { const idx = indicesSel(); if (!idx.length) return; d.multi
 function ejeCercano(v) { return Math.abs(v.x) >= Math.abs(v.z) ? new V3(Math.sign(v.x), 0, 0) : new V3(0, 0, Math.sign(v.z)); }
 function setModo(m) {
   if (grab.on) confirmarGrab();
-  if (m === 'f' && modo === 'v' && selV.length) selF = carasObjetivo();
-  if (m === 'v' && modo === 'f' && selF.length) selDeCaras(selF);
-  modo = m; ['v', 'f', 'd', 'p'].forEach(k => $('#m_' + k).classList.toggle('on', k === m));
+  if (rel.on) confirmarRelleno();
+  if (m === 'f' && (modo === 'v' || modo === 'b') && selV.length) selF = carasObjetivo();
+  if ((m === 'v' || m === 'b') && modo === 'f' && selF.length) selDeCaras(selF);
+  if (m === 'b' && modo !== 'b') { selE = aristasEntre(selV); selV = vertsDeSelE(); }
+  if (m !== 'b') hoverE = null;
+  modo = m; ['v', 'f', 'd', 'p', 'b'].forEach(k => $('#m_' + k).classList.toggle('on', k === m));
   dib.pts = []; pend.on = false; refrescarUV();
   if (m === 'd' && selV.length && selV[selV.length - 1] < M.v.length) ponerPlano($('#plano').value, P(selV[selV.length - 1]));
   pedir();
@@ -14984,7 +15104,7 @@ function setFraccion(f) {
 }
 
 $$('[data-op]').forEach(b => b.addEventListener('click', () => ops[b.dataset.op]()));
-['v', 'f', 'd', 'p'].forEach(k => $('#m_' + k).onclick = () => setModo(k));
+['v', 'f', 'd', 'p', 'b'].forEach(k => $('#m_' + k).onclick = () => setModo(k));
 $('#bUndo').onclick = deshacer; $('#bRedo').onclick = rehacer;
 $('#bMedia').onclick = () => setFraccion(.5); $('#bCuarto').onclick = () => setFraccion(.25);
 function aplicarGiroRej() { giroRej = (M.giroRej || 0) * Math.PI / 180; ajustarEjes(); $('#bGiro45').classList.toggle('on', !!M.giroRej); ponerRejilla(); if (modo === 'd') { dib.hover = hoverDib(raton.x, raton.y); } pedir(); }
@@ -15002,6 +15122,15 @@ addEventListener('keydown', e => {
   if (red.abierto && e.key === 'Escape') { e.preventDefault(); cerrarRedondo(false); return; }
   if (herr.abierto && e.key === 'Enter') { e.preventDefault(); cerrarHerr(true); return; }
   if (herr.abierto && e.key === 'Escape') { e.preventDefault(); cerrarHerr(false); return; }
+  if (rel.on && !(e.target.closest && e.target.closest('input,textarea,select'))) {
+    const k = e.key.toLowerCase();
+    if (k === 'escape') { e.preventDefault(); cancelarRelleno(); return; }
+    if (k === 'enter' || k === ' ' || k === 'f') { e.preventDefault(); confirmarRelleno(); return; }
+    if (k === 'c') { e.preventDefault(); formaRelleno(); return; }
+    if (k === '+' || k === 'arrowup') { e.preventDefault(); rel.cortes = Math.min(64, rel.cortes + 1); guardarRel(); previaRelleno(); return; }
+    if (k === '-' || k === 'arrowdown') { e.preventDefault(); rel.cortes = Math.max(1, rel.cortes - 1); guardarRel(); previaRelleno(); return; }
+    if (!(TECLAS_MOV.includes(e.code) || e.key === 'Control' || e.key === 'Alt' || e.key === 'Shift')) { e.preventDefault(); return; }
+  }
   if (e.target.closest && e.target.closest('input,textarea,select')) return;
   if ((red.abierto || herr.abierto) && !(TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { e.preventDefault(); return; }
   if (e.key === 'Alt' && !e.repeat) { e.preventDefault(); limpia.alt = true; pedir(); }
@@ -15052,11 +15181,11 @@ addEventListener('keydown', e => {
     if (md) { e.preventDefault(); md(); return; }
   }
   const mapa = {
-    '1': () => setModo('v'), '2': () => setModo('f'), '3': () => setModo('d'), '4': () => setModo('p'),
+    '1': () => setModo('v'), '2': () => setModo('f'), '3': () => setModo('d'), '4': () => setModo('p'), '5': () => setModo('b'),
     o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: ops.subdividir, b: ops.arco, ',': () => pasarCamara(-1), '.': () => pasarCamara(1), j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
     r: () => ops.girar(e.shiftKey ? -1 : 1), '[': () => modo === 'p' ? tamPincel(1 / 1.25) : ops.chico(), ']': () => modo === 'p' ? tamPincel(1.25) : ops.grande(),
     delete: ops.borrar, backspace: ops.borrar, ' ': centrar,
-    escape: () => { selV = []; selF = []; refrescarUV(); pedir(); },
+    escape: () => { selV = []; selF = []; selE = []; refrescarUV(); pedir(); },
     arrowleft: () => empujar(ejeCercano(der).negate()), arrowright: () => empujar(ejeCercano(der)),
     arrowup: () => empujar(ejeCercano(del)), arrowdown: () => empujar(ejeCercano(del).negate()),
     pageup: () => empujar(new V3(0, 1, 0)), pagedown: () => empujar(new V3(0, -1, 0))
@@ -15075,7 +15204,7 @@ $('#bVistaPlano').onclick = () => { if (modo !== 'd') setModo('d'); vistaPlano()
 // ================================================================ dibujo superpuesto
 // ================================================================ flechas para mover la selección (como en Blender)
 const giz = {ejes: [], arr: null};
-function gizmoVisible() { return (modo === 'v' || modo === 'f') && !grab.on && !paseo.on && !juego.on && !limpia.alt && !limpia.fija && indicesSel().length > 0; }
+function gizmoVisible() { return (modo === 'v' || modo === 'f' || modo === 'b') && !rel.on && !grab.on && !paseo.on && !juego.on && !limpia.alt && !limpia.fija && indicesSel().length > 0; }
 function calcGizmo() {
   giz.ejes = []; if (!gizmoVisible()) return;
   const idx = indicesSel(), c = giz.arr ? giz.arr.c0 : centroDe(idx), pc = pantalla(c); if (!pc) return;
@@ -15124,7 +15253,7 @@ function dibujar() {
   ctx.clearRect(0, 0, W, H);
   if (!$('#aristas').checked || paseo.on) { estadoTxt(); return; }
   const sp = M.v.map(v => pantalla(new V3(v[0], v[1], v[2])));
-  const sv = new Set(selV), sf = new Set(selF), mov = grab.on ? grab.set : null;
+  const sv = new Set(selV), sf = new Set(selF), mov = grab.on ? grab.set : null, seK = new Set(selE.map(([a, b]) => claveE(a, b)));
   if (modo === 'f') {
     selF.forEach(fi => M.f[fi] && poligono(M.f[fi].i.map(i => sp[i]), 'rgba(255,194,61,.18)'));
     if (hoverF >= 0 && M.f[hoverF] && !sf.has(hoverF)) poligono(M.f[hoverF].i.map(i => sp[i]), 'rgba(140,200,255,.14)');
@@ -15135,10 +15264,15 @@ function dibujar() {
     f.i.forEach((a, k) => {
       const b = f.i[(k + 1) % f.i.length], pa = sp[a], pb = sp[b];
       if (!pa || !pb) return;
-      const sel = marc || (modo !== 'f' && sv.has(a) && sv.has(b)) || (mov && mov.has(a) && mov.has(b));
+      const sel = marc || (modo === 'b' ? seK.has(claveE(a, b)) : (modo !== 'f' && sv.has(a) && sv.has(b))) || (mov && mov.has(a) && mov.has(b));
       linea(pa, pb, sel ? '#ffc23d' : 'rgba(150,255,170,.42)', sel ? 2.2 : 1);
     });
   });
+  if (modo === 'b') {
+    if (hoverE && !seK.has(claveE(hoverE[0], hoverE[1])) && sp[hoverE[0]] && sp[hoverE[1]]) linea(sp[hoverE[0]], sp[hoverE[1]], '#8fd0ff', 3);
+    selE.forEach(([a, b]) => { if (sp[a] && sp[b]) linea(sp[a], sp[b], '#ffc23d', 3.5); });
+    selV.forEach(i => { const s = sp[i]; if (s) { ctx.fillStyle = '#ffc23d'; ctx.fillRect(s.x - 3, s.y - 3, 6, 6); } });
+  }
   ctx.font = '600 12px system-ui,sans-serif';
   if (modo === 'v' || modo === 'd') {
     sp.forEach((s, i) => { if (!s || !vertEdit[i]) return; const on = modo === 'v' && sv.has(i), t = on ? 7 : 5; ctx.fillStyle = on ? '#ffc23d' : 'rgba(255,255,255,.85)'; ctx.fillRect(s.x - t / 2, s.y - t / 2, t, t); });
@@ -15206,10 +15340,10 @@ function dibujarRejillaPuntos() {
   }
 }
 function estadoTxt() {
-  const nombres = {v: 'Vértice', f: 'Cara', d: 'Dibujar', p: 'Pincel'};
+  const nombres = {v: 'Vértice', f: 'Cara', d: 'Dibujar', p: 'Pincel', b: 'Borde'};
   let t = `${nombres[modo]} · rejilla ${+paso().toFixed(4)} m · ${M.v.length} vértices, ${M.f.length} caras`;
-  if (modo === 'v' || modo === 'f') {
-    t += ` · seleccionados: ${modo === 'v' ? selV.length : selF.length}`;
+  if (modo === 'v' || modo === 'f' || modo === 'b') {
+    t += ` · seleccionados: ${modo === 'v' ? selV.length : modo === 'b' ? selE.length + ' líneas' : selF.length}`;
     const idx = indicesSel();
     if (idx.length > 1) { const b = new THREE.Box3(); idx.forEach(i => b.expandByPoint(P(i))); const s = b.getSize(new V3()); t += ` · tamaño ${+s.x.toFixed(2)} × ${+s.y.toFixed(2)} × ${+s.z.toFixed(2)} m`; }
   }
@@ -15217,11 +15351,13 @@ function estadoTxt() {
   if (modo === 'd') t += ` · plano ${$('#plano').selectedOptions[0].text} en ${$('#planoOff').value}`;
   $('#estado').textContent = t;
   let a = '';
-  if (grab.on) {
+  if (rel.on) a = `<b>Relleno</b> · <b>${rel.cortes}</b> divisiones · forma <b>${FORMAS.find(f => f[0] === rel.forma)[1]}</b>${rel.forma === 'arco' || rel.forma === 's' ? ' ' + (+rel.flecha.toFixed(3)) + ' m' : ''} — <b>ruleta</b> divisiones · <b>Ctrl+ruleta</b> curvar · <b>C</b> cambia la forma · <b>clic</b> o <b>Intro</b> acepta · <b>Esc</b> o <b>clic der.</b> cancela`;
+  else if (grab.on) {
     const nEje = grab.eje === -1 ? 'suelo' : grab.eje === 3 ? 'libre' : 'eje ' + 'XYZ'[grab.eje];
     if (grab.num) a = `<b>${grab.nombre}</b> · escribe la distancia: <b>${grab.num}_ m</b> en ${'XYZ'[grab.ejeNum ?? 0]} · Intro confirma · Retroceso borra · X Y Z cambia el eje`; else
     a = `<b>${grab.nombre}</b> · ${nEje} · Δ ${+grab.delta.x.toFixed(3)}, ${+grab.delta.y.toFixed(3)}, ${+grab.delta.z.toFixed(3)}${grab.iman >= 0 ? ' · <b>imán</b>' : ''} — clic confirma · Esc cancela · X Y Z C eje · escribe un número para mover exacto · Mayús ½ · Alt libre · N agarre · R girar`;
   } else if (modo === 'v') a = '<b>WASD</b> moverse · <b>clic der.</b> mirar · clic selecciona · arrastra para mover · <b>G</b> mover · <b>L</b> pieza · <b>Ctrl C / V</b> copiar y pegar';
+  else if (modo === 'b') a = 'Clic selecciona una línea · <b>Mayús+clic</b> añade otra · arrastra un recuadro para coger varias · <b>F</b> rellena entre las dos (luego la <b>ruleta</b> subdivide) · <b>G</b> o flechas mueven · <b>Supr</b> quita las caras de esas líneas';
   else if (modo === 'f') a = 'Clic selecciona cara · clic en una textura la aplica · <b>Alt+clic</b> copia textura · <b>I</b> voltear · <b>⇧I</b> hacia ti · <b>E</b> extruir · <b>L</b> pieza';
   else if (modo === 'd' && dibCasillas) a = 'Clic o arrastra para pintar casillas · <b>Ctrl</b> o <b>clic derecho</b> borra · <b>Mayús</b> media casilla · <b>C</b> cambia de forma · <b>Y Z X</b> fija el plano · <b>Mayús+rueda</b> mover plano';
   else if (modo === 'd' && dibRect) a = 'Clic en una esquina y clic en la opuesta · <b>clic derecho</b> cancela o borra la cara · <b>C</b> cambia de forma · <b>Y Z X</b> plano · <b>Mayús</b> media casilla · <b>T</b> de frente';
@@ -15931,7 +16067,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -16067,7 +16203,7 @@ aplicarAjustes(); pintarPiezas(); pintarPaleta(); colocarCam(); reconstruir(); r
 cargarBiblio();
 bdLee('historial').then(o => { if (cargarHistorial(o)) aviso(`Puedes deshacer ${hist.length} pasos de la última vez`); });
 marcarGuardado(localStorage.getItem ? 'Autoguardado en el navegador' : 'Autoguardado activo');
-window.vertimapa = {get M() { return M; }, get hist() { return hist; }, planoDesdeRaton, get planoAuto() { return planoAuto; }, proyectoJSON, pj, juego, ops, glbBlob, setModo, hornear, sel: (v, f) => { selV = v || []; selF = f || []; refrescarUV(); pedir(); },
+window.vertimapa = {pantalla: (x, y, z) => pantalla(new V3(x, y, z)), get selE() { return selE; }, get rel() { return rel; }, get M() { return M; }, get hist() { return hist; }, planoDesdeRaton, get planoAuto() { return planoAuto; }, proyectoJSON, pj, juego, ops, glbBlob, setModo, hornear, sel: (v, f) => { selV = v || []; selF = f || []; refrescarUV(); pedir(); },
   cargarTex: (i, cual, url) => { M.mats[i][cual] = url; pintarLib(); reconstruir(); }, grab, raton: (x, y) => { raton = {x, y}; }, pant: (x, y, z) => pantalla(new V3(x, y, z)), nuevaMarca, entrarPaseo, salirPaseo, paseo, mueve, pintarCapas, camara: (x, y, z, d, yaw, pitch) => { orb.t.set(x, y, z); orb.d = d; orb.yaw = yaw; orb.pitch = pitch; colocarCam(); pedir(); }};
 }
 </script>

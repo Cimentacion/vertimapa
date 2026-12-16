@@ -1,7 +1,7 @@
 {
-  "version": "1.15.0",
+  "version": "1.16.0",
   "archivo": "Vertimapa.html",
-  "sha256": "3d94f66df7f165c04ae6b2d89b426dfa1e8a6259695d0a41200ca3244b0a6b85",
+  "sha256": "ffc7e5e0a1e37ead39324e91e3d537a9241609cde80d0a598a22d52f609f9203",
   "electron_min": "33.2.1",
-  "notas": "Unir dos bordes (con divisiones, arco, curva en S o esquina redondeada). Flechas para mover la selección por ejes ajustando a la rejilla. Botón 45° para girar la rejilla en diagonal."
+  "notas": "Modo Borde (5): selecciona líneas, F rellena entre dos y la ruleta subdivide; Ctrl+ruleta curva y C cambia la forma (recta, arco, esquina redondeada, S)."
 }
