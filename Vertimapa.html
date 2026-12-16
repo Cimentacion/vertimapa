@@ -14477,6 +14477,7 @@ const HERR = {
       {id: 'oscuro', txt: 'Lado oscuro', tipo: 'num', v: .25, paso: .05, min: 0, max: 1, solo: o => o.sombra},
       {id: 'franja', txt: 'Franja de brillo', tipo: 'num', v: .9, paso: .05, min: 0, max: 1.5, solo: o => o.sombra},
       {id: 'ancho', txt: 'Ancho de la franja', tipo: 'sel', v: 'media', ops: [['fina', 'Fina'], ['media', 'Media'], ['ancha', 'Ancha']], solo: o => o.sombra},
+      {id: 'oclusion', txt: 'Sombra bajo codos y manguitos', tipo: 'num', v: .55, paso: .05, min: 0, max: 1, solo: o => o.sombra},
       {id: 'franjaDe', txt: 'La franja mira a', tipo: 'sel', v: 'luz', ops: [['luz', 'La luz'], ['arriba', 'Arriba'], ['camara', 'Ti (la cámara)'], ['camIzq', 'Arriba a tu izquierda'], ['camDer', 'Arriba a tu derecha'], ['+x', '+X'], ['-x', '−X'], ['+z', '+Z'], ['-z', '−Z']], solo: o => o.sombra && o.franja > 0},
       {id: 'franjaGiro', txt: 'Girar la franja (°)', tipo: 'num', v: 0, paso: 15, solo: o => o.sombra && o.franja > 0},
     ],
@@ -14487,10 +14488,12 @@ const HERR = {
       const r = c.ruta.map(p => p.clone().add(desp)).filter((p, k, a) => k === 0 || p.distanceTo(a[k - 1]) > 1e-4);
       if (r.length < 2) return 'El recorrido necesita dos puntos distintos';
       const n = Math.max(3, Math.round(o.lados)), R0 = Math.max(.005, o.radio), normales = new Map(), tinte = new Map(), brillo = new Set(), partes = [];
+      const duenio = new Map(), piezas = [];   // para la sombra de contacto: de qué pieza es cada vértice y el eje de cada pieza
       const Lz = o.sombra ? dirLuzHerr(o.luzDe, c) : null, Lf = o.sombra ? (o.franjaDe && o.franjaDe !== 'luz' ? dirLuzHerr(o.franjaDe, c) : Lz) : null, medio = {fina: .07, media: .14, ancha: .26}[o.ancho] || .14;
       let sem = Math.round(o.semilla) * 9301 + 49297; const azar = () => (sem = (sem * 9301 + 49297) % 233280) / 233280;
       // Tubo con cortes en inglete por una polilínea. Guarda la normal de cada vértice para el sombreado.
       const tubo = (pts, rad, tapIni, tapFin, color) => {
+        const id = piezas.length; piezas.push({pts: pts.map(p => p.clone()), rad});
         const segs = pts.slice(1).map((p, k) => p.clone().sub(pts[k]).normalize());
         let nr = new V3().crossVectors(segs[0], Math.abs(segs[0].y) > .9 ? new V3(1, 0, 0) : Y).normalize();
         const anillos = [];
@@ -14531,38 +14534,55 @@ const HERR = {
         }
         if (tapIni) caras.push(caraHacia(anillos[0][0].slice(), segs[0].clone().negate(), matAct));
         if (tapFin) caras.push(caraHacia(anillos[anillos.length - 1][0].slice(), segs[segs.length - 1], matAct));
-        partes.push({verts: [...new Set(anillos.flat(2))], caras});
+        const vs = [...new Set(anillos.flat(2))]; vs.forEach(v => duenio.set(v, id));
+        partes.push({verts: vs, caras});
       };
       const segs = r.slice(1).map((p, k) => p.clone().sub(r[k]));
       // grosor de cada tramo: medidas típicas (más fino, normal, más gordo)
       const radios = segs.map(() => { if (!o.variar) return R0; const x = azar(); return R0 * (x < .33 ? 1 - o.variar / 100 : x < .66 ? 1 : 1 + o.variar / 100); });
-      const unir = o.codos ? 1 : 0;
-      // tramos rectos: con uniones, cada tramo va suelto y las juntas se tapan con codos; sin uniones, un solo tubo en inglete
-      if (!unir && !o.variar) tubo(r, R0, o.tapas && !o.bridas, o.tapas && !o.bridas);
-      else segs.forEach((d, k) => tubo([r[k], r[k + 1]], radios[k], k === 0 && o.tapas && !o.bridas, k === segs.length - 1 && o.tapas && !o.bridas));
-      // codos y reducciones en las juntas
-      if (unir || o.variar) for (let k = 1; k < r.length - 1; k++) {
-        const din = segs[k - 1].clone().normalize(), dout = segs[k].clone().normalize(), rf = Math.max(radios[k - 1], radios[k]) * (unir ? 1.28 : 1.02);
-        const L = Math.min(rf * 1.6, segs[k - 1].length() * .45, segs[k].length() * .45);
-        tubo([r[k].clone().addScaledVector(din, -L), r[k], r[k].clone().addScaledVector(dout, L)], rf, true, true);
+      const unir = o.codos ? 1 : 0, juntas = unir || o.variar;
+      // primero se decide dónde va cada pieza gruesa (codos, manguitos, llaves) a lo largo de cada tramo
+      const obst = segs.map(() => []), Ls = segs.map(d => d.length()), us = segs.map(d => d.clone().normalize());
+      const codosL = [];
+      if (juntas) for (let k = 1; k < r.length - 1; k++) {
+        const rf = Math.max(radios[k - 1], radios[k]) * (unir ? 1.28 : 1.02), L = Math.min(rf * 1.6, Ls[k - 1] * .45, Ls[k] * .45);
+        codosL[k] = [rf, L]; obst[k - 1].push([Ls[k - 1] - L, Ls[k - 1]]); obst[k].push([0, L]);
       }
-      // manguitos (anillos más gruesos) a lo largo de los tramos
+      const mang = [];
       if (o.manguitos > 0) segs.forEach((d, k) => {
-        const Lt = d.length(), u = d.clone().normalize(), cuantos = Math.floor(Lt / o.manguitos);
-        for (let j = 1; j <= cuantos; j++) {
-          const t = j * Lt / (cuantos + 1), anch = radios[k] * .9; if (t < radios[k] * 3 || Lt - t < radios[k] * 3) continue;
-          const p = r[k].clone().addScaledVector(u, t); tubo([p.clone().addScaledVector(u, -anch), p.clone().addScaledVector(u, anch)], radios[k] * 1.18, true, true);
-        }
+        const cuantos = Math.floor(Ls[k] / o.manguitos), anch = radios[k] * .9;
+        for (let j = 1; j <= cuantos; j++) { const t = j * Ls[k] / (cuantos + 1); if (t < radios[k] * 3 || Ls[k] - t < radios[k] * 3) continue; mang.push([k, t, anch]); obst[k].push([t - anch, t + anch]); }
       });
+      const llaves = [];
+      (o.estiloLlave === 'no' ? [] : segs.map((d, k) => [Ls[k], k]).sort((a, b) => b[0] - a[0]).slice(0, Math.round(o.llaves))).forEach(([Lt, k]) => {
+        const rr = radios[k]; if (Lt < rr * 8) return; const t = Lt * (.35 + azar() * .3); llaves.push([k, t]); obst[k].push([t - rr * 1.6, t + rr * 1.6]);
+      });
+      // puntos de cada tramo: los extremos, y anillos justo al lado de cada pieza gruesa (para poder sombrear debajo)
+      const fade = R0 * 2.5, eps = R0 * .02;
+      const ptsTramo = k => {
+        const ts = [0, Ls[k]];
+        obst[k].forEach(([a, b]) => [a - eps, a - fade, b + eps, b + fade].forEach(t => { if (t > eps && t < Ls[k] - eps) ts.push(t); }));
+        ts.sort((x, y) => x - y);
+        return ts.filter((t, i) => i === 0 || t - ts[i - 1] > R0 * .01).map(t => r[k].clone().addScaledVector(us[k], t));
+      };
+      if (!o.variar) {   // un solo tubo en inglete por todo el recorrido (los codos, si hay, van encima)
+        const todos = []; segs.forEach((d, k) => { const p = ptsTramo(k); todos.push(...(k ? p.slice(1) : p)); });
+        tubo(todos, R0, o.tapas && !o.bridas, o.tapas && !o.bridas);
+      } else segs.forEach((d, k) => tubo(ptsTramo(k), radios[k], k === 0 && o.tapas && !o.bridas, k === segs.length - 1 && o.tapas && !o.bridas));
+      // codos y reducciones en las juntas
+      if (juntas) for (let k = 1; k < r.length - 1; k++) {
+        const [rf, L] = codosL[k];
+        tubo([r[k].clone().addScaledVector(us[k - 1], -L), r[k], r[k].clone().addScaledVector(us[k], L)], rf, true, true);
+      }
+      // manguitos
+      mang.forEach(([k, t, anch]) => { const p = r[k].clone().addScaledVector(us[k], t); tubo([p.clone().addScaledVector(us[k], -anch), p.clone().addScaledVector(us[k], anch)], radios[k] * 1.18, true, true); });
       // bridas en los extremos
-      if (o.bridas) [[r[0], segs[0].clone().normalize().negate(), radios[0]], [r[r.length - 1], segs[segs.length - 1].clone().normalize(), radios[radios.length - 1]]].forEach(([p, u, rr]) => {
+      if (o.bridas) [[r[0], us[0].clone().negate(), radios[0]], [r[r.length - 1], us[us.length - 1].clone(), radios[radios.length - 1]]].forEach(([p, u, rr]) => {
         tubo([p.clone().addScaledVector(u, -rr * .5), p.clone().addScaledVector(u, rr * .05)], rr * 1.8, true, true);
       });
-      // llaves de paso en los tramos más largos: cuerpo, vástago y volante (rojo o verde)
-      const orden = o.estiloLlave === 'no' ? [] : segs.map((d, k) => [d.length(), k]).sort((a, b) => b[0] - a[0]).slice(0, Math.round(o.llaves));
-      orden.forEach(([Lt, k], i) => {
-        const u = segs[k].clone().normalize(), rr = radios[k]; if (Lt < rr * 8) return;
-        const p = r[k].clone().addScaledVector(u, Lt * (.35 + azar() * .3));
+      // llaves de paso: cuerpo, vástago y volante (rojo o verde)
+      llaves.forEach(([k, t], i) => {
+        const u = us[k], rr = radios[k], p = r[k].clone().addScaledVector(u, t);
         tubo([p.clone().addScaledVector(u, -rr * 1.6), p.clone().addScaledVector(u, rr * 1.6)], rr * 1.45, true, true, [.78, .72, .45]);
         let arriba = Math.abs(u.y) > .8 ? c.haciaCam.clone().projectOnPlane(u).normalize() : Y.clone().projectOnPlane(u).normalize();
         if (arriba.lengthSq() < .5) arriba = new V3().crossVectors(u, new V3(1, 0, 0)).normalize();
@@ -14579,11 +14599,21 @@ const HERR = {
       // sombreado de metal: tono base, lado oscuro y una franja de brillo hacia la luz
       if (o.sombra) {
         const L = Lz;
+        // sombra de contacto: si justo encima de un vértice hay otra pieza más gorda (manguito, codo, llave), se oscurece
+        const dentro = (q, pz) => { for (let k = 0; k < pz.pts.length - 1; k++) { const a = pz.pts[k], b = pz.pts[k + 1], ab = b.clone().sub(a), t = q.clone().sub(a).dot(ab) / ab.lengthSq(); if (t < 0 || t > 1) continue; if (a.clone().addScaledVector(ab, t).distanceTo(q) < pz.rad * .98) return true; } return false; };
+        const alcance = R0 * 3.2, pasos = 8;
+        const ocl = vi => {
+          if (!o.oclusion) return 0; const p = P(vi), yo = duenio.get(vi);
+          for (let k = 0; k < piezas.length; k++) if (k !== yo && dentro(p, piezas[k])) return 0;   // tapado por otra pieza: da igual
+          for (let s = 1; s <= pasos; s++) { const t = alcance * s / pasos, q = p.clone().addScaledVector(Y, t); for (let k = 0; k < piezas.length; k++) if (k !== yo && dentro(q, piezas[k])) return 1 - (s - 1) / pasos; }
+          return 0;
+        };
         normales.forEach((nm, vi) => {
           const dif = Math.max(0, nm.dot(L));
           // cuerpo: tono base que se oscurece hacia el lado contrario a la luz; franja: una línea clara y estrecha
           let k = o.base * (o.oscuro + (1 - o.oscuro) * dif);
           if (brillo.has(vi)) k = Math.max(k, Math.min(1, o.base + o.franja * .6));
+          k *= 1 - o.oclusion * ocl(vi);
           const t = tinte.get(vi) || [1, 1, 1];
           // en la franja, el color se satura un poco más (como el reflejo del metal)
           const sat = brillo.has(vi) ? 1.25 : 1, g = (t[0] + t[1] + t[2]) / 3;
@@ -15718,7 +15748,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.13.3';
+const VERSION = '1.13.4';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

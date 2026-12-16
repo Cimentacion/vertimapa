@@ -1,7 +1,7 @@
 {
-  "version": "1.13.3",
+  "version": "1.13.4",
   "archivo": "Vertimapa.html",
-  "sha256": "1c7e328c885c269088ae0a33210e0e26ef4d49dbb310be12aed1f53f465c43cc",
+  "sha256": "e7b9cface6c5de8d83d5e0f76586a9c05c9aeb578ec2a4a40f80d1b826e38bb1",
   "electron_min": "33.2.1",
-  "notas": "Tubería: eliges hacia dónde mira la franja de brillo (la luz, arriba, hacia ti, a tu izquierda o derecha, o un eje) y puedes girarla alrededor del tubo."
+  "notas": "Tubería: sombra de contacto debajo de codos, manguitos y llaves (se nota en los tubos verticales). Se regula con \"Sombra bajo codos y manguitos\"."
 }
