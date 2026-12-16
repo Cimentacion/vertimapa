@@ -1,7 +1,7 @@
 {
-  "version": "1.13.4",
+  "version": "1.14.0",
   "archivo": "Vertimapa.html",
-  "sha256": "e7b9cface6c5de8d83d5e0f76586a9c05c9aeb578ec2a4a40f80d1b826e38bb1",
+  "sha256": "b789f3f1faf32b85eb61a6be2bd9e63f373806b5046f6713392fe4bcc12e296a",
   "electron_min": "33.2.1",
-  "notas": "Tubería: sombra de contacto debajo de codos, manguitos y llaves (se nota en los tubos verticales). Se regula con \"Sombra bajo codos y manguitos\"."
+  "notas": "Biblioteca de texturas en la pestaña Texturas (versión de Windows): muestra las imágenes de la carpeta \"texturas\" junto al programa, por categorías."
 }

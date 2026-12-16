@@ -98,5 +98,30 @@ ipcMain.handle('abrir', async (e, extensiones) => {
 });
 ipcMain.handle('buscarActualizacion', () => buscarActualizacion(true));
 
+// ---------------------------------------------------------------- biblioteca de texturas
+// Las imágenes que haya en la carpeta "texturas" junto al .exe (con subcarpetas por categoría)
+// salen en la pestaña Texturas del programa.
+const CARPETA_TEX = () => path.join(app.isPackaged ? path.dirname(process.execPath) : __dirname, 'texturas');
+ipcMain.handle('texturasLocales', async () => {
+  const raiz = CARPETA_TEX(), out = [];
+  const recorrer = (dir, rel) => {
+    let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    ents.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+    for (const e of ents) {
+      const ruta = path.join(dir, e.name);
+      if (e.isDirectory()) recorrer(ruta, rel ? rel + ' / ' + e.name : e.name);
+      else if (/\.(png|jpe?g|webp|bmp|gif)$/i.test(e.name)) out.push({ cat: rel || 'Sueltas', nombre: e.name.replace(/\.[^.]+$/, ''), ruta, url: require('url').pathToFileURL(ruta).href });
+    }
+  };
+  recorrer(raiz, '');
+  return { carpeta: raiz, texturas: out };
+});
+ipcMain.handle('leerTexturaLocal', async (e, ruta) => {
+  if (!path.resolve(ruta).startsWith(path.resolve(CARPETA_TEX()))) return null;
+  const ext = path.extname(ruta).slice(1).toLowerCase().replace('jpg', 'jpeg');
+  return 'data:image/' + ext + ';base64,' + (await fs.promises.readFile(ruta)).toString('base64');
+});
+ipcMain.handle('abrirCarpetaTexturas', async () => { fs.mkdirSync(CARPETA_TEX(), { recursive: true }); return shell.openPath(CARPETA_TEX()); });
+
 app.whenReady().then(crear);
 app.on('window-all-closed', () => app.quit());
