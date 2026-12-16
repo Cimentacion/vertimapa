@@ -1,7 +1,7 @@
 {
-  "version": "1.18.0",
+  "version": "1.18.1",
   "archivo": "Vertimapa.html",
-  "sha256": "a9e29abcef8c63c94f010b44a7fbd302bbe53a20f5512baeed1b330b3f2e5b56",
+  "sha256": "80ab3d725462c5c53829bde00598edcee08f895bf8e83ac3fce72e048705f315",
   "electron_min": "33.2.1",
-  "notas": "Suavizar vértices (Mayús+S): repeticiones, fuerza, solo altura para terrenos, bordes fijos y mantener volumen."
+  "notas": "Botón Suavizar directo (Mayús+S): cada pulsación suaviza un poco más, como el Smooth de Blender. Alt+clic abre las opciones."
 }
