@@ -1,7 +1,7 @@
 {
-  "version": "1.18.1",
+  "version": "1.18.2",
   "archivo": "Vertimapa.html",
-  "sha256": "80ab3d725462c5c53829bde00598edcee08f895bf8e83ac3fce72e048705f315",
+  "sha256": "b90f90e0c590bcfb2333a8b42ab37aeef3ac66e4779f72515cfe6f6267e95406",
   "electron_min": "33.2.1",
-  "notas": "Botón Suavizar directo (Mayús+S): cada pulsación suaviza un poco más, como el Smooth de Blender. Alt+clic abre las opciones."
+  "notas": "Con el pincel de selección (C), el botón central del ratón deselecciona, como en Blender."
 }

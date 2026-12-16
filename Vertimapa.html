@@ -13876,7 +13876,7 @@ function alternarCirculo(on) {
   if (on === undefined) on = !circ.on;
   if (on && !(modo === 'v' || modo === 'f' || modo === 'b')) setModo('f');
   circ.on = on; circ.pintando = false; gl.style.cursor = on ? 'none' : '';
-  aviso(on ? 'Pincel de selección: arrastra para coger lo que ves delante · Ctrl quita · ruleta tamaño · C o Esc sale' : 'Pincel de selección apagado'); pedir();
+  aviso(on ? 'Pincel de selección: arrastra para coger lo que ves delante · botón central o Ctrl quita · ruleta tamaño · C o Esc sale' : 'Pincel de selección apagado'); pedir();
 }
 function tamCirculo(f) { circ.r = Math.max(6, Math.min(400, circ.r * f)); try { localStorage.setItem('vertimapa_circ_r', String(Math.round(circ.r))); } catch (e) {} pedir(); }
 function dibujarCirculo() {
@@ -14205,7 +14205,7 @@ gl.addEventListener('pointerdown', e => {
   if (paseo.on) { if (document.pointerLockElement !== gl) try { gl.requestPointerLock(); } catch (err) {} return; }
   if (grab.on) { if (e.button === 0) confirmarGrab(); else if (e.button === 2) cancelarGrab(); return; }
   if (rel.on && e.button === 0) { confirmarRelleno(); return; }
-  if (circ.on && e.button === 0) { circ.pintando = true; circ.resta = e.ctrlKey || e.metaKey; circ.antes = estado(); pintarSeleccion(x, y); return; }
+  if (circ.on && (e.button === 0 || e.button === 1)) { e.preventDefault(); circ.pintando = true; circ.resta = e.button === 1 || e.ctrlKey || e.metaKey; circ.antes = estado(); pintarSeleccion(x, y); return; }
   if (rel.on && e.button === 2) { cancelarRelleno(); return; }
   if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; camMov.x0 = x; camMov.y0 = y; return; }
   if (e.button !== 0) return;
@@ -14273,6 +14273,7 @@ gl.addEventListener('pointermove', e => {
 });
 gl.addEventListener('pointerup', e => {
   actTeclas(e);
+  if (circ.pintando && (e.button === 0 || e.button === 1)) { circ.pintando = false; circ.resta = false; pedir(); return; }
   if (camMov.tipo && (e.button === 1 || e.button === 2)) {
     const clic = e.button === 2 && Math.hypot(e.offsetX - camMov.x0, e.offsetY - camMov.y0) < 4;
     camMov.tipo = null; mueve.delete('KeyQ'); mueve.delete('KeyE');
@@ -14283,12 +14284,12 @@ gl.addEventListener('pointerup', e => {
   if (grab.on && grab.drag) { confirmarGrab(); return; }
   if (pj.arrastre) { pj.arrastre = false; gl.style.cursor = 'grab'; guardarPersonaje(); return; }
   if (giz.arr) { soltarGizmo(); return; }
-  if (circ.pintando) { circ.pintando = false; circ.resta = false; pedir(); return; }
   if (pincel.activo) { pincel.activo = false; if (pincel.pintado) confirmar(pincel.antes); return; }
   if (pinta.on) { pinta.on = false; if (pinta.hecho) confirmar(pinta.antes); return; }
   if (pend.on && pend.caja) seleccionCaja();
   pend.on = false; refrescarUV(); pedir();
 });
+gl.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
 gl.addEventListener('pointerleave', () => { pincel.punto = null; hoverF = -1; if (!grab.on) dib.hover = null; pedir(); });
 gl.addEventListener('wheel', e => {
   e.preventDefault();
@@ -15462,7 +15463,7 @@ function estadoTxt() {
   $('#estado').textContent = t;
   let a = '';
   if (rel.on) a = `<b>Relleno</b> · <b>${rel.cortes}</b> divisiones · forma <b>${FORMAS.find(f => f[0] === rel.forma)[1]}</b>${rel.forma === 'arco' || rel.forma === 's' ? ' ' + (+rel.flecha.toFixed(3)) + ' m' : ''} — <b>ruleta</b> divisiones · <b>Ctrl+ruleta</b> curvar · <b>C</b> cambia la forma · <b>clic</b> o <b>Intro</b> acepta · <b>Esc</b> o <b>clic der.</b> cancela`;
-  else if (circ.on) a = '<b>Pincel de selección</b> · arrastra para coger lo que se ve delante (lo de detrás y las caras de espaldas no) · <b>Ctrl</b>+arrastrar quita · <b>ruleta</b> o <b>[ ]</b> tamaño · <b>clic der.</b> mirar · <b>C</b> o <b>Esc</b> sale';
+  else if (circ.on) a = '<b>Pincel de selección</b> · arrastra para coger lo que se ve delante (lo de detrás y las caras de espaldas no) · <b>Ctrl</b>+arrastrar o <b>botón central</b> quita · <b>ruleta</b> o <b>[ ]</b> tamaño · <b>clic der.</b> mirar · <b>C</b> o <b>Esc</b> sale';
   else if (grab.on) {
     const nEje = grab.eje === -1 ? 'suelo' : grab.eje === 3 ? 'libre' : 'eje ' + 'XYZ'[grab.eje];
     if (grab.num) a = `<b>${grab.nombre}</b> · escribe la distancia: <b>${grab.num}_ m</b> en ${'XYZ'[grab.ejeNum ?? 0]} · Intro confirma · Retroceso borra · X Y Z cambia el eje`; else
@@ -16178,7 +16179,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.18.1';
+const VERSION = '1.18.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
