@@ -1,7 +1,7 @@
 {
-  "version": "1.13.2",
+  "version": "1.13.3",
   "archivo": "Vertimapa.html",
-  "sha256": "092bf61403e50edbcd2b0795243b487ba09a0397c22f1d9d0fe60bcb78fd2fcd",
+  "sha256": "1c7e328c885c269088ae0a33210e0e26ef4d49dbb310be12aed1f53f465c43cc",
   "electron_min": "33.2.1",
-  "notas": "Tubería: la franja de brillo ahora es una línea estrecha y algo más saturada a lo largo de cada tubo, del lado de la luz."
+  "notas": "Tubería: eliges hacia dónde mira la franja de brillo (la luz, arriba, hacia ti, a tu izquierda o derecha, o un eje) y puedes girarla alrededor del tubo."
 }

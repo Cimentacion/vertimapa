@@ -14477,6 +14477,8 @@ const HERR = {
       {id: 'oscuro', txt: 'Lado oscuro', tipo: 'num', v: .25, paso: .05, min: 0, max: 1, solo: o => o.sombra},
       {id: 'franja', txt: 'Franja de brillo', tipo: 'num', v: .9, paso: .05, min: 0, max: 1.5, solo: o => o.sombra},
       {id: 'ancho', txt: 'Ancho de la franja', tipo: 'sel', v: 'media', ops: [['fina', 'Fina'], ['media', 'Media'], ['ancha', 'Ancha']], solo: o => o.sombra},
+      {id: 'franjaDe', txt: 'La franja mira a', tipo: 'sel', v: 'luz', ops: [['luz', 'La luz'], ['arriba', 'Arriba'], ['camara', 'Ti (la cámara)'], ['camIzq', 'Arriba a tu izquierda'], ['camDer', 'Arriba a tu derecha'], ['+x', '+X'], ['-x', '−X'], ['+z', '+Z'], ['-z', '−Z']], solo: o => o.sombra && o.franja > 0},
+      {id: 'franjaGiro', txt: 'Girar la franja (°)', tipo: 'num', v: 0, paso: 15, solo: o => o.sombra && o.franja > 0},
     ],
     nota: 'Recorrido: vértices seleccionados en orden (Mayús+clic) o puntos marcados en Dibujar. "Variante" cambia los grosores y dónde caen las llaves.',
     ctx() { const r = rutaSel(); if (typeof r === 'string') return r; const fw = new V3(); cam.getWorldDirection(fw); return {ruta: r, haciaCam: fw.negate(), der: new V3().setFromMatrixColumn(cam.matrixWorld, 0)}; },
@@ -14485,7 +14487,7 @@ const HERR = {
       const r = c.ruta.map(p => p.clone().add(desp)).filter((p, k, a) => k === 0 || p.distanceTo(a[k - 1]) > 1e-4);
       if (r.length < 2) return 'El recorrido necesita dos puntos distintos';
       const n = Math.max(3, Math.round(o.lados)), R0 = Math.max(.005, o.radio), normales = new Map(), tinte = new Map(), brillo = new Set(), partes = [];
-      const Lz = o.sombra ? dirLuzHerr(o.luzDe, c) : null, medio = {fina: .07, media: .14, ancha: .26}[o.ancho] || .14;
+      const Lz = o.sombra ? dirLuzHerr(o.luzDe, c) : null, Lf = o.sombra ? (o.franjaDe && o.franjaDe !== 'luz' ? dirLuzHerr(o.franjaDe, c) : Lz) : null, medio = {fina: .07, media: .14, ancha: .26}[o.ancho] || .14;
       let sem = Math.round(o.semilla) * 9301 + 49297; const azar = () => (sem = (sem * 9301 + 49297) % 233280) / 233280;
       // Tubo con cortes en inglete por una polilínea. Guarda la normal de cada vértice para el sombreado.
       const tubo = (pts, rad, tapIni, tapFin, color) => {
@@ -14495,9 +14497,9 @@ const HERR = {
         // ángulos de los vértices del anillo; con sombreado se añade una franja estrecha mirando a la luz
         let angs = [...Array(n).keys()].map(j => j / n * Math.PI * 2), franja = new Set();
         if (Lz && o.franja > 0) {
-          const bn0 = new V3().crossVectors(segs[0], nr).normalize(), Lp = Lz.clone().projectOnPlane(segs[0]);
+          const bn0 = new V3().crossVectors(segs[0], nr).normalize(), Lp = Lf.clone().projectOnPlane(segs[0]);
           if (Lp.lengthSq() > 1e-4) {
-            const th = Math.atan2(Lp.dot(bn0), Lp.dot(nr)), d = medio * Math.PI;
+            const th = Math.atan2(Lp.dot(bn0), Lp.dot(nr)) + (o.franjaGiro || 0) * Math.PI / 180, d = medio * Math.PI;
             const mod = a => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
             angs = angs.filter(a => { const df = Math.abs(Math.atan2(Math.sin(a - th), Math.cos(a - th))); return df > d * 1.05; });
             const extra = [th - d, th - d / 3, th + d / 3, th + d].map(mod);
@@ -15716,7 +15718,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.13.2';
+const VERSION = '1.13.3';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
