@@ -14345,6 +14345,22 @@ function grupoRampas() {
   if (k < 0) { M.grupos.push({...GRUPO('Rampas'), soloColision: true, visible: false}); k = M.grupos.length - 1; pintarCapas(); }
   return k;
 }
+// Textura de volante de llave de paso (64 px, fondo transparente), hecha a mano en un canvas
+function matVolante(color) {
+  const nombre = 'llave_' + color; let k = M.mats.findIndex(m => m.name === nombre);
+  if (k >= 0) return k;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+  const [c1, c2] = color === 'verde' ? ['#3fae4c', '#1f6b2a'] : ['#d23a2a', '#7e1a12'];
+  g.lineCap = 'round';
+  g.strokeStyle = c2; g.lineWidth = 9; g.beginPath(); g.arc(32, 32, 24, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = c1; g.lineWidth = 6; g.beginPath(); g.arc(32, 32, 24, 0, Math.PI * 2); g.stroke();
+  for (let a = 0; a < 5; a++) { const t = a / 5 * Math.PI * 2; g.strokeStyle = c2; g.lineWidth = 6; g.beginPath(); g.moveTo(32, 32); g.lineTo(32 + Math.cos(t) * 24, 32 + Math.sin(t) * 24); g.stroke(); g.strokeStyle = c1; g.lineWidth = 3; g.stroke(); }
+  g.fillStyle = '#c9b46a'; g.beginPath(); g.arc(32, 32, 7, 0, Math.PI * 2); g.fill(); g.fillStyle = '#6d5f2c'; g.beginPath(); g.arc(32, 32, 3, 0, Math.PI * 2); g.fill();
+  // borde duro: sin semitransparencias, para el recorte alfa
+  const d = g.getImageData(0, 0, 64, 64); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 110 ? 255 : 0; g.putImageData(d, 0, 0);
+  M.mats.push({name: nombre, color: '#ffffff', tex: cv.toDataURL('image/png'), tex2: null, alfa: true, doble: true});
+  pintarLib(); return M.mats.length - 1;
+}
 // Dirección hacia la luz para el sombreado automático
 function dirLuzHerr(v, c) {
   if (v === 'sol') { const az = M.luz.az * Math.PI / 180, el = Math.max(1, M.luz.el) * Math.PI / 180; return new V3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize(); }
@@ -14452,7 +14468,8 @@ const HERR = {
       {id: 'variar', txt: 'Grosor distinto en cada tramo (%)', tipo: 'num', v: 30, paso: 5, min: 0, max: 80},
       {id: 'manguitos', txt: 'Manguitos cada (m, 0 = sin)', tipo: 'num', v: 1.5, paso: .25, min: 0},
       {id: 'bridas', txt: 'Bridas en los extremos', tipo: 'chk', v: false},
-      {id: 'llaves', txt: 'Llaves de paso', tipo: 'num', v: 1, paso: 1, min: 0, max: 20},
+      {id: 'estiloLlave', txt: 'Llaves de paso', tipo: 'sel', v: 'no', ops: [['no', 'Sin llaves'], ['3d', 'Con volante 3D'], ['plana', 'Volante plano (textura)']]},
+      {id: 'llaves', txt: 'Cuántas llaves', tipo: 'num', v: 1, paso: 1, min: 1, max: 20, solo: o => o.estiloLlave !== 'no'},
       {id: 'semilla', txt: 'Variante', tipo: 'num', v: 1, paso: 1, min: 1},
       {id: 'sombra', txt: 'Sombreado de metal', tipo: 'chk', v: true},
       {id: 'luzDe', txt: 'La luz viene de', tipo: 'sel', v: 'sol', ops: [['sol', 'El sol del mapa'], ['arriba', 'Arriba'], ['camara', 'Donde estás tú'], ['camIzq', 'Arriba a tu izquierda'], ['camDer', 'Arriba a tu derecha'], ['+x', '+X'], ['-x', '−X'], ['+z', '+Z'], ['-z', '−Z']], solo: o => o.sombra},
@@ -14477,24 +14494,27 @@ const HERR = {
         for (let k = 0; k < pts.length; k++) {
           const din = segs[Math.max(0, k - 1)], dout = segs[Math.min(segs.length - 1, k)];
           if (k > 1) nr.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(segs[k - 2], din));
-          const bn = new V3().crossVectors(din, nr).normalize(), t = din.clone().add(dout).normalize(), anillo = [];
+          const bn = new V3().crossVectors(din, nr).normalize(), t = din.clone().add(dout).normalize(), anillo = [], anillo2 = [];
+          const codo = k > 0 && k < pts.length - 1 && din.dot(dout) < .999;
           for (let j = 0; j < n; j++) {
             const ang = j / n * Math.PI * 2, off = nr.clone().multiplyScalar(Math.cos(ang) * rad).addScaledVector(bn, Math.sin(ang) * rad);
             const q = pts[k].clone().add(off), den = din.dot(t);
-            if (k > 0 && k < pts.length - 1 && Math.abs(den) > .05) q.addScaledVector(din, -off.dot(t) / den);
+            if (codo && Math.abs(den) > .05) q.addScaledVector(din, -off.dot(t) / den);
             const vi = nuevoV(q); normales.set(vi, off.clone().normalize()); if (color) tinte.set(vi, color); anillo.push(vi);
+            // en el codo, la otra mitad lleva sus propios vértices con su normal: así la luz no hace rayas en la junta
+            if (codo) { const v2 = nuevoV(q), n2 = off.clone().projectOnPlane(dout); normales.set(v2, (n2.lengthSq() > 1e-8 ? n2 : off).normalize()); if (color) tinte.set(v2, color); anillo2.push(v2); }
           }
-          anillos.push(anillo);
+          anillos.push(codo ? [anillo, anillo2] : [anillo, anillo]);
         }
         const caras = [];
         for (let k = 0; k < anillos.length - 1; k++) for (let j = 0; j < n; j++) {
-          const j2 = (j + 1) % n, idx = [anillos[k][j], anillos[k][j2], anillos[k + 1][j2], anillos[k + 1][j]];
+          const a = anillos[k][1], b = anillos[k + 1][0], j2 = (j + 1) % n, idx = [a[j], a[j2], b[j2], b[j]];
           const cm = idx.map(P).reduce((s, p) => s.add(p), new V3()).multiplyScalar(.25), eje = pts[k].clone().add(pts[k + 1]).multiplyScalar(.5);
           caras.push(caraHacia(idx, cm.sub(eje), matAct));
         }
-        if (tapIni) caras.push(caraHacia(anillos[0].slice(), segs[0].clone().negate(), matAct));
-        if (tapFin) caras.push(caraHacia(anillos[anillos.length - 1].slice(), segs[segs.length - 1], matAct));
-        partes.push({verts: anillos.flat(), caras});
+        if (tapIni) caras.push(caraHacia(anillos[0][0].slice(), segs[0].clone().negate(), matAct));
+        if (tapFin) caras.push(caraHacia(anillos[anillos.length - 1][0].slice(), segs[segs.length - 1], matAct));
+        partes.push({verts: [...new Set(anillos.flat(2))], caras});
       };
       const segs = r.slice(1).map((p, k) => p.clone().sub(r[k]));
       // grosor de cada tramo: medidas típicas (más fino, normal, más gordo)
@@ -14522,7 +14542,7 @@ const HERR = {
         tubo([p.clone().addScaledVector(u, -rr * .5), p.clone().addScaledVector(u, rr * .05)], rr * 1.8, true, true);
       });
       // llaves de paso en los tramos más largos: cuerpo, vástago y volante (rojo o verde)
-      const orden = segs.map((d, k) => [d.length(), k]).sort((a, b) => b[0] - a[0]).slice(0, Math.round(o.llaves));
+      const orden = o.estiloLlave === 'no' ? [] : segs.map((d, k) => [d.length(), k]).sort((a, b) => b[0] - a[0]).slice(0, Math.round(o.llaves));
       orden.forEach(([Lt, k], i) => {
         const u = segs[k].clone().normalize(), rr = radios[k]; if (Lt < rr * 8) return;
         const p = r[k].clone().addScaledVector(u, Lt * (.35 + azar() * .3));
@@ -14532,7 +14552,12 @@ const HERR = {
         const tope = p.clone().addScaledVector(arriba, rr * 3.2);
         tubo([p, tope], rr * .28, false, true, [.78, .72, .45]);
         const col = i % 2 ? [.25, .75, .3] : [.85, .15, .12];
-        tubo([tope.clone().addScaledVector(arriba, -rr * .18), tope.clone().addScaledVector(arriba, rr * .18)], rr * 2.1, true, true, col);
+        if (o.estiloLlave === 'plana') {
+          // volante de un solo plano con textura (rojo o verde) y recorte alfa, como en los juegos de PS2
+          const mk = matVolante(i % 2 ? 'verde' : 'rojo'), lado = new V3().crossVectors(arriba, u).normalize(), w = rr * 2.2;
+          const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => nuevoV(tope.clone().addScaledVector(u, x * w).addScaledVector(lado, z * w)));
+          M.f.push(cara(q, mk, {fit: true})); partes.push({verts: q, caras: [M.f.length - 1]});
+        } else tubo([tope.clone().addScaledVector(arriba, -rr * .18), tope.clone().addScaledVector(arriba, rr * .18)], rr * 2.1, true, true, col);
       });
       // sombreado de metal: tono base, lado oscuro y una franja de brillo hacia la luz
       if (o.sombra) {
@@ -15672,7 +15697,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.13.0';
+const VERSION = '1.13.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

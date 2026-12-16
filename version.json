@@ -1,7 +1,7 @@
 {
-  "version": "1.13.0",
+  "version": "1.13.1",
   "archivo": "Vertimapa.html",
-  "sha256": "a21a36785f51bff56d17e1c83d7aa4f9744748887d3773a3ea368d1c8572ad1b",
+  "sha256": "38b476b696f15ab0b18c4e54d63af987644224e48bed09d5ddb4a5649ea6c1ef",
   "electron_min": "33.2.1",
-  "notas": "Tuberías de verdad: codos y uniones más gruesos, grosor distinto por tramo, manguitos, bridas y llaves de paso con volante. Sombreado de metal con tono base, lado oscuro y franja de brillo."
+  "notas": "Tubería: los codos ya no hacen rayas de luz. Llaves de paso opcionales: sin llaves, con volante 3D o con volante plano de textura."
 }
