@@ -133,6 +133,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button id="bAgua" title="Pone un plano de agua infinito y horizontal. Elige su altura al lado">AGUA</button>
   <span id="aguaAltura" style="display:none;align-items:center;gap:3px"><button id="aguaBaja" title="Bajar el agua">▼</button><input id="aguaY" type="number" step="0.25" style="width:64px" title="Altura del agua en metros"><button id="aguaSube" title="Subir el agua">▲</button></span>
   <button id="bLimpia" title="Vista limpia: quita líneas, puntos y rejilla para ver cómo queda (mantén Alt para verla un momento)">Vista limpia <kbd>Alt</kbd></button>
+  <button id="b1p" title="Caminar en primera persona por el mapa (F5, o V dentro de Probar). Esc para salir">1ª persona</button>
   <button id="bProbar" title="Probar como en el juego: mueves el personaje y la vista salta entre tus cámaras fijas (tecla º, a la izquierda del 1)">▶ Probar <kbd>º</kbd></button>
   <button id="bPersonaje" title="Pone el personaje del survival horror (1,8 m) para ver las proporciones. Arrástralo para moverlo; R lo gira mientras lo arrastras">Personaje</button>
   <span class="esp"></span>
@@ -14915,6 +14916,7 @@ addEventListener('keydown', e => {
   if ((red.abierto || herr.abierto) && !(TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { e.preventDefault(); return; }
   if (e.key === 'Alt' && !e.repeat) { e.preventDefault(); limpia.alt = true; pedir(); }
   if (e.code === 'Backquote' && !e.ctrlKey && !e.altKey) { e.preventDefault(); entrarJuego(); return; }
+  if (e.key === 'F5' || (e.code === 'KeyV' && juego.on)) { e.preventDefault(); if (juego.on) salirJuego(); entrarPaseo(); return; }
   if (juego.on) {
     if (e.key === 'Escape') salirJuego();
     else mueve.add(e.code);
@@ -15613,6 +15615,7 @@ function ponerPersonaje(estado, alCargar) {
 }
 $('#bPersonaje').onclick = () => ponerPersonaje(null);
 $('#bProbar').onclick = () => { entrarJuego(); $('#bProbar').blur(); };
+$('#b1p').onclick = () => { $('#b1p').blur(); if (juego.on) salirJuego(); entrarPaseo(); };
 $('#bLimpia').onclick = () => { limpia.fija = !limpia.fija; $('#bLimpia').classList.toggle('on', limpia.fija); $('#bLimpia').blur(); pedir(); };
 addEventListener('blur', () => { if (limpia.alt) { limpia.alt = false; pedir(); } });
 try { const e = JSON.parse(localStorage.getItem('vertimapa_personaje') || 'null'); if (e && e.on) ponerPersonaje(e); } catch (err) {}
@@ -15704,7 +15707,7 @@ function renderJuego() {
   ren.setScissorTest(false); ren.setViewport(0, 0, W, H);
   mats.forEach((m, i) => m.side = lados[i]); if (rejilla) rejilla.visible = rv;
   ctx.clearRect(0, 0, W, H); ctx.font = '600 12px system-ui,sans-serif'; ctx.fillStyle = '#fff';
-  ctx.fillText('🎥 ' + M.marcas[juego.idx].nombre + '   ·   WASD / flechas · Mayús corre · º o Esc sale', x + 10, y + 20);
+  ctx.fillText('🎥 ' + M.marcas[juego.idx].nombre + '   ·   WASD / flechas · Mayús corre · V primera persona · º o Esc sale', x + 10, y + 20);
 }
 
 let maniqui = null;
@@ -15729,10 +15732,11 @@ function entrarPaseo() {
   if (window.MeshBVHLib) paseo.malla.raycast = MeshBVHLib.acceleratedRaycast;
   paseo.malla.updateMatrixWorld();
   const sp = M.marcas.find(m => m.tipo === 'spawn');
-  let p = sp ? new V3(...sp.p) : orb.t.clone();
+  let p = pj.obj ? pj.obj.position.clone() : sp ? new V3(...sp.p) : orb.t.clone();
   const r = new THREE.Raycaster(new V3(p.x, p.y + 1, p.z), new V3(0, -1, 0), 0, 300); r.firstHitOnly = true;
   const h = r.intersectObject(paseo.malla, false)[0]; if (h) p.y = h.point.y;
-  paseo.pos.copy(p); paseo.inicio.copy(p); paseo.vy = 0; paseo.yaw = sp ? (sp.giro || 0) * Math.PI / 180 : orb.yaw; paseo.pitch = 0;
+  paseo.pos.copy(p); paseo.inicio.copy(p); paseo.vy = 0; paseo.yaw = pj.obj ? pj.obj.rotation.y + Math.PI : sp ? (sp.giro || 0) * Math.PI / 180 : orb.yaw; paseo.pitch = 0;
+  if (pj.obj) pj.obj.visible = false;
   paseo.guardado = {t: orb.t.clone(), d: orb.d, yaw: orb.yaw, pitch: orb.pitch};
   paseo.on = true; $('#bCaminar').classList.add('on');
   try { gl.requestPointerLock(); } catch (err) {}
@@ -15740,7 +15744,7 @@ function entrarPaseo() {
 }
 function salirPaseo() {
   if (!paseo.on) return;
-  paseo.on = false; $('#bCaminar').classList.remove('on');
+  paseo.on = false; $('#bCaminar').classList.remove('on'); if (pj.obj) pj.obj.visible = true;
   if (document.pointerLockElement === gl) document.exitPointerLock();
   if (paseo.malla) { paseo.malla.geometry.dispose(); paseo.malla = null; }
   const g = paseo.guardado; if (g) { orb.t.copy(g.t); orb.d = g.d; orb.yaw = g.yaw; orb.pitch = g.pitch; }
@@ -15791,7 +15795,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.14.0';
+const VERSION = '1.14.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

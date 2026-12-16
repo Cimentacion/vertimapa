@@ -1,7 +1,7 @@
 {
-  "version": "1.14.0",
+  "version": "1.14.1",
   "archivo": "Vertimapa.html",
-  "sha256": "b789f3f1faf32b85eb61a6be2bd9e63f373806b5046f6713392fe4bcc12e296a",
+  "sha256": "a47e1f54a7c255d7047df65942eae5618d8272cf5f0e4a73de0b008553c9450b",
   "electron_min": "33.2.1",
-  "notas": "Biblioteca de texturas en la pestaña Texturas (versión de Windows): muestra las imágenes de la carpeta \"texturas\" junto al programa, por categorías."
+  "notas": "Botón \"1ª persona\" arriba. Dentro de Probar, V pasa a primera persona desde los ojos del personaje."
 }
