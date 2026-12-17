@@ -15200,6 +15200,8 @@ const HERR = {
       {id: 'murete', txt: 'Murete lateral (alto sobre los escalones, m)', tipo: 'num', v: 0, paso: .1, min: 0, solo: o => o.tipo === 'recta' || o.tipo === 'L' || o.tipo === 'U'},
       {id: 'pasa', txt: 'Pasamanos', tipo: 'sel', v: 'no', ops: [['no', 'No'], ['izq', 'Izquierda'], ['der', 'Derecha'], ['ambos', 'Los dos lados']], solo: o => o.tipo !== 'mano'},
       {id: 'cada', txt: 'Un poste cada (escalones)', tipo: 'num', v: 3, paso: 1, min: 1, max: 20, solo: o => o.pasa !== 'no' && o.tipo !== 'mano'},
+      {id: 'gPasa', txt: 'Ancho del pasamanos (m)', tipo: 'num', v: .08, paso: .01, min: .02, max: .4, solo: o => o.pasa !== 'no' && o.tipo !== 'mano'},
+      {id: 'gPoste', txt: 'Grosor de los postes (m)', tipo: 'num', v: .04, paso: .01, min: .01, max: .3, solo: o => o.pasa !== 'no' && o.tipo !== 'mano'},
       {id: 'colores', txt: 'Sombras y desgaste (colores de vértice)', tipo: 'chk', v: true},
       {id: 'fuerza', txt: 'Fuerza de las sombras (0 a 1)', tipo: 'num', v: .6, paso: .1, min: 0, max: 1, solo: o => o.colores},
       {id: 'abajo', txt: 'Más oscuro hacia abajo (0 a 1)', tipo: 'num', v: .3, paso: .1, min: 0, max: 1, solo: o => o.colores},
@@ -15298,14 +15300,19 @@ const HERR = {
         const q = [[ini, -w, ya], [ini, w, ya], [(n - 1) * h, w, yb], [(n - 1) * h, -w, yb]].map(([l, a, y]) => nuevoV(en(F, l, a, y)));
         partes.push({verts: q, caras: [caraHacia(q, Y, matAct, gR)]});
       };
+      // viga: la mitad de arriba con un brillo y la de abajo con otro (respecto a su eje)
+      const pintaViga = (r, a, b, fArr, fAb) => { const d = b.clone().sub(a), l2 = d.lengthSq() || 1; r.verts.forEach(vi => { const q = P(vi), t = Math.max(0, Math.min(1, q.clone().sub(a).dot(d) / l2)); pon(vi, q.y > a.y + d.y * t ? fArr : fAb); }); };
+      const gPa = Math.max(.02, +o.gPasa || .08), gPo = Math.max(.01, +o.gPoste || .04), hPa = Math.max(.035, gPa * .6);
+      // poste: abajo algo oscuro (suelo) y arriba oscuro bajo el pasamanos
+      const pintaPoste = (r, y0p, y1p) => r.verts.forEach(vi => { const y = P(vi).y; pon(vi, y < y0p + .05 ? 1 - S * .35 : y > y1p - .05 ? 1 - S * .3 : 1); });
       const lados = o.pasa === 'ambos' ? [-1, 1] : o.pasa === 'izq' ? [-1] : o.pasa === 'der' ? [1] : [];
       const pasamanos = (F, n, k0) => lados.forEach(sl => {
         const a = sl * (w - .05), tops = [];
         for (let k = 0; k < n; k++) if (k % Math.max(1, Math.round(o.cada)) === 0 || k === n - 1) {
           const y = y0 + (k0 + k + 1) * sube, b = en(F, (k + .5) * h, a, y), t = b.clone().setY(y + .9);
-          const pv = viga(b, t, .05, .05, matAct); pv.verts.forEach(vi => pon(vi, P(vi).y < y + .05 ? 1 - S * .35 : 1)); partes.push(pv); tops.push(t);
+          const pv = viga(b, t.clone().setY(t.y - hPa / 2), gPo, gPo, matAct); pintaPoste(pv, y, t.y - hPa / 2); partes.push(pv); tops.push(t);
         }
-        if (tops.length > 1) { const pr = viga(tops[0].clone().addScaledVector(F.D, -.03), tops[tops.length - 1].clone().addScaledVector(F.D, .03), .06, .05, matAct); pr.verts.forEach(vi => pon(vi, P(vi).y > tops[0].y ? 1 + S * .1 : 1 - S * .2)); partes.push(pr); }
+        if (tops.length > 1) { const a = tops[0].clone().addScaledVector(F.D, -gPa * .6), b = tops[tops.length - 1].clone().addScaledVector(F.D, gPa * .6), pr = viga(a, b, gPa, hPa, matAct); pintaViga(pr, a, b, 1 + S * .1, 1 - S * .55); partes.push(pr); }
       });
       const zancas = (F, n, k0) => { if (!o.zancas || o.macizo) return; [-1, 1].forEach(sl => {
         const a = sl * (w + .03), p1 = en(F, -bocel, a, y0 + k0 * sube + sube - .12), p2 = en(F, n * h, a, y0 + (k0 + n) * sube - .12);
@@ -15355,8 +15362,8 @@ const HERR = {
           const r = prisma(ptsC, y0, y0 + o.alto + 1, matAct); r.verts.forEach((vi, j) => pon(vi, j < n ? 1 - S * .4 : 1)); partes.push(r); }
         lados.forEach(sl => { const rr = (sl === sg ? ro - .06 : ri + .06); if (rr < .1) return; let prev = null;
           for (let k = 0; k <= N; k++) { const kk = Math.min(k, N - 1), t = (kk + .5) * d, y = y0 + (kk + 1) * sube, b = enAng(t, rr, y), tp = b.clone().setY(y + .9);
-            if (k < N && (k % Math.max(1, Math.round(o.cada)) === 0 || k === N - 1)) partes.push(viga(b, tp, .05, .05, matAct));
-            if (k < N) { if (prev) partes.push(viga(prev, tp, .05, .05, matAct)); prev = tp; } } });
+            if (k < N && (k % Math.max(1, Math.round(o.cada)) === 0 || k === N - 1)) { const pv = viga(b, tp.clone().setY(tp.y - hPa / 2), gPo, gPo, matAct); pintaPoste(pv, y, tp.y - hPa / 2); partes.push(pv); }
+            if (k < N) { if (prev) { const pr = viga(prev, tp, gPa, hPa, matAct); pintaViga(pr, prev, tp, 1 + S * .1, 1 - S * .55); partes.push(pr); } prev = tp; } } });
         if (o.rampa) {
           const filas = [];
           for (let k = -1; k < N; k++) { const t = k * d, y = k < 0 ? y0 : y0 + (k + 1) * sube; filas.push([nuevoV(enAng(t, Math.max(ri, .001), y)), nuevoV(enAng(t, ro, y))]); }
@@ -16632,7 +16639,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.23.1';
+const VERSION = '1.23.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

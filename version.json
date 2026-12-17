@@ -1,7 +1,7 @@
 {
-  "version": "1.23.1",
+  "version": "1.23.2",
   "archivo": "Vertimapa.html",
-  "sha256": "db5d3de0c8e4329eb4a858590e632eb4b126cf3aebb46aa50bcd680c3df1b1f3",
+  "sha256": "c024787b1da979e9bd9cfd966f3e578f9d8ac97c51026adfeae8eece681db329",
   "electron_min": "33.2.1",
-  "notas": "Escaleras: sombra en la unión del frente con la huella de abajo; debajo de la chapa y de los escalones al aire mucho más oscuro; zancas con la sombra pegada a los escalones."
+  "notas": "Escaleras: ancho del pasamanos y grosor de los postes ajustables; sombra debajo del pasamanos y en lo alto de los postes."
 }
