@@ -15168,50 +15168,179 @@ const HERR = {
   escalera: {
     titulo: 'Escalera',
     campos: [
-      {id: 'tipo', txt: 'Tipo', tipo: 'sel', v: 'recta', ops: [['recta', 'Recta'], ['curva', 'Curva / caracol']]},
-      {id: 'escalones', txt: 'Escalones', tipo: 'num', v: 12, paso: 1, min: 1, max: 200},
+      {id: 'tipo', txt: 'Tipo', tipo: 'sel', v: 'recta', ops: [['recta', 'Recta'], ['L', 'En L (con rellano)'], ['U', 'En U (ida y vuelta)'], ['curva', 'Curva / caracol'], ['mano', 'Escalerilla de mano']]},
+      {id: 'escalones', txt: 'Escalones (peldaños)', tipo: 'num', v: 12, paso: 1, min: 1, max: 200},
       {id: 'alto', txt: 'Altura total (m)', tipo: 'num', v: 2.4, paso: .1, min: .1},
       {id: 'ancho', txt: 'Ancho (m)', tipo: 'num', v: 1.2, paso: .1, min: .1},
-      {id: 'huella', txt: 'Fondo de cada escalón (m)', tipo: 'num', v: .3, paso: .05, min: .05, solo: o => o.tipo === 'recta'},
+      {id: 'huella', txt: 'Fondo de cada escalón (m)', tipo: 'num', v: .3, paso: .05, min: .05, solo: o => o.tipo === 'recta' || o.tipo === 'L' || o.tipo === 'U'},
       {id: 'dir', txt: 'Sube hacia', tipo: 'sel', v: 'camara', ops: DIRS},
+      {id: 'sentido', txt: 'Gira a la', tipo: 'sel', v: 'izq', ops: [['izq', 'Izquierda'], ['der', 'Derecha']], solo: o => o.tipo === 'curva' || o.tipo === 'L' || o.tipo === 'U'},
+      {id: 'rellano', txt: 'Fondo del rellano (m, 0 = el ancho)', tipo: 'num', v: 0, paso: .1, min: 0, solo: o => o.tipo === 'L' || o.tipo === 'U'},
       {id: 'rInt', txt: 'Radio interior (m)', tipo: 'num', v: .3, paso: .1, min: 0, solo: o => o.tipo === 'curva'},
       {id: 'angulo', txt: 'Ángulo que gira (°)', tipo: 'num', v: 270, paso: 15, solo: o => o.tipo === 'curva'},
-      {id: 'sentido', txt: 'Gira a la', tipo: 'sel', v: 'izq', ops: [['izq', 'Izquierda'], ['der', 'Derecha']], solo: o => o.tipo === 'curva'},
-      {id: 'macizo', txt: 'Maciza hasta el suelo', tipo: 'chk', v: true},
-      {id: 'grosor', txt: 'Grosor de escalón (m)', tipo: 'num', v: .08, paso: .02, min: .01, solo: o => !o.macizo},
-      {id: 'rampa', txt: 'Rampa invisible para Godot', tipo: 'chk', v: true},
+      {id: 'columna', txt: 'Columna en el centro', tipo: 'chk', v: true, solo: o => o.tipo === 'curva'},
+      {id: 'incl', txt: 'Inclinación (°)', tipo: 'num', v: 10, paso: 5, min: 0, max: 45, solo: o => o.tipo === 'mano'},
+      {id: 'macizo', txt: 'Maciza hasta el suelo', tipo: 'chk', v: true, solo: o => o.tipo !== 'mano'},
+      {id: 'grosor', txt: 'Grosor de escalón (m)', tipo: 'num', v: .08, paso: .02, min: .01, solo: o => !o.macizo && o.tipo !== 'mano'},
+      {id: 'forma', txt: 'Forma del escalón', tipo: 'sel', v: 'bocel', ops: [['lisa', 'Liso'], ['bocel', 'Con bocel (borde que sobresale)'], ['redondo', 'Borde redondeado'], ['chaflan', 'Borde en chaflán'], ['tablones', 'Tablones de madera'], ['rustica', 'Piedra rústica (irregular)'], ['chapa', 'Chapa metálica con labio']], solo: o => o.tipo === 'recta' || o.tipo === 'L' || o.tipo === 'U'},
+      {id: 'bocel', txt: 'Lo que sobresale el borde (m)', tipo: 'num', v: .03, paso: .01, min: 0, max: .2, solo: o => o.tipo !== 'mano' && !['lisa', 'chaflan', 'rustica'].includes(o.forma)},
+      {id: 'zancas', txt: 'Zancas laterales (vigas debajo)', tipo: 'chk', v: false, solo: o => !o.macizo && o.tipo !== 'mano' && o.tipo !== 'curva'},
+      {id: 'murete', txt: 'Murete lateral (alto sobre los escalones, m)', tipo: 'num', v: 0, paso: .1, min: 0, solo: o => o.tipo === 'recta' || o.tipo === 'L' || o.tipo === 'U'},
+      {id: 'pasa', txt: 'Pasamanos', tipo: 'sel', v: 'no', ops: [['no', 'No'], ['izq', 'Izquierda'], ['der', 'Derecha'], ['ambos', 'Los dos lados']], solo: o => o.tipo !== 'mano'},
+      {id: 'cada', txt: 'Un poste cada (escalones)', tipo: 'num', v: 3, paso: 1, min: 1, max: 20, solo: o => o.pasa !== 'no' && o.tipo !== 'mano'},
+      {id: 'colores', txt: 'Sombras y desgaste (colores de vértice)', tipo: 'chk', v: true},
+      {id: 'fuerza', txt: 'Fuerza de las sombras (0 a 1)', tipo: 'num', v: .6, paso: .1, min: 0, max: 1, solo: o => o.colores},
+      {id: 'abajo', txt: 'Más oscuro hacia abajo (0 a 1)', tipo: 'num', v: .3, paso: .1, min: 0, max: 1, solo: o => o.colores},
+      {id: 'varia', txt: 'Variar el tono de cada escalón (0 a 1)', tipo: 'num', v: .25, paso: .05, min: 0, max: 1, solo: o => o.colores},
+      {id: 'rampa', txt: 'Rampa invisible para Godot', tipo: 'chk', v: true, solo: o => o.tipo !== 'mano'},
     ],
-    nota: 'Empieza en el último vértice seleccionado, el último punto de Dibujar o el centro de la vista. Recta: ese punto es el centro del primer escalón, a ras de suelo. Curva: es el centro del giro.',
+    nota: 'Empieza en el último vértice seleccionado, el último punto de Dibujar o el centro de la vista (recta, L y U: centro del primer escalón a ras de suelo; curva: centro del giro). Las sombras se pintan en los colores de vértice: el rincón de cada escalón, debajo, los lados junto a la pared y el desgaste claro en el centro del borde.',
     ctx() { return {a: anclaSel(), dir: dirCamara()}; },
     crear(o, c) {
-      const N = Math.max(1, Math.round(o.escalones)), sube = o.alto / N, D = dirDe(o.dir, c), R = new V3().crossVectors(D, Y).normalize(), A = c.a, y0 = A.y;
-      const partes = [], gR = o.rampa ? grupoRampas() : -1, pt = (l, a) => A.clone().addScaledVector(D, l).addScaledVector(R, a);
-      if (o.tipo === 'recta') {
-        const h = o.huella, w = o.ancho / 2;
+      const N = Math.max(1, Math.round(o.escalones)), sube = o.alto / N, D0 = dirDe(o.dir, c), A = c.a, y0 = A.y, sg = o.sentido === 'izq' ? -1 : 1;
+      const partes = [], gR = o.rampa ? grupoRampas() : -1, w = o.ancho / 2, h = o.huella, bocel = Math.max(0, +o.bocel || 0), bg = Math.min(.05, sube * .35);
+      const col = new Map();   // vértice -> brillo (1 = sin cambio)
+      const tono = k => { const x = Math.sin((k + 1) * 91.17 + N * 3.7) * 43758.55; return 1 + ((x - Math.floor(x)) - .5) * 2 * o.varia * .25; };
+      const oscurece = k => 1 - o.abajo * .45 * (1 - (k + .5) / N);
+      const pon = (vi, f) => col.set(vi, Math.min(col.has(vi) ? col.get(vi) : 9, f));
+      const marco = (o3, D) => ({o: o3, D: D.clone(), R: new V3().crossVectors(D, Y).normalize()});
+      const en = (F, l, a, y) => F.o.clone().addScaledVector(F.D, l).addScaledVector(F.R, a).setY(y);
+      const S = o.fuerza;
+      // Extruye un perfil convexo (puntos [l, y] en el plano de subida) a lo ancho, por las posiciones xs; devuelve anillos para pintar
+      const extruir = (F, perfil, xs, pinta) => {
+        const an = xs.map(a => perfil.map(([l, y]) => nuevoV(en(F, l, a, y)))), caras = [], np = perfil.length;
+        const cl = perfil.reduce((s, [l]) => s + l, 0) / np, cy = perfil.reduce((s, [, y]) => s + y, 0) / np;
+        caras.push(caraHacia(an[0].slice(), F.R.clone().negate(), matAct), caraHacia(an[xs.length - 1].slice(), F.R.clone(), matAct));
+        for (let i = 0; i < xs.length - 1; i++) for (let k = 0; k < np; k++) {
+          const j = (k + 1) % np, ml = (perfil[k][0] + perfil[j][0]) / 2 - cl, my = (perfil[k][1] + perfil[j][1]) / 2 - cy;
+          caras.push(caraHacia([an[i][k], an[i][j], an[i + 1][j], an[i + 1][k]], F.D.clone().multiplyScalar(ml).add(new V3(0, my, 0)), matAct));
+        }
+        an.forEach((anillo, xi) => anillo.forEach((vi, k) => pinta(vi, perfil[k][0], perfil[k][1], xi === 0 || xi === xs.length - 1)));
+        partes.push({verts: an.flat(), caras});
+      };
+      const escalon = (F, l0, l1, k, aIzq = -w, aDer = w) => {
+        let top = y0 + (k + 1) * sube; const bot0 = o.macizo ? y0 : top - o.grosor, am = (aDer - aIzq) / 3, forma = o.forma || 'bocel';
+        const xs = [aIzq, aIzq + am, aIzq + 2 * am, aDer], t0 = tono(k) * oscurece(k);
+        // brillo según dónde cae el vértice: debajo oscuro, rincón del fondo oscuro, borde de delante gastado (claro) salvo en los lados
+        const pintaEn = (tk, bot, tp, lf, lb) => (vi, l, y, lado) => {
+          let f = tk;
+          if (y <= bot + 1e-4) f *= 1 - S * (o.macizo ? .25 : .55);
+          else if (y >= tp - 1e-4 && l >= lb - 1e-4) f *= 1 - S * .45;
+          else if (y >= tp - .06 && l <= lf + .06 && !lado) f *= 1 + S * .18;
+          else if (y < tp - .06 && l <= lf + 1e-4) f *= 1 - S * .08;
+          if (lado) f *= 1 - S * .2;
+          pon(vi, f);
+        };
+        const caja = (la, lb, ya, yb, tk, xs2 = xs) => extruir(F, [[la, ya], [lb, ya], [lb, yb], [la, yb]], xs2, pintaEn(tk, ya, yb, la, lb));
+        if (forma === 'lisa') caja(l0, l1, bot0, top, t0);
+        else if (forma === 'bocel') { if (bocel > 0 && top - bg > bot0 + .005) { caja(l0, l1, bot0, top - bg, t0); caja(l0 - bocel, l1, top - bg, top, t0); } else caja(l0, l1, bot0, top, t0); }
+        else if (forma === 'chaflan') { const c = Math.min(.05, sube * .3, (l1 - l0) * .3); extruir(F, [[l0, bot0], [l1, bot0], [l1, top], [l0 + c, top], [l0, top - c]], xs, pintaEn(t0, bot0, top, l0, l1)); }
+        else if (forma === 'redondo') {
+          const r = Math.min(.035, sube * .25), lb = l0 - bocel, yc = top - r, pts = [[l1, top - 2 * r], [l1, top]];
+          for (let q = 0; q <= 4; q++) { const t = Math.PI / 2 + q / 4 * Math.PI; pts.push([lb + r + Math.cos(t) * r, yc + Math.sin(t) * r]); }
+          if (top - 2 * r > bot0 + .005) caja(l0, l1, bot0, top - 2 * r, t0);
+          extruir(F, pts, xs, pintaEn(t0, top - 2 * r, top, lb, l1));
+        }
+        else if (forma === 'tablones') {   // dos tablones a lo largo del escalón, con una rendija, sobre un cuerpo más oscuro
+          const g = .1, gap = .012, lb = l0 - bocel, mid = (lb + l1) / 2, rnd = q => { const x = Math.sin((k * 7 + q) * 12.9898) * 43758.5; return x - Math.floor(x); };
+          if (top - g > bot0 + .005) caja(l0 + .02, l1, bot0, top - g, t0 * (1 - S * .3));
+          [[lb, mid - gap / 2], [mid + gap / 2, l1]].forEach(([la, lz], q) => caja(la, lz, top - Math.min(g, sube * .5), top, t0 * (1 + (rnd(q) - .5) * .5 * (o.varia + .3))));
+        }
+        else if (forma === 'rustica') {   // dos piedras por escalón, cada una algo torcida, desplazada y con su altura
+          const rnd = q => { const x = Math.sin((k * 13 + q) * 78.233 + 1.7) * 43758.5; return x - Math.floor(x); };
+          const corte = aIzq + (aDer - aIzq) * (.35 + rnd(1) * .3);
+          [[aIzq, corte], [corte, aDer]].forEach(([xa, xb], q) => {
+            const dy = (rnd(q + 2) - .5) * sube * .25, dl = (rnd(q + 4) - .5) * .05, ins = .012;
+            const xm = (xa + xb) / 2, xx = [xa + ins, xm, xb - ins];
+            const tp = top + dy, tk = t0 * (1 + (rnd(q + 6) - .5) * .6 * (o.varia + .3));
+            extruir(F, [[l0 + dl - .015, bot0], [l1, bot0], [l1, tp], [l0 + dl + .02, tp], [l0 + dl - .015, tp - .03]], xx, pintaEn(tk, bot0, tp, l0 + dl, l1));
+          });
+        }
+        else if (forma === 'chapa') {   // chapa fina con un labio que dobla hacia abajo delante
+          const e = .012, lip = Math.min(.06, sube * .5), lb = l0 - bocel;
+          if (o.macizo) caja(l0, l1, bot0, top - e, t0 * (1 - S * .35));
+          caja(lb, l1, top - e, top, t0 * (1 + S * .1));
+          caja(lb, lb + e, top - lip, top - e, t0 * (1 + S * .2));
+        }
+      };
+      const rampa = (F, n, k0, ini = -h) => {
+        if (!o.rampa || n < 1) return;
+        const ya = y0 + k0 * sube, yb = y0 + (k0 + n) * sube;
+        const q = [[ini, -w, ya], [ini, w, ya], [(n - 1) * h, w, yb], [(n - 1) * h, -w, yb]].map(([l, a, y]) => nuevoV(en(F, l, a, y)));
+        partes.push({verts: q, caras: [caraHacia(q, Y, matAct, gR)]});
+      };
+      const lados = o.pasa === 'ambos' ? [-1, 1] : o.pasa === 'izq' ? [-1] : o.pasa === 'der' ? [1] : [];
+      const pasamanos = (F, n, k0) => lados.forEach(sl => {
+        const a = sl * (w - .05), tops = [];
+        for (let k = 0; k < n; k++) if (k % Math.max(1, Math.round(o.cada)) === 0 || k === n - 1) {
+          const y = y0 + (k0 + k + 1) * sube, b = en(F, (k + .5) * h, a, y), t = b.clone().setY(y + .9);
+          const pv = viga(b, t, .05, .05, matAct); pv.verts.forEach(vi => pon(vi, P(vi).y < y + .05 ? 1 - S * .35 : 1)); partes.push(pv); tops.push(t);
+        }
+        if (tops.length > 1) { const pr = viga(tops[0].clone().addScaledVector(F.D, -.03), tops[tops.length - 1].clone().addScaledVector(F.D, .03), .06, .05, matAct); pr.verts.forEach(vi => pon(vi, P(vi).y > tops[0].y ? 1 + S * .1 : 1 - S * .2)); partes.push(pr); }
+      });
+      const zancas = (F, n, k0) => { if (!o.zancas || o.macizo) return; [-1, 1].forEach(sl => {
+        const a = sl * (w + .03), p1 = en(F, -bocel, a, y0 + k0 * sube + sube - .12), p2 = en(F, n * h, a, y0 + (k0 + n) * sube - .12);
+        if (k0 === 0) p1.setY(Math.max(y0 + .1, p1.y));
+        const zv = viga(p1, p2, .06, .26, matAct); zv.verts.forEach(vi => { const q = P(vi), arriba = q.y > (p1.y + (p2.y - p1.y) * Math.max(0, Math.min(1, q.clone().sub(p1).dot(F.D) / Math.max(.01, p2.clone().sub(p1).dot(F.D))))); pon(vi, (arriba ? 1 - S * .25 : 1 - S * .5) * oscurece(k0)); }); partes.push(zv); }); };
+      const murete = (F, n, k0) => { if (!(o.murete > 0)) return; [-1, 1].forEach(sl => {
+        const a1 = sl * w, a2 = sl * (w + .12), lA = -bocel, lB = n * h, ya = y0 + (k0 + 1) * sube + o.murete, yb = y0 + (k0 + n) * sube + o.murete, fondo = o.macizo ? y0 : y0 + k0 * sube - .3;
+        const pts = [[lA, fondo], [lB, o.macizo ? y0 : y0 + (k0 + n) * sube - .3], [lB, yb], [lA, ya]];
+        const ca = pts.map(([l, y]) => nuevoV(en(F, l, a1, y))), cb = pts.map(([l, y]) => nuevoV(en(F, l, a2, y)));
+        const fuera = F.R.clone().multiplyScalar(sl), caras = [caraHacia(ca.slice(), fuera.clone().negate(), matAct), caraHacia(cb.slice(), fuera, matAct)];
+        for (let k = 0; k < 4; k++) { const j = (k + 1) % 4, m = P(ca[k]).add(P(ca[j])).multiplyScalar(.5), cen = pts.reduce((s, [l, y]) => s.add(en(F, l, a1, y)), new V3()).multiplyScalar(.25); caras.push(caraHacia([ca[k], ca[j], cb[j], cb[k]], m.sub(cen), matAct)); }
+        [...ca, ...cb].forEach(vi => pon(vi, oscurece(0) * (1 - S * .15)));
+        partes.push({verts: [...ca, ...cb], caras}); }); };
+      const tramo = (F, n, k0) => { for (let k = 0; k < n; k++) escalon(F, k * h, (k + 1) * h, k0 + k); rampa(F, n, k0); pasamanos(F, n, k0); zancas(F, n, k0); murete(F, n, k0); };
+      const losaRellano = (F, l0, l1, a0, a1, k) => { const top = y0 + (k + 1) * sube, bot = o.macizo ? y0 : top - Math.max(o.grosor, .12);
+        const r = prisma([en(F, l0, a0, 0), en(F, l0, a1, 0), en(F, l1, a1, 0), en(F, l1, a0, 0)], bot, top, matAct);
+        r.verts.forEach((vi, j) => pon(vi, tono(k) * oscurece(k) * (j < 4 ? 1 - S * .3 : 1))); partes.push(r); };
+
+      if (o.tipo === 'recta') tramo(marco(A, D0), N, 0);
+      else if (o.tipo === 'L' || o.tipo === 'U') {
+        const n1 = Math.max(1, Math.floor((N - 1) / 2)), n2 = Math.max(0, N - n1 - 1), F1 = marco(A, D0), fondo = o.rellano > 0 ? o.rellano : o.ancho;
+        tramo(F1, n1, 0);
+        if (o.tipo === 'L') {
+          losaRellano(F1, n1 * h, n1 * h + fondo, -w, w, n1);
+          const D2 = F1.R.clone().multiplyScalar(sg), cen = en(F1, n1 * h + fondo / 2, sg * w, y0);
+          const F2 = marco(cen, D2); F2.o.addScaledVector(F2.R, 0); tramo(F2, n2, n1 + 1);
+          if (o.rampa && n2) { /* la rampa del segundo tramo empieza en el rellano */ }
+        } else {
+          const hueco = .1, aExt = sg > 0 ? [-w, w + hueco + o.ancho] : [-(w + hueco + o.ancho), w];
+          losaRellano(F1, n1 * h, n1 * h + fondo, aExt[0], aExt[1], n1);
+          const F2 = marco(en(F1, n1 * h, sg * (o.ancho + hueco), y0), D0.clone().negate()); tramo(F2, n2, n1 + 1);
+        }
+      } else if (o.tipo === 'curva') {
+        const ri = o.rInt, ro = o.rInt + o.ancho, d = o.angulo * Math.PI / 180 / N, R0 = new V3().crossVectors(D0, Y).normalize();
+        const enAng = (t, r, y = 0) => A.clone().addScaledVector(D0, Math.cos(t) * r).addScaledVector(R0, Math.sin(t) * r * sg).setY(y);
+        const rm = (ri + ro) / 2, db = bocel / Math.max(rm, .2);
         for (let k = 0; k < N; k++) {
-          const top = y0 + (k + 1) * sube, bot = o.macizo ? y0 : top - o.grosor;
-          partes.push(prisma([pt(k * h, -w), pt(k * h, w), pt((k + 1) * h, w), pt((k + 1) * h, -w)], bot, top, matAct));
+          const t0 = k * d, t1 = (k + 1) * d, top = y0 + (k + 1) * sube, bot = o.macizo ? y0 : top - o.grosor, tk = tono(k) * oscurece(k);
+          const base = (ta, tb) => ri > .001 ? [enAng(ta, ri), enAng(ta, ro), enAng(tb, ro), enAng(tb, ri)] : [A.clone().setY(0), enAng(ta, ro), enAng(tb, ro)];
+          const pinta = (r, delante) => { const n = r.verts.length / 2; r.verts.forEach((vi, j) => { const arriba = j >= n, q = j % n, atras = n === 4 ? q >= 2 : q === 2, exterior = n === 4 ? (q === 1 || q === 2) : q > 0;
+            let f = tk; if (!arriba) f *= 1 - S * (o.macizo ? .25 : .55); else if (atras) f *= 1 - S * .45; else if (delante && exterior) f *= 1 + S * .12; if (!exterior && ri > .001) f *= 1 - S * .25; pon(vi, f); }); };
+          if (bocel > 0 && top - bg > bot + .005) { const cu = prisma(base(t0, t1), bot, top - bg, matAct); pinta(cu, false); partes.push(cu); const lo = prisma(base(t0 - db, t1), top - bg, top, matAct); pinta(lo, true); partes.push(lo); }
+          else { const r = prisma(base(t0, t1), bot, top, matAct); pinta(r, true); partes.push(r); }
         }
-        if (o.rampa) {   // pasa por las narices de los escalones, empezando un escalón antes a ras de suelo
-          const q = [[-h, -w, y0], [-h, w, y0], [(N - 1) * h, w, y0 + o.alto], [(N - 1) * h, -w, y0 + o.alto]].map(([l, a, y]) => nuevoV(pt(l, a).setY(y)));
-          partes.push({verts: q, caras: [caraHacia(q, Y, matAct, gR)]});
-        }
-      } else {
-        const ri = o.rInt, ro = o.rInt + o.ancho, sg = o.sentido === 'izq' ? -1 : 1, d = o.angulo * Math.PI / 180 / N;
-        const enAng = (t, r) => A.clone().addScaledVector(D, Math.cos(t) * r).addScaledVector(R, Math.sin(t) * r * sg);
-        for (let k = 0; k < N; k++) {
-          const t0 = k * d, t1 = (k + 1) * d, top = y0 + (k + 1) * sube, bot = o.macizo ? y0 : top - o.grosor;
-          const base = ri > .001 ? [enAng(t0, ri), enAng(t0, ro), enAng(t1, ro), enAng(t1, ri)] : [A.clone(), enAng(t0, ro), enAng(t1, ro)];
-          partes.push(prisma(base, bot, top, matAct));
-        }
+        if (o.columna && ri > .05) { const n = 10, rc = ri * .95, ptsC = []; for (let k = 0; k < n; k++) { const t = k / n * Math.PI * 2; ptsC.push(A.clone().addScaledVector(D0, Math.cos(t) * rc).addScaledVector(R0, Math.sin(t) * rc).setY(0)); }
+          const r = prisma(ptsC, y0, y0 + o.alto + 1, matAct); r.verts.forEach((vi, j) => pon(vi, j < n ? 1 - S * .4 : 1)); partes.push(r); }
+        lados.forEach(sl => { const rr = (sl === sg ? ro - .06 : ri + .06); if (rr < .1) return; let prev = null;
+          for (let k = 0; k <= N; k++) { const kk = Math.min(k, N - 1), t = (kk + .5) * d, y = y0 + (kk + 1) * sube, b = enAng(t, rr, y), tp = b.clone().setY(y + .9);
+            if (k < N && (k % Math.max(1, Math.round(o.cada)) === 0 || k === N - 1)) partes.push(viga(b, tp, .05, .05, matAct));
+            if (k < N) { if (prev) partes.push(viga(prev, tp, .05, .05, matAct)); prev = tp; } } });
         if (o.rampa) {
           const filas = [];
-          for (let k = -1; k < N; k++) { const t = k * d, y = k < 0 ? y0 : y0 + (k + 1) * sube; filas.push([nuevoV(enAng(t, Math.max(ri, .001)).setY(y)), nuevoV(enAng(t, ro).setY(y))]); }
+          for (let k = -1; k < N; k++) { const t = k * d, y = k < 0 ? y0 : y0 + (k + 1) * sube; filas.push([nuevoV(enAng(t, Math.max(ri, .001), y)), nuevoV(enAng(t, ro, y))]); }
           const caras = [];
           for (let k = 0; k < filas.length - 1; k++) caras.push(caraHacia([filas[k][0], filas[k][1], filas[k + 1][1], filas[k + 1][0]], Y, matAct, gR));
           partes.push({verts: filas.flat(), caras});
         }
+      } else {   // escalerilla de mano
+        const F = marco(A, D0), inc = (+o.incl || 0) * Math.PI / 180, lar = o.alto / Math.cos(inc), sube2 = D0.clone().multiplyScalar(Math.sin(inc)).add(new V3(0, Math.cos(inc), 0)).normalize();
+        const pie = a => en(F, 0, a, y0), cab = a => pie(a).addScaledVector(sube2, lar + .4);
+        [-w, w].forEach(a => { const r = viga(pie(a), cab(a), .06, .04, matAct); r.verts.forEach(vi => pon(vi, 1 - S * .2)); partes.push(r); });
+        for (let k = 1; k <= N; k++) { const t = k / (N + 1) * lar; const r = viga(pie(-w).addScaledVector(sube2, t), pie(w).addScaledVector(sube2, t), .035, .035, matAct); r.verts.forEach(vi => pon(vi, tono(k) * (1 - S * .1))); partes.push(r); }
       }
+      if (o.colores) col.forEach((f, vi) => { const v = M.v[vi]; if (!v) return; const x = Math.max(0, Math.min(1.25, f)); v[3] = v[4] = v[5] = x; });
       return juntar(partes);
     }
   }
@@ -16468,7 +16597,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.21.0';
+const VERSION = '1.22.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -16611,7 +16740,7 @@ aplicarAjustes(); pintarPiezas(); pintarPaleta(); colocarCam(); reconstruir(); r
 cargarBiblio();
 bdLee('historial').then(o => { if (cargarHistorial(o)) aviso(`Puedes deshacer ${hist.length} pasos de la última vez`); });
 marcarGuardado(localStorage.getItem ? 'Autoguardado en el navegador' : 'Autoguardado activo');
-window.vertimapa = {pantalla: (x, y, z) => pantalla(new V3(x, y, z)), get selE() { return selE; }, get selF() { return selF; }, get circ() { return circ; }, get rel() { return rel; }, get M() { return M; }, get hist() { return hist; }, planoDesdeRaton, get planoAuto() { return planoAuto; }, proyectoJSON, pj, juego, ops, glbBlob, setModo, hornear, sel: (v, f) => { selV = v || []; selF = f || []; refrescarUV(); pedir(); },
+window.vertimapa = {get matAct() { return matAct; }, set matAct(x) { matAct = x; }, pantalla: (x, y, z) => pantalla(new V3(x, y, z)), get selE() { return selE; }, get selF() { return selF; }, get circ() { return circ; }, get rel() { return rel; }, get M() { return M; }, get hist() { return hist; }, planoDesdeRaton, get planoAuto() { return planoAuto; }, proyectoJSON, pj, juego, ops, glbBlob, setModo, hornear, sel: (v, f) => { selV = v || []; selF = f || []; refrescarUV(); pedir(); },
   cargarTex: (i, cual, url) => { M.mats[i][cual] = url; pintarLib(); reconstruir(); }, grab, raton: (x, y) => { raton = {x, y}; }, pant: (x, y, z) => pantalla(new V3(x, y, z)), nuevaMarca, entrarPaseo, salirPaseo, paseo, mueve, pintarCapas, camara: (x, y, z, d, yaw, pitch) => { orb.t.set(x, y, z); orb.d = d; orb.yaw = yaw; orb.pitch = pitch; colocarCam(); pedir(); }};
 }
 </script>

@@ -1,7 +1,7 @@
 {
-  "version": "1.21.0",
+  "version": "1.22.0",
   "archivo": "Vertimapa.html",
-  "sha256": "387577066b04be202861af66d57e3e2c2817e7f8b0f84d8f66527dc76ac9a1ee",
+  "sha256": "57da76e51beabf5a0460ee02cd3aa4eef1c4df621c4173dd235fa10787088a86",
   "electron_min": "33.2.1",
-  "notas": "Clic en A, B, C o D abre la lista de texturas cargadas. Máscaras por capa (diagonal, mitades, esquina, cuadros, marco o imagen propia) que se repiten con la textura en todo el material. Actualiza vertimapa_import.gd."
+  "notas": "Escaleras: en L, en U, caracol con columna y escalerilla de mano; formas de escalón (liso, bocel, redondeado, chaflán, tablones, piedra rústica, chapa); zancas, muretes y pasamanos; sombras y desgaste en colores de vértice."
 }
