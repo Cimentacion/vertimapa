@@ -1,7 +1,7 @@
 {
-  "version": "1.22.1",
+  "version": "1.23.0",
   "archivo": "Vertimapa.html",
-  "sha256": "02e0499aff807090d1649f7717e50f79885252c50a6460609ffdb6f7efba84a1",
+  "sha256": "da117fa685fe076ee3e87fb373927866dfe36baa044e9c6c7e4b1e68ade3b8d6",
   "electron_min": "33.2.1",
-  "notas": "Escaleras: los lados de los escalones ya no tienen manchas de luz; llevan un degradado limpio por altura."
+  "notas": "Escaleras: material por zona (huella, frente, lados, debajo, detalles). Al poner una textura en una huella se pone en todas (Mayús+clic: solo esa). Mayús+L selecciona la misma zona en todos los escalones."
 }

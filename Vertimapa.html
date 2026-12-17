@@ -164,6 +164,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <h4>Seleccionar</h4>
   <button data-op="todo">Todo / nada <kbd>Ctrl A</kbd></button>
   <button data-op="pieza">Pieza conectada <kbd>L</kbd></button>
+  <button data-op="mismaZona" title="Con una cara de escalera seleccionada (una huella, un frente...), selecciona esa zona en todos sus escalones">Misma zona (escalera) <kbd>⇧L</kbd></button>
   <button data-op="repetidas" title="Borra las caras que pisan a otra en el mismo sitio (se queda la que se hizo primero)">Quitar caras repetidas</button>
   <button data-op="invsel">Invertir selección <kbd>Ctrl I</kbd></button>
   <h4>Transformar</h4>
@@ -13893,6 +13894,16 @@ function cortarEje(fis, e, y) {
   if (medios.size) M.f.forEach((f, fi) => { if (sel.has(fi) || nuevas.includes(fi)) return; const g = []; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; g.push(a); const key = Math.min(a, b) + '_' + Math.max(a, b); if (medios.has(key)) g.push(medios.get(key)); }); f.i = g; });
   return fis.concat(nuevas);
 }
+// Si las caras seleccionadas son de una escalera, añade las de la misma zona (todas las huellas, todos los frentes...)
+function expandirZona(fis) {
+  const claves = new Set(fis.map(fi => M.f[fi] && M.f[fi].esc ? M.f[fi].esc + '|' + M.f[fi].z : null).filter(Boolean));
+  if (!claves.size) return fis;
+  const s = new Set(fis); M.f.forEach((f, fi) => { if (f.esc && claves.has(f.esc + '|' + f.z)) s.add(fi); });
+  return [...s];
+}
+const NOMBRE_ZONA = {huella: 'huellas', frente: 'frentes', fondo: 'fondos', lado: 'lados', debajo: 'partes de abajo', detalle: 'detalles'};
+function textoZona(fis) { const zs = [...new Set(fis.map(fi => M.f[fi] && M.f[fi].z).filter(Boolean))]; return zs.length ? ' (' + zs.map(z => NOMBRE_ZONA[z] || z).join(', ') + ' de la escalera)' : ''; }
+let mayus = false; addEventListener('keydown', e => { mayus = e.shiftKey; }, true); addEventListener('keyup', e => { mayus = e.shiftKey; }, true); addEventListener('pointerdown', e => { mayus = e.shiftKey; }, true);
 function carasObjetivo() {
   if (modo === 'f') return selF.slice();
   const s = new Set(selV);
@@ -14773,6 +14784,7 @@ function dirLuzHerr(v, c) {
 const DIRS = [['camara', 'Hacia donde miras'], ['+x', '+X'], ['-x', '−X'], ['+z', '+Z'], ['-z', '−Z']];
 const dirDe = (v, ctx) => v === 'camara' ? ctx.dir.clone() : new V3(v[1] === 'x' ? (v[0] === '+' ? 1 : -1) : 0, 0, v[1] === 'z' ? (v[0] === '+' ? 1 : -1) : 0);
 
+const opsMats = () => [['', 'El material elegido'], ...M.mats.map((m, i) => [String(i), m.name])];
 const HERR = {
   puente: {
     titulo: 'Unir dos bordes',
@@ -15193,13 +15205,19 @@ const HERR = {
       {id: 'abajo', txt: 'Más oscuro hacia abajo (0 a 1)', tipo: 'num', v: .3, paso: .1, min: 0, max: 1, solo: o => o.colores},
       {id: 'varia', txt: 'Variar el tono de cada escalón (0 a 1)', tipo: 'num', v: .25, paso: .05, min: 0, max: 1, solo: o => o.colores},
       {id: 'rampa', txt: 'Rampa invisible para Godot', tipo: 'chk', v: true, solo: o => o.tipo !== 'mano'},
+      {id: 'mHuella', txt: 'Material: huella (donde se pisa)', tipo: 'sel', v: '', ops: opsMats, solo: o => o.tipo !== 'mano'},
+      {id: 'mFrente', txt: 'Material: frente (tabica)', tipo: 'sel', v: '', ops: opsMats, solo: o => o.tipo !== 'mano'},
+      {id: 'mLado', txt: 'Material: lados', tipo: 'sel', v: '', ops: opsMats, solo: o => o.tipo !== 'mano'},
+      {id: 'mDebajo', txt: 'Material: debajo', tipo: 'sel', v: '', ops: opsMats, solo: o => o.tipo !== 'mano'},
+      {id: 'mDetalle', txt: 'Material: pasamanos, zancas, murete, columna', tipo: 'sel', v: '', ops: opsMats},
     ],
-    nota: 'Empieza en el último vértice seleccionado, el último punto de Dibujar o el centro de la vista (recta, L y U: centro del primer escalón a ras de suelo; curva: centro del giro). Las sombras se pintan en los colores de vértice: el rincón de cada escalón, debajo, los lados junto a la pared y el desgaste claro en el centro del borde.',
+    nota: 'Cada cara recuerda su zona: luego, si seleccionas una huella (o un frente, un lado...) y haces clic en una textura, se pone en esa zona de todos los escalones (Mayús+clic: solo en lo seleccionado). Empieza en el último vértice seleccionado, el último punto de Dibujar o el centro de la vista (recta, L y U: centro del primer escalón a ras de suelo; curva: centro del giro). Las sombras se pintan en los colores de vértice: el rincón de cada escalón, debajo, los lados junto a la pared y el desgaste claro en el centro del borde.',
     ctx() { return {a: anclaSel(), dir: dirCamara()}; },
     crear(o, c) {
       const N = Math.max(1, Math.round(o.escalones)), sube = o.alto / N, D0 = dirDe(o.dir, c), A = c.a, y0 = A.y, sg = o.sentido === 'izq' ? -1 : 1;
       const partes = [], gR = o.rampa ? grupoRampas() : -1, w = o.ancho / 2, h = o.huella, bocel = Math.max(0, +o.bocel || 0), bg = Math.min(.05, sube * .35);
       const col = new Map();   // vértice -> brillo (1 = sin cambio)
+      const zona = new Map();  // cara -> zona de la escalera
       const tono = k => { const x = Math.sin((k + 1) * 91.17 + N * 3.7) * 43758.55; return 1 + ((x - Math.floor(x)) - .5) * 2 * o.varia * .25; };
       const oscurece = k => 1 - o.abajo * .45 * (1 - (k + .5) / N);
       const pon = (vi, f) => col.set(vi, Math.min(col.has(vi) ? col.get(vi) : 9, f));
@@ -15214,11 +15232,13 @@ const HERR = {
         // los lados llevan vértices propios, con un color que solo depende de la altura: así empalman entre escalones sin manchas
         const tapa = xi => perfil.map(([l, y]) => { const vi = nuevoV(en(F, l, xs[xi], y)); pon(vi, ladoY(y)); return vi; });
         const ta = tapa(0), tb = tapa(xs.length - 1);
-        caras.push(caraHacia(ta, F.R.clone().negate(), matAct), caraHacia(tb, F.R.clone(), matAct));
-        partes.push({verts: [...ta, ...tb], caras: []});
+        const fa = caraHacia(ta, F.R.clone().negate(), matAct), fb = caraHacia(tb, F.R.clone(), matAct); zona.set(fa, 'lado'); zona.set(fb, 'lado');
+        partes.push({verts: [...ta, ...tb], caras: [fa, fb]});
         for (let i = 0; i < xs.length - 1; i++) for (let k = 0; k < np; k++) {
           const j = (k + 1) % np, ml = (perfil[k][0] + perfil[j][0]) / 2 - cl, my = (perfil[k][1] + perfil[j][1]) / 2 - cy;
-          caras.push(caraHacia([an[i][k], an[i][j], an[i + 1][j], an[i + 1][k]], F.D.clone().multiplyScalar(ml).add(new V3(0, my, 0)), matAct));
+          const fi = caraHacia([an[i][k], an[i][j], an[i + 1][j], an[i + 1][k]], F.D.clone().multiplyScalar(ml).add(new V3(0, my, 0)), matAct); caras.push(fi);
+          const dl = perfil[j][0] - perfil[k][0], dy = perfil[j][1] - perfil[k][1], ln = Math.hypot(dl, dy) || 1; let nl = dy / ln, ny = -dl / ln; if (nl * ml + ny * my < 0) { nl = -nl; ny = -ny; }
+          zona.set(fi, ny > .6 ? 'huella' : ny < -.6 ? 'debajo' : nl < 0 ? 'frente' : 'fondo');
         }
         an.forEach((anillo, xi) => anillo.forEach((vi, k) => pinta(vi, perfil[k][0], perfil[k][1], xi === 0 || xi === xs.length - 1)));
         partes.push({verts: an.flat(), caras});
@@ -15298,7 +15318,7 @@ const HERR = {
       const tramo = (F, n, k0) => { for (let k = 0; k < n; k++) escalon(F, k * h, (k + 1) * h, k0 + k); rampa(F, n, k0); pasamanos(F, n, k0); zancas(F, n, k0); murete(F, n, k0); };
       const losaRellano = (F, l0, l1, a0, a1, k) => { const top = y0 + (k + 1) * sube, bot = o.macizo ? y0 : top - Math.max(o.grosor, .12);
         const r = prisma([en(F, l0, a0, 0), en(F, l0, a1, 0), en(F, l1, a1, 0), en(F, l1, a0, 0)], bot, top, matAct);
-        r.verts.forEach((vi, j) => pon(vi, tono(k) * oscurece(k) * (j < 4 ? 1 - S * .3 : 1))); partes.push(r); };
+        r.verts.forEach((vi, j) => pon(vi, tono(k) * oscurece(k) * (j < 4 ? 1 - S * .3 : 1))); r.caras.forEach((fi, q) => zona.set(fi, q === 0 ? 'huella' : q === 1 ? 'debajo' : 'lado')); partes.push(r); };
 
       if (o.tipo === 'recta') tramo(marco(A, D0), N, 0);
       else if (o.tipo === 'L' || o.tipo === 'U') {
@@ -15323,8 +15343,9 @@ const HERR = {
           const base = (ta, tb) => ri > .001 ? [enAng(ta, ri), enAng(ta, ro), enAng(tb, ro), enAng(tb, ri)] : [A.clone().setY(0), enAng(ta, ro), enAng(tb, ro)];
           const pinta = (r, delante) => { const n = r.verts.length / 2; r.verts.forEach((vi, j) => { const arriba = j >= n, q = j % n, atras = n === 4 ? q >= 2 : q === 2, exterior = n === 4 ? (q === 1 || q === 2) : q > 0;
             let f = tk; if (!arriba) f *= 1 - S * (o.macizo ? .25 : .55); else if (atras) f *= 1 - S * .45; else if (delante && exterior) f *= 1 + S * .12; if (!exterior && ri > .001) f *= 1 - S * .25; pon(vi, f); }); };
-          if (bocel > 0 && top - bg > bot + .005) { const cu = prisma(base(t0, t1), bot, top - bg, matAct); pinta(cu, false); partes.push(cu); const lo = prisma(base(t0 - db, t1), top - bg, top, matAct); pinta(lo, true); partes.push(lo); }
-          else { const r = prisma(base(t0, t1), bot, top, matAct); pinta(r, true); partes.push(r); }
+          const zc = r => { const n = r.caras.length - 2; r.caras.forEach((fi, q) => zona.set(fi, q === 0 ? 'huella' : q === 1 ? 'debajo' : q === 2 ? 'frente' : (n === 4 ? q === 4 : q === 4) ? 'fondo' : 'lado')); };
+          if (bocel > 0 && top - bg > bot + .005) { const cu = prisma(base(t0, t1), bot, top - bg, matAct); pinta(cu, false); zc(cu); partes.push(cu); const lo = prisma(base(t0 - db, t1), top - bg, top, matAct); pinta(lo, true); zc(lo); partes.push(lo); }
+          else { const r = prisma(base(t0, t1), bot, top, matAct); pinta(r, true); zc(r); partes.push(r); }
         }
         if (o.columna && ri > .05) { const n = 10, rc = ri * .95, ptsC = []; for (let k = 0; k < n; k++) { const t = k / n * Math.PI * 2; ptsC.push(A.clone().addScaledVector(D0, Math.cos(t) * rc).addScaledVector(R0, Math.sin(t) * rc).setY(0)); }
           const r = prisma(ptsC, y0, y0 + o.alto + 1, matAct); r.verts.forEach((vi, j) => pon(vi, j < n ? 1 - S * .4 : 1)); partes.push(r); }
@@ -15346,7 +15367,10 @@ const HERR = {
         for (let k = 1; k <= N; k++) { const t = k / (N + 1) * lar; const r = viga(pie(-w).addScaledVector(sube2, t), pie(w).addScaledVector(sube2, t), .035, .035, matAct); r.verts.forEach(vi => pon(vi, tono(k) * (1 - S * .1))); partes.push(r); }
       }
       if (o.colores) col.forEach((f, vi) => { const v = M.v[vi]; if (!v) return; const x = Math.max(0, Math.min(1.25, f)); v[3] = v[4] = v[5] = x; });
-      return juntar(partes);
+      const res = juntar(partes), id = 'esc' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+      const mz = {huella: o.mHuella, frente: o.mFrente, fondo: o.mFrente, lado: o.mLado, debajo: o.mDebajo, detalle: o.mDetalle};
+      res.caras.forEach(fi => { const f = M.f[fi]; if (!f || f.g === gR) return; const z = zona.get(fi) || 'detalle'; f.esc = id; f.z = z; const m = mz[z]; if (m !== '' && m !== undefined && M.mats[+m]) f.m = +m; });
+      return res;
     }
   }
 };
@@ -15371,7 +15395,7 @@ function abrirHerr(tipo) {
     const fila = document.createElement('div'); fila.className = 'fila'; fila.dataset.campo = c.id;
     const l = document.createElement('span'); l.textContent = c.txt; fila.append(l);
     let el;
-    if (c.tipo === 'sel') { el = document.createElement('select'); c.ops.forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; el.append(op); }); el.value = vals[c.id]; }
+    if (c.tipo === 'sel') { el = document.createElement('select'); (typeof c.ops === 'function' ? c.ops() : c.ops).forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; el.append(op); }); el.value = vals[c.id]; if (el.selectedIndex < 0) el.selectedIndex = 0; }
     else { el = document.createElement('input'); el.type = c.tipo === 'chk' ? 'checkbox' : 'number'; if (c.tipo === 'chk') el.checked = !!vals[c.id]; else { el.value = vals[c.id]; el.step = c.paso || 'any'; if (c.min !== undefined) el.min = c.min; if (c.max !== undefined) el.max = c.max; } }
     el.id = 'h_' + c.id; el.addEventListener('input', previaHerr); el.addEventListener('change', previaHerr); fila.append(el); pn.append(fila);
   });
@@ -15469,6 +15493,7 @@ const ops = {
   tuberia() { abrirHerr('tuberia'); },
   repetir() { abrirHerr('repetir'); },
   puente() { abrirHerr('puente'); },
+  mismaZona() { if (modo !== 'f') setModo('f'); if (!selF.length) return aviso('Selecciona una cara de la escalera (una huella, un frente...)'); const n = expandirZona(selF); if (n.length === selF.length) return aviso('Esa cara no es de una escalera hecha con la herramienta'); selF = n; refrescarUV(); pedir(); aviso(n.length + ' caras' + textoZona(n)); },
   carasSuave() { sombCaras(true); }, carasPlano() { sombCaras(false); },
   bordesSuave() { sombBordes(false, false); }, bordesDuro() { sombBordes(true, false); },
   vertsSuave() { sombBordes(false, true); }, vertsDuro() { sombBordes(true, true); },
@@ -15624,6 +15649,7 @@ addEventListener('keydown', e => {
     if (k === '[') { e.preventDefault(); tamCirculo(1 / 1.25); return; } if (k === ']') { e.preventDefault(); tamCirculo(1.25); return; }
   }
   if (e.altKey && e.code === 'KeyH') { e.preventDefault(); mostrarCapas(); return; }
+  if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyL' && !e.repeat && !juego.on && !paseo.on) { e.preventDefault(); ops.mismaZona(); return; }
   if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyS' && !e.repeat && (modo === 'v' || modo === 'f' || modo === 'b') && !juego.on && !paseo.on) { e.preventDefault(); mueve.delete('KeyS'); ops.suavizar(); return; }
   if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyD' && !e.repeat && modo !== 'd' && modo !== 'p') { e.preventDefault(); mueve.delete('KeyD'); ops.duplicar(); return; }
   if (!e.ctrlKey && !e.metaKey && !e.altKey && (TECLAS_MOV.includes(e.code) || (camMov.tipo === 'fly' && (e.code === 'KeyQ' || e.code === 'KeyE')))) { mueve.add(e.code); e.preventDefault(); return; }
@@ -15894,10 +15920,10 @@ function pintarBiblio() {
       let k = M.mats.findIndex(m => m.name === t.nombre && m.origen === t.ruta);
       if (k < 0) { const tex = await nativo.leerTexturaLocal(t.ruta); if (!tex) return; M.mats.push({name: t.nombre, color: '#ffffff', tex, tex2: null, alfa: /mancha|stain|grate|rejilla|fence/i.test(t.cat + t.nombre), doble: false, origen: t.ruta}); k = M.mats.length - 1; }
       matAct = k;
-      const caras = modo === 'f' ? selF.slice() : carasObjetivo();
+      let caras = modo === 'f' ? selF.slice() : carasObjetivo(); if (caras.length && !mayus) caras = expandirZona(caras);
       if (caras.length) op(() => caras.forEach(fi => { M.f[fi].m = k; }));
       pintarLib(); reconstruir(); autoguardar();
-      aviso(caras.length ? `«${t.nombre}» puesta en ${caras.length} cara${caras.length > 1 ? 's' : ''}` : `«${t.nombre}» lista: lo que dibujes ahora la llevará`);
+      aviso(caras.length ? `«${t.nombre}» puesta en ${caras.length} cara${caras.length > 1 ? 's' : ''}${textoZona(caras)}` : `«${t.nombre}» lista: lo que dibujes ahora la llevará`);
     };
     g.append(im);
   });
@@ -15917,7 +15943,7 @@ function pintarLib() {
     t.append(im);
     const capasT = [s.tex2, s.tex3, s.tex4].filter(Boolean); capasT.forEach((u, k) => { const b = document.createElement('div'); b.className = 'b'; b.style.backgroundImage = `url("${u}")`; if (k) b.style.right = (2 + k * 15) + 'px'; t.append(b); });
     const n = document.createElement('span'); n.textContent = s.name; t.append(n);
-    t.onclick = () => { matAct = i; const fis = carasObjetivo(); if (fis.length && (modo === 'f' || modo === 'v')) op(() => fis.forEach(fi => M.f[fi].m = i)); pintarLib(); };
+    t.onclick = e => { matAct = i; let fis = carasObjetivo(); if (fis.length && !e.shiftKey) fis = expandirZona(fis); if (fis.length && (modo === 'f' || modo === 'v')) { op(() => fis.forEach(fi => M.f[fi].m = i)); aviso(`«${s.name}» en ${fis.length} cara${fis.length > 1 ? 's' : ''}${textoZona(fis)}`); } pintarLib(); };
     t.ondragstart = e => { e.dataTransfer.setData('text/vm-mat', String(i)); e.dataTransfer.effectAllowed = 'copy'; };
     lib.append(t);
   });
@@ -15948,8 +15974,8 @@ vista.addEventListener('drop', e => {
   e.stopPropagation(); e.preventDefault();
   const r = gl.getBoundingClientRect(), h = pickCara(e.clientX - r.left, e.clientY - r.top).fi;
   if (h < 0) return aviso('Suelta la textura encima de una cara');
-  const objetivo = modo === 'f' && selF.includes(h) ? selF.slice() : [h];
-  matAct = +m; op(() => objetivo.forEach(fi => M.f[fi].m = +m)); pintarLib();
+  let objetivo = modo === 'f' && selF.includes(h) ? selF.slice() : [h]; if (!e.shiftKey) objetivo = expandirZona(objetivo);
+  matAct = +m; op(() => objetivo.forEach(fi => M.f[fi].m = +m)); pintarLib(); if (objetivo.length > 1) aviso(`Textura en ${objetivo.length} caras${textoZona(objetivo)}`);
 });
 let cualTex = 'tex';
 [['#mA', 'tex'], ['#mB', 'tex2'], ['#mC', 'tex3'], ['#mD', 'tex4']].forEach(([id, c]) => $(id).onclick = () => abrirElegir(c, $(id)));
@@ -16602,7 +16628,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.22.1';
+const VERSION = '1.23.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
