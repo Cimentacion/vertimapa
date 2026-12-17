@@ -15769,7 +15769,8 @@ const HERR = {
       {id: 'giro', txt: 'Giran a un lado (°)', tipo: 'num', v: 15, paso: 5, min: -80, max: 80},
       {id: 'ancho', txt: 'Ancho de cada rayo (m)', tipo: 'num', v: .35, paso: .05, min: .02},
       {id: 'abre', txt: 'Se abren al alejarse (×)', tipo: 'num', v: 1.8, paso: .1, min: 1, max: 6},
-      {id: 'cruz', txt: 'En cruz (se ven de lado)', tipo: 'chk', v: true},
+      {id: 'cruz', txt: 'Añadir una lámina cruzada (más volumen, pero se ve de frente)', tipo: 'chk', v: false},
+      {id: 'chocar', txt: 'Cortar donde chocan con la geometría', tipo: 'chk', v: true},
       {id: 'color', txt: 'Color', tipo: 'sel', v: '#fff0d6', ops: [['#fff0d6', 'Blanco cálido'], ['#ffd9a0', 'Sol de tarde'], ['#dce6ff', 'Luz fría de día'], ['#b9c8ff', 'Luna azul'], ['#ffb46b', 'Farola naranja'], ['#9ff0c8', 'Verde enfermizo']]},
       {id: 'fuerza', txt: 'Intensidad', tipo: 'num', v: .45, paso: .05, min: .05, max: 2},
       {id: 'polvo', txt: 'Variar cada rayo (0 a 1)', tipo: 'num', v: .5, paso: .1, min: 0, max: 1},
@@ -15789,7 +15790,11 @@ const HERR = {
       for (let k = 0; k < N; k++) {
         const t = (k + .5) / N, pu = u0 + (u1 - u0) * (t + (az() - .5) * .6 / N), pv = v0 + (v1 - v0) * (.15 + .75 * az());
         const p0 = cen.clone().addScaledVector(U, pu).addScaledVector(V, pv).addScaledVector(n, .02), L = o.largo * (1 - o.polvo * .45 * az()), w = o.ancho * (1 - o.polvo * .5 * az()), k0 = o.fuerza * (1 - o.polvo * .6 * az());
-        const p1 = p0.clone().addScaledVector(D, L), lados = o.cruz ? [U, new V3().crossVectors(D, U).normalize()] : [U];
+        // lámina vertical que contiene la dirección del rayo (como en PS2); la cruzada es opcional
+        const vert = new V3().crossVectors(D, U).normalize(); if (vert.y < 0) vert.negate();
+        let Lr = L;
+        if (o.chocar) { const rc = new THREE.Raycaster(p0, D, .05, L); const hit = rc.intersectObject(malla, false).find(h => { const mi = h.face && h.face.materialIndex; return !(M.mats[mi] && M.mats[mi].aditivo); }); if (hit) Lr = Math.max(.15, hit.distance - .05); }
+        const p1 = p0.clone().addScaledVector(D, Lr), lados = o.cruz ? [vert, U] : [vert];
         lados.forEach(ax => {
           const a0 = p0.clone().addScaledVector(ax, -w / 2), a1 = p0.clone().addScaledVector(ax, w / 2), b1 = p1.clone().addScaledVector(ax, w * o.abre / 2), b0 = p1.clone().addScaledVector(ax, -w * o.abre / 2);
           const qv = [a0, a1, b1, b0].map(nuevoV), uvq = new Map([[qv[0], [0, 1]], [qv[1], [1, 1]], [qv[2], [1, 0]], [qv[3], [0, 0]]]);
@@ -17726,7 +17731,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.43.0';
+const VERSION = '1.43.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

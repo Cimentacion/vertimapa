@@ -1,7 +1,7 @@
 {
-  "version": "1.43.0",
+  "version": "1.43.1",
   "archivo": "Vertimapa.html",
-  "sha256": "c9b50af83f9bbaaae00aeecfa40ee6e2a3b3efcaed7588aace9a3060544d048b",
+  "sha256": "91e0df3f016128829de3c1e51ce8196244f84cd7ad9fed42e0b623742726bef0",
   "electron_min": "33.2.1",
-  "notas": "Rayos de luz 2D estilo PS2 desde ventanas (herramienta nueva) y materiales de luz aditiva, que Godot importa como aditivos sin sombreado (actualiza vertimapa_import.gd)."
+  "notas": "Rayos de luz: láminas verticales (ya no miran a la cámara) que se cortan al chocar con la geometría."
 }
