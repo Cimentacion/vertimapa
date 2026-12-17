@@ -15693,7 +15693,7 @@ const HERR = {
         tramos.forEach(([a, b]) => {
           add(viga(a, b, wB, .02, m), 'b'); add(viga(sobre(a, zH / 2), sobre(b, zH / 2), wB * .92, zH, m), 'zoc');   // zócalo
           add(viga(sobre(a, H - cH / 2), sobre(b, H - cH / 2), wB * 1.12, cH, m), 'h'); add(viga(sobre(a, H + .015), sobre(b, H + .015), wB * .8, .03, m), 'h');   // albardilla
-          repartir(a, b, sb || Math.max(.18, rB * 2.6), wB * .9, p => add(torno(sobre(p, zH), perfil, 8, m), 'bal', {eje: p.clone(), rMax: .72 * rB, y0: p.y + zH, y1: p.y + zH + Hb}));
+          repartir(a, b, Math.max(sb, rB * 2.6, .24), wB * .9, p => add(torno(sobre(p, zH), perfil, 8, m), 'bal', {eje: p.clone(), rMax: .72 * rB, y0: p.y + zH, y1: p.y + zH + Hb}));
         });
         postes.forEach(p => { add(viga(pie(p), sobre(p, H + .03), wB * 1.15, wB * 1.15, m), 'v'); add(viga(sobre(p, H + .03), sobre(p, H + .1), wB * 1.3, wB * 1.3, m), 'h'); add(torno(sobre(p, H + .1), [[0, wB * .3], [.05, wB * .35], [.12, wB * .45], [.2, wB * .3], [.24, 0]], 8, m), 'h'); });
       } else if (es === 'forja') {
@@ -17667,7 +17667,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.42.0';
+const VERSION = '1.42.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
