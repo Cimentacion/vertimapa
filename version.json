@@ -1,7 +1,7 @@
 {
-  "version": "1.24.2",
+  "version": "1.24.3",
   "archivo": "Vertimapa.html",
-  "sha256": "f91195a1e48b71923aaa4e768cd7098a0f3e37cf5b89ad307d48b27520fbf297",
+  "sha256": "4f2aa5183b6a8741c1db60d38e20a5f50ea2e1983cc765d04d0e58ed744263a8",
   "electron_min": "33.2.1",
-  "notas": "Luces: tono de sombra elegible al oscurecer; esquinas duras para que las caras de espaldas a la luz queden oscuras."
+  "notas": "Luces: clic en una luz (en la vista o en la lista) y salen las flechas para moverla por ejes con la rejilla. + Luz donde miro la pone delante de la cámara si no apuntas a nada."
 }

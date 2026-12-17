@@ -316,7 +316,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="botones" style="margin-top:4px"><button id="lGenTodas" title="Suma todas las luces (y resta las de contraluz) a los colores de luz de los vértices, sin rehacer el sol ni el ambiente. Con algo seleccionado, solo a la selección">Generar luces</button><button id="lOscuro" title="Pone la luz de todos los vértices (o de la selección) a un nivel oscuro, para que solo se vea lo que alumbran las lámparas">Oscurecer todo a</button><input id="lBase" type="number" step="0.05" min="0" max="1" value="0.3" style="width:56px" title="Nivel de oscuridad (0 negro, 1 sin cambio)"><input id="lBaseCol" type="color" value="#8f9bb8" title="Tono de la sombra: la oscuridad tira hacia este color (gris = neutro)" style="width:36px;height:28px"></div>
       <div class="fila" title="Al generar, divide las caras que caen dentro del radio de las luces en trozos de este tamaño, para que las sombras de columnas y objetos se dibujen en el suelo y las paredes. 0 = no dividir">Detalle de las sombras (m) <input id="lDetalle" type="number" step="0.25" min="0" value="0.5" style="width:64px"></div>
       <div class="fila" title="Separa los vértices en las esquinas (donde dos caras forman más de 40°), para que una cara de espaldas a la luz quede oscura aunque la de al lado esté iluminada. Ojo: luego esas esquinas se mueven por separado">Esquinas duras (columnas, cajas) <input id="lDuras" type="checkbox" checked></div>
-      <p class="nota" style="margin:4px 0 0">Arrastra las luces en la vista (Mayús: arriba y abajo). Con ☾ la luz es de contraluz: oscurece en vez de iluminar.</p>
+      <p class="nota" style="margin:4px 0 0">Clic en una luz (en la vista o en la lista) para moverla con las flechas, o arrástrala por el punto (Mayús: arriba y abajo). Con ☾ la luz es de contraluz: oscurece en vez de iluminar.</p>
       <div class="botones" style="margin-top:10px"><button id="lHornear" class="on">Hornear luz</button><button id="lBorrar">Quitar luz</button></div>
       <p class="nota">La luz se guarda por vértice, como en PS2. Para sombras con detalle usa Subdividir (U) en suelos grandes. Se exporta a Godot dentro de los vertex colors.</p>
     </section>
@@ -14416,8 +14416,9 @@ gl.addEventListener('pointerdown', e => {
   if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; camMov.x0 = x; camMov.y0 = y; return; }
   if (e.button !== 0) return;
   if (tocaPersonaje(x, y)) { pj.arrastre = true; pj.dy = 0; gl.style.cursor = 'grabbing'; return; }
-  { const kl = tocaLuz(x, y); if (kl >= 0) { luzArr.k = kl; luzSel = kl; luzArr.y = M.luz.puntos[kl].p[1]; luzArr.my = y; gl.style.cursor = 'grabbing'; pintarLuces(); pedir(); return; } }
   { const e = tocaGizmo(x, y); if (e) { empezarGizmo(e, x, y); return; } }
+  { const kl = tocaLuz(x, y); if (kl >= 0) { luzArr.k = kl; luzSel = kl; luzFoco = true; luzArr.y = M.luz.puntos[kl].p[1]; luzArr.my = y; gl.style.cursor = 'grabbing'; pintarLuces(); pedir(); return; } }
+  if (luzFoco) { luzFoco = false; pedir(); }
   if (modo === 'd') planoDesdeRaton(x, y);
   if (modo === 'd' && dibCasillas) { pinta.on = true; pinta.antes = estado(); pinta.hecho = false; pinta.borra = e.ctrlKey; pinta.ult = ''; pinta.px = x; pinta.py = y; pintarCelda(x, y); pedir(); return; }
   if (modo === 'd') { dib.hover = hoverDib(x, y); clicDib(); return; }
@@ -15711,7 +15712,7 @@ addEventListener('keydown', e => {
     o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: ops.subdividir, b: ops.arco, ',': () => pasarCamara(-1), '.': () => pasarCamara(1), j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
     r: () => ops.girar(e.shiftKey ? -1 : 1), '[': () => modo === 'p' ? tamPincel(1 / 1.25) : ops.chico(), ']': () => modo === 'p' ? tamPincel(1.25) : ops.grande(),
     delete: ops.borrar, backspace: ops.borrar, ' ': centrar,
-    escape: () => { selV = []; selF = []; selE = []; refrescarUV(); pedir(); },
+    escape: () => { luzFoco = false; selV = []; selF = []; selE = []; refrescarUV(); pedir(); },
     arrowleft: () => empujar(ejeCercano(der).negate()), arrowright: () => empujar(ejeCercano(der)),
     arrowup: () => empujar(ejeCercano(del)), arrowdown: () => empujar(ejeCercano(del).negate()),
     pageup: () => empujar(new V3(0, 1, 0)), pagedown: () => empujar(new V3(0, -1, 0))
@@ -15730,10 +15731,11 @@ $('#bVistaPlano').onclick = () => { if (modo !== 'd') setModo('d'); vistaPlano()
 // ================================================================ dibujo superpuesto
 // ================================================================ flechas para mover la selección (como en Blender)
 const giz = {ejes: [], arr: null};
-function gizmoVisible() { return (modo === 'v' || modo === 'f' || modo === 'b') && !rel.on && !circ.on && !grab.on && !paseo.on && !juego.on && !limpia.alt && !limpia.fija && indicesSel().length > 0; }
+const luzConFlechas = () => luzFoco && !!(M.luz.puntos || [])[luzSel] && !paseo.on && !juego.on && !limpia.alt && !limpia.fija;
+function gizmoVisible() { return luzConFlechas() || (modo === 'v' || modo === 'f' || modo === 'b') && !rel.on && !circ.on && !grab.on && !paseo.on && !juego.on && !limpia.alt && !limpia.fija && indicesSel().length > 0; }
 function calcGizmo() {
   giz.ejes = []; if (!gizmoVisible()) return;
-  const idx = indicesSel(), c = giz.arr ? giz.arr.c0 : centroDe(idx), pc = pantalla(c); if (!pc) return;
+  const idx = luzConFlechas() ? [] : indicesSel(), c = giz.arr ? giz.arr.c0 : luzConFlechas() ? new V3(...M.luz.puntos[luzSel].p) : centroDe(idx), pc = pantalla(c); if (!pc) return;
   const L = cam.position.distanceTo(c) * .13;
   ['#ff5a5a', '#6ad46a', '#5a8cff'].forEach((col, k) => { const d = EJES[k].clone(), p2 = pantalla(c.clone().addScaledVector(d, L)); if (p2) giz.ejes.push({k, d, col, a: pc, b: p2, L, c}); });
 }
@@ -15758,6 +15760,11 @@ function tocaGizmo(x, y) {
   return mejor;
 }
 function empezarGizmo(e, x, y) {
+  if (luzConFlechas()) {
+    giz.arr = {k: e.k, d: e.d.clone(), c0: e.c.clone(), x0: x, y0: y, luz: luzSel, p0: M.luz.puntos[luzSel].p.slice(), idx: [], t: 0,
+      ux: (e.b.x - e.a.x), uy: (e.b.y - e.a.y), escala: e.L / (Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y) || 1)};
+    const l = Math.hypot(giz.arr.ux, giz.arr.uy) || 1; giz.arr.ux /= l; giz.arr.uy /= l; return;
+  }
   const idx = indicesSel();
   giz.arr = {k: e.k, d: e.d.clone(), c0: e.c.clone(), x0: x, y0: y, antes: estado(), idx, pos: idx.map(i => M.v[i].slice(0, 3)), t: 0, t0: 0,
     // metros por píxel a lo largo de la flecha en pantalla
@@ -15768,10 +15775,11 @@ function moverGizmo(x, y) {
   const g = giz.arr; let t = ((x - g.x0) * g.ux + (y - g.y0) * g.uy) * g.escala;
   if (!teclas.alt) { const s = paso() * (teclas.shift ? .5 : 1); t = Math.round(t / s) * s; }
   g.t = t;
+  if (g.luz !== undefined) { const l = M.luz.puntos[g.luz]; if (l) { l.p = [0, 1, 2].map(k => Math.round((g.p0[k] + g.d.getComponent(k) * t) * 1000) / 1000); } pedir(); return; }
   g.idx.forEach((i, j) => { M.v[i][0] = g.pos[j][0] + g.d.x * t; M.v[i][1] = g.pos[j][1] + g.d.y * t; M.v[i][2] = g.pos[j][2] + g.d.z * t; });
   reconstruir(); pedir();
 }
-function soltarGizmo() { const g = giz.arr; giz.arr = null; if (g.t) confirmar(g.antes); pedir(); }
+function soltarGizmo() { const g = giz.arr; giz.arr = null; if (g.luz !== undefined) { autoguardar(); pedir(); return; } if (g.t) confirmar(g.antes); pedir(); }
 
 function linea(a, b, col, w) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
 function poligono(pts, relleno) { if (pts.some(p => !p)) return; ctx.fillStyle = relleno; ctx.beginPath(); pts.forEach((q, k) => k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fill(); }
@@ -16184,12 +16192,12 @@ function pintarLuces() {
     const ct = document.createElement('button'); ct.textContent = l.contra ? '☾' : '☀'; ct.title = l.contra ? 'Contraluz: oscurece. Clic para que ilumine' : 'Ilumina. Clic para hacerla de contraluz (oscurece)'; ct.style.padding = '2px 0'; ct.classList.toggle('on', !!l.contra);
     ct.onclick = () => { l.contra = !l.contra; pintarLuces(); pedir(); autoguardar(); };
     const g = document.createElement('button'); g.textContent = 'Generar'; g.title = 'Aplica solo esta luz a los vértices de alrededor (o a la selección)'; g.style.padding = '2px 4px'; g.onclick = () => generarLuces([l]);
-    f.classList.toggle('elegida', k === luzSel); f.onclick = e => { if (e.target === f) { luzSel = k; pintarLuces(); pedir(); } };
+    f.classList.toggle('elegida', k === luzSel); f.onclick = e => { if (e.target === f || e.target.tagName === 'INPUT') { luzSel = k; luzFoco = true; f.parentNode.querySelectorAll('.luz').forEach((q, j) => q.classList.toggle('elegida', j === k)); pedir(); } };
     f.append(c, r, i, ct, g, x); cont.append(f);
   });
   if (M.luz.puntos.length) { const h = document.createElement('p'); h.className = 'nota'; h.style.margin = '0 0 6px'; h.textContent = 'Color · radio (m) · fuerza · ☀/☾ · aplicar'; cont.prepend(h); }
 }
-let luzSel = -1;
+let luzSel = -1, luzFoco = false;   // luzFoco: la luz elegida tiene las flechas de mover
 // Geometría que proyecta sombra (con BVH) y función para lanzar rayos contra ella
 function mallaSombras() {
   const geoS = geometria(false, f => grupoDe(f).exportar !== false && !grupoDe(f).soloColision).g;
@@ -16267,9 +16275,9 @@ function separarEsquinas(fis, grados = 40) {
 }
 $('#lAddMira').onclick = () => {
   const h = rayo(W / 2, H / 2).intersectObject(malla, false)[0];
-  let c; if (h) { const n = h.face ? h.face.normal.clone() : new V3(0, 1, 0); if (n.dot(cam.position.clone().sub(h.point)) < 0) n.negate(); c = h.point.clone().addScaledVector(n, .6); } else c = orb.t.clone().setY(orb.t.y + 1.5);
-  M.luz.puntos.push({p: [c.x, c.y, c.z].map(x => Math.round(x * 100) / 100), col: '#ffb46b', radio: 6, int: 1}); luzSel = M.luz.puntos.length - 1;
-  pintarLuces(); pedir(); autoguardar(); aviso('Luz puesta: arrástrala para moverla y pulsa Generar');
+  let c; if (h) { const n = h.face ? h.face.normal.clone() : new V3(0, 1, 0); if (n.dot(cam.position.clone().sub(h.point)) < 0) n.negate(); c = h.point.clone().addScaledVector(n, .6); } else { const fw = new V3(); cam.getWorldDirection(fw); c = cam.position.clone().addScaledVector(fw, Math.min(orb.d, 6)); }
+  M.luz.puntos.push({p: [c.x, c.y, c.z].map(x => Math.round(x * 100) / 100), col: '#ffb46b', radio: 6, int: 1}); luzSel = M.luz.puntos.length - 1; luzFoco = true;
+  pintarLuces(); pedir(); autoguardar(); aviso('Luz puesta: muévela con las flechas (o arrastrando el punto) y pulsa Generar');
 };
 // arrastrar luces en la vista
 const luzArr = {k: -1, y: 0, my: 0, p0: null};
@@ -16283,7 +16291,7 @@ function moverLuz(x, y, shift) {
 $('#lAdd').onclick = () => {
   const idx = indicesSel(); const c = idx.length ? centroDe(idx) : orb.t.clone();
   c.y += idx.length ? paso() : 1.5;
-  M.luz.puntos.push({p: [c.x, c.y, c.z], col: '#ffb46b', radio: 6, int: 1});
+  M.luz.puntos.push({p: [c.x, c.y, c.z], col: '#ffb46b', radio: 6, int: 1}); luzSel = M.luz.puntos.length - 1; luzFoco = true;
   pintarLuces(); pedir(); autoguardar();
 };
 async function hornear() {
@@ -16746,7 +16754,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.24.2';
+const VERSION = '1.24.3';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
