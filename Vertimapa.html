@@ -314,6 +314,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div id="luces"></div>
       <div class="botones"><button id="lAdd" title="Pone una luz encima de lo seleccionado">+ Luz en la selección</button><button id="lAddMira" title="Pone una luz donde apunta el centro de la vista, un poco separada de la superficie">+ Luz donde miro</button></div>
       <div class="botones" style="margin-top:4px"><button id="lGenTodas" title="Suma todas las luces (y resta las de contraluz) a los colores de luz de los vértices, sin rehacer el sol ni el ambiente. Con algo seleccionado, solo a la selección">Generar luces</button><button id="lOscuro" title="Pone la luz de todos los vértices (o de la selección) a un nivel oscuro, para que solo se vea lo que alumbran las lámparas">Oscurecer todo a</button><input id="lBase" type="number" step="0.05" min="0" max="1" value="0.3" style="width:56px" title="Nivel de oscuridad (0 negro, 1 sin cambio)"></div>
+      <div class="fila" title="Al generar, divide las caras que caen dentro del radio de las luces en trozos de este tamaño, para que las sombras de columnas y objetos se dibujen en el suelo y las paredes. 0 = no dividir">Detalle de las sombras (m) <input id="lDetalle" type="number" step="0.25" min="0" value="0.5" style="width:64px"></div>
       <p class="nota" style="margin:4px 0 0">Arrastra las luces en la vista (Mayús: arriba y abajo). Con ☾ la luz es de contraluz: oscurece en vez de iluminar.</p>
       <div class="botones" style="margin-top:10px"><button id="lHornear" class="on">Hornear luz</button><button id="lBorrar">Quitar luz</button></div>
       <p class="nota">La luz se guarda por vértice, como en PS2. Para sombras con detalle usa Subdividir (U) en suelos grandes. Se exporta a Godot dentro de los vertex colors.</p>
@@ -15310,13 +15311,17 @@ const HERR = {
       const pintaViga = (r, a, b, fArr, fAb) => { const d = b.clone().sub(a), l2 = d.lengthSq() || 1; r.verts.forEach(vi => { const q = P(vi), t = Math.max(0, Math.min(1, q.clone().sub(a).dot(d) / l2)); pon(vi, q.y > a.y + d.y * t ? fArr : fAb); }); };
       const gPa = Math.max(.02, +o.gPasa || .08), gPo = Math.max(.01, +o.gPoste || .04), hPa = Math.max(.035, gPa * .6);
       // poste: abajo algo oscuro (suelo) y arriba oscuro bajo el pasamanos
-      const pintaPoste = (r, y0p, y1p) => r.verts.forEach(vi => { const y = P(vi).y; pon(vi, y < y0p + .05 ? 1 - S * .35 : y > y1p - .05 ? 1 - S * .3 : 1); });
+      const pintaPoste = (r, y0p, y1p) => r.verts.forEach(vi => { const y = P(vi).y; pon(vi, y < y0p + .02 ? 1 - S * .45 : y > y1p - .02 ? 1 - S * .7 : 1); });
+      // poste en tres tramos: así la sombra queda pegada al escalón y al pasamanos, no repartida por todo el palo
+      const poste = (b, t, g) => { const y0p = b.y, y1p = t.y, h1 = Math.min(.08, (y1p - y0p) * .2), h2 = Math.min(.2, (y1p - y0p) * .3);
+        const p1 = b.clone().setY(y0p + h1), p2 = b.clone().setY(y1p - h2), rs = [viga(b, p1, g, g, matAct), viga(p1, p2, g, g, matAct), viga(p2, t, g, g, matAct)];
+        rs.forEach(r => pintaPoste(r, y0p, y1p)); return juntar(rs); };
       const lados = o.pasa === 'ambos' ? [-1, 1] : o.pasa === 'izq' ? [-1] : o.pasa === 'der' ? [1] : [];
       const pasamanos = (F, n, k0) => lados.forEach(sl => {
         const a = sl * (w - .05), tops = [];
         for (let k = 0; k < n; k++) if (k % Math.max(1, Math.round(o.cada)) === 0 || k === n - 1) {
           const y = y0 + (k0 + k + 1) * sube, b = en(F, (k + .5) * h, a, y), t = b.clone().setY(y + .9);
-          const pv = viga(b, t.clone().setY(t.y - hPa / 2), gPo, gPo, matAct); pintaPoste(pv, y, t.y - hPa / 2); partes.push(pv); tops.push(t);
+          partes.push(poste(b, t.clone().setY(t.y - hPa / 2), gPo)); tops.push(t);
         }
         if (tops.length > 1) { const a = tops[0].clone().addScaledVector(F.D, -gPa * .6), b = tops[tops.length - 1].clone().addScaledVector(F.D, gPa * .6), pr = viga(a, b, gPa, hPa, matAct); pintaViga(pr, a, b, 1 + S * .1, 1 - S * .55); partes.push(pr); }
       });
@@ -15368,7 +15373,7 @@ const HERR = {
           const r = prisma(ptsC, y0, y0 + o.alto + 1, matAct); r.verts.forEach((vi, j) => pon(vi, j < n ? 1 - S * .4 : 1)); partes.push(r); }
         lados.forEach(sl => { const rr = (sl === sg ? ro - .06 : ri + .06); if (rr < .1) return; let prev = null;
           for (let k = 0; k <= N; k++) { const kk = Math.min(k, N - 1), t = (kk + .5) * d, y = y0 + (kk + 1) * sube, b = enAng(t, rr, y), tp = b.clone().setY(y + .9);
-            if (k < N && (k % Math.max(1, Math.round(o.cada)) === 0 || k === N - 1)) { const pv = viga(b, tp.clone().setY(tp.y - hPa / 2), gPo, gPo, matAct); pintaPoste(pv, y, tp.y - hPa / 2); partes.push(pv); }
+            if (k < N && (k % Math.max(1, Math.round(o.cada)) === 0 || k === N - 1)) partes.push(poste(b, tp.clone().setY(tp.y - hPa / 2), gPo));
             if (k < N) { if (prev) { const pr = viga(prev, tp, gPa, hPa, matAct); pintaViga(pr, prev, tp, 1 + S * .1, 1 - S * .55); partes.push(pr); } prev = tp; } } });
         if (o.rampa) {
           const filas = [];
@@ -16207,12 +16212,21 @@ function aporteLuz(lp, p, n, o, golpea, sombras) {
   dv.divideScalar(dist);
   const nd = lp.contra ? Math.max(0, n.dot(dv)) * .7 + .3 : Math.max(0, n.dot(dv)); if (!nd) return 0;
   if (sombras && !lp.contra && golpea(o, dv, dist - 0.05)) return 0;
-  return Math.pow(1 - dist / lp.radio, 2) * lp.int * nd;
+  const q = dist / lp.radio; return Math.pow(1 - q * q, 2) * lp.int * nd;   // cae suave y llega hasta el radio
 }
 // Suma (o resta, con contraluz) estas luces a la luz de los vértices, sin rehacer el sol
 async function generarLuces(lista) {
   lista = (lista || M.luz.puntos).filter(Boolean); if (!lista.length) return aviso('Pon una luz primero (+ Luz donde miro)');
-  const sel = indicesSel(), solo = sel.length ? new Set(sel) : null, antes = estado();
+  const antes = estado(), det = Math.max(0, +$('#lDetalle').value || 0);
+  if (det > 0) {   // divide las caras dentro del radio de las luces para que la sombra tenga vértices donde pintarse
+    const dentro = f => f.i.some(i => lista.some(lp => Math.hypot(M.v[i][0] - lp.p[0], M.v[i][1] - lp.p[1], M.v[i][2] - lp.p[2]) < lp.radio + det)) && caraEdit(f) && caraVis(f);
+    let fis = (modo === 'f' && selF.length ? selF : M.f.map((f, fi) => fi)).filter(fi => M.f[fi] && dentro(M.f[fi]));
+    const lo = [0, 1, 2].map(e => Math.min(...lista.map(lp => lp.p[e] - lp.radio))), hi = [0, 1, 2].map(e => Math.max(...lista.map(lp => lp.p[e] + lp.radio)));
+    let cortes = 0;
+    for (const e of [0, 2, 1]) for (let x = Math.ceil(lo[e] / det) * det; x < hi[e] && cortes < 600; x += det) { const antesN = M.f.length; fis = cortarEje(fis, e, Math.round(x * 1000) / 1000); cortes++; if (M.f.length - antesN > 4000) break; }
+    if (modo === 'f' && selF.length) selF = fis;
+  }
+  const sel = indicesSel(), solo = sel.length ? new Set(sel) : null;
   const ns = normalesVert(), S = mallaSombras(), nV = M.v.length; let tocados = 0;
   for (let i = 0; i < nV; i++) {
     if (solo && !solo.has(i)) continue;
@@ -16712,7 +16726,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.24.0';
+const VERSION = '1.24.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

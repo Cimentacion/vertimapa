@@ -1,7 +1,7 @@
 {
-  "version": "1.24.0",
+  "version": "1.24.1",
   "archivo": "Vertimapa.html",
-  "sha256": "7b57a2631d3fa60e4dde74e940332ff23f1af999f21816f3965001dfabdf81d1",
+  "sha256": "fb81b21816b814f3d0819dacc6b72707290578692ec32368848dbd398a6b0150",
   "electron_min": "33.2.1",
-  "notas": "Luces puntuales: arrastrarlas en la vista, contraluz (oscurece), Generar luces (suma sin rehacer el sol, o solo en la selección), Oscurecer todo a un nivel y + Luz donde miro."
+  "notas": "Luces: al generar divide las caras dentro del radio para que las columnas y objetos dejen su sombra en el suelo (Detalle de las sombras); la luz llega más lejos. Postes del pasamanos con la sombra pegada a la unión."
 }
