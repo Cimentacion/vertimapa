@@ -15205,12 +15205,17 @@ const HERR = {
       const pon = (vi, f) => col.set(vi, Math.min(col.has(vi) ? col.get(vi) : 9, f));
       const marco = (o3, D) => ({o: o3, D: D.clone(), R: new V3().crossVectors(D, Y).normalize()});
       const en = (F, l, a, y) => F.o.clone().addScaledVector(F.D, l).addScaledVector(F.R, a).setY(y);
+      const ladoY = y => { const t = Math.max(0, Math.min(1, (y - y0) / Math.max(.01, o.alto))); return (1 - o.fuerza * .2) * (1 - o.fuerza * .3 * (1 - t)) * (1 - o.abajo * .45 * (1 - t)); };
       const S = o.fuerza;
       // Extruye un perfil convexo (puntos [l, y] en el plano de subida) a lo ancho, por las posiciones xs; devuelve anillos para pintar
       const extruir = (F, perfil, xs, pinta) => {
         const an = xs.map(a => perfil.map(([l, y]) => nuevoV(en(F, l, a, y)))), caras = [], np = perfil.length;
         const cl = perfil.reduce((s, [l]) => s + l, 0) / np, cy = perfil.reduce((s, [, y]) => s + y, 0) / np;
-        caras.push(caraHacia(an[0].slice(), F.R.clone().negate(), matAct), caraHacia(an[xs.length - 1].slice(), F.R.clone(), matAct));
+        // los lados llevan vértices propios, con un color que solo depende de la altura: así empalman entre escalones sin manchas
+        const tapa = xi => perfil.map(([l, y]) => { const vi = nuevoV(en(F, l, xs[xi], y)); pon(vi, ladoY(y)); return vi; });
+        const ta = tapa(0), tb = tapa(xs.length - 1);
+        caras.push(caraHacia(ta, F.R.clone().negate(), matAct), caraHacia(tb, F.R.clone(), matAct));
+        partes.push({verts: [...ta, ...tb], caras: []});
         for (let i = 0; i < xs.length - 1; i++) for (let k = 0; k < np; k++) {
           const j = (k + 1) % np, ml = (perfil[k][0] + perfil[j][0]) / 2 - cl, my = (perfil[k][1] + perfil[j][1]) / 2 - cy;
           caras.push(caraHacia([an[i][k], an[i][j], an[i + 1][j], an[i + 1][k]], F.D.clone().multiplyScalar(ml).add(new V3(0, my, 0)), matAct));
@@ -16597,7 +16602,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.22.0';
+const VERSION = '1.22.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

@@ -1,7 +1,7 @@
 {
-  "version": "1.22.0",
+  "version": "1.22.1",
   "archivo": "Vertimapa.html",
-  "sha256": "57da76e51beabf5a0460ee02cd3aa4eef1c4df621c4173dd235fa10787088a86",
+  "sha256": "02e0499aff807090d1649f7717e50f79885252c50a6460609ffdb6f7efba84a1",
   "electron_min": "33.2.1",
-  "notas": "Escaleras: en L, en U, caracol con columna y escalerilla de mano; formas de escalón (liso, bocel, redondeado, chaflán, tablones, piedra rústica, chapa); zancas, muretes y pasamanos; sombras y desgaste en colores de vértice."
+  "notas": "Escaleras: los lados de los escalones ya no tienen manchas de luz; llevan un degradado limpio por altura."
 }
