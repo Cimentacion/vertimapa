@@ -14929,14 +14929,16 @@ const HERR = {
     campos: [
       {id: 'tipo', txt: 'Tipo', tipo: 'sel', v: 'frondoso', ops: [['frondoso', 'Frondoso'], ['pino', 'Pino'], ['palmera', 'Palmera'], ['seco', 'Árbol seco'], ['arbusto', 'Arbusto']]},
       {id: 'copa', txt: 'Copa', tipo: 'sel', v: 'bolas', ops: [['bolas', 'Bolas low-poly (macizas)'], ['tarjetas', 'Tarjetas con hojas (transparentes, PS2)']], solo: o => o.tipo === 'frondoso' || o.tipo === 'arbusto' || o.tipo === 'pino'},
-      {id: 'altura', txt: 'Altura (m)', tipo: 'num', v: 5, paso: .5, min: .5, max: 60, solo: o => o.tipo !== 'arbusto'},
-      {id: 'tronco', txt: 'Grosor del tronco (m)', tipo: 'num', v: .25, paso: .05, min: .03, max: 3, solo: o => o.tipo !== 'arbusto'},
+      {id: 'altura', txt: 'Altura (m)', tipo: 'num', v: 7, paso: .5, min: .5, max: 60, solo: o => o.tipo !== 'arbusto'},
+      {id: 'tronco', txt: 'Grosor del tronco (m)', tipo: 'num', v: .32, paso: .05, min: .03, max: 3, solo: o => o.tipo !== 'arbusto'},
       {id: 'lados', txt: 'Lados del tronco', tipo: 'num', v: 6, paso: 1, min: 3, max: 16, solo: o => o.tipo !== 'arbusto'},
       {id: 'incl', txt: 'Inclinación (°)', tipo: 'num', v: 4, paso: 2, min: 0, max: 45, solo: o => o.tipo !== 'arbusto'},
-      {id: 'curva', txt: 'Curvatura / irregular (0 a 1)', tipo: 'num', v: .3, paso: .1, min: 0, max: 1, solo: o => o.tipo !== 'arbusto'},
-      {id: 'ramas', txt: 'Ramas', tipo: 'num', v: 5, paso: 1, min: 0, max: 20, solo: o => o.tipo === 'frondoso' || o.tipo === 'seco'},
-      {id: 'tam', txt: 'Tamaño de la copa (m)', tipo: 'num', v: 2.2, paso: .2, min: .3, max: 20, solo: o => o.tipo !== 'seco'},
-      {id: 'dens', txt: 'Grupos de hojas', tipo: 'num', v: 6, paso: 1, min: 1, max: 40, solo: o => o.tipo === 'frondoso' || o.tipo === 'arbusto'},
+      {id: 'curva', txt: 'Tronco sinuoso (0 a 1)', tipo: 'num', v: .5, paso: .1, min: 0, max: 1, solo: o => o.tipo !== 'arbusto'},
+      {id: 'ramas', txt: 'Ramas', tipo: 'num', v: 7, paso: 1, min: 0, max: 20, solo: o => o.tipo === 'frondoso' || o.tipo === 'seco'},
+      {id: 'tam', txt: 'Tamaño de la copa (m)', tipo: 'num', v: 2.8, paso: .2, min: .3, max: 20, solo: o => o.tipo !== 'seco'},
+      {id: 'dens', txt: 'Grupos de hojas extra', tipo: 'num', v: 4, paso: 1, min: 1, max: 40, solo: o => o.tipo === 'frondoso' || o.tipo === 'arbusto'},
+      {id: 'ramillas', txt: 'Ramillas por rama', tipo: 'num', v: 2, paso: 1, min: 0, max: 6, solo: o => o.tipo === 'frondoso'},
+      {id: 'raices', txt: 'Raíces', tipo: 'num', v: 5, paso: 1, min: 0, max: 12, solo: o => o.tipo !== 'arbusto' && o.tipo !== 'palmera'},
       {id: 'capas', txt: 'Capas del pino', tipo: 'num', v: 5, paso: 1, min: 1, max: 20, solo: o => o.tipo === 'pino'},
       {id: 'hojas', txt: 'Hojas de la palmera', tipo: 'num', v: 8, paso: 1, min: 3, max: 20, solo: o => o.tipo === 'palmera'},
       {id: 'estacion', txt: 'Hojas', tipo: 'sel', v: 'verde', ops: [['verde', 'Verdes'], ['otono', 'Otoño (rojas y amarillas)']], solo: o => (o.tipo === 'frondoso' || o.tipo === 'arbusto') && o.copa === 'tarjetas'},
@@ -14951,7 +14953,7 @@ const HERR = {
     ctx() { return {a: anclaSel()}; },
     crear(o, c) {
       let sd = (Math.round(o.semilla) * 2654435761) >>> 0; const rnd = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = sd; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-      const A = c.a, y0 = A.y, S = o.fuerza, partes = [], col = new Map(), pon = (vi, f) => col.set(vi, f);
+      const A = c.a, y0 = A.y, S = o.fuerza, partes = [], col = new Map(), tinte = new Map(), pon = (vi, f) => col.set(vi, f);
       const gF = grupoFollaje(), gT = grupoAct;
       const cortezaK = o.tipo === 'pino' ? 'Corteza_Pino' : o.tipo === 'palmera' || o.tipo === 'seco' ? 'Corteza_Sauce' : 'Corteza_Marron';
       const mT = o.mTronco !== '' && M.mats[+o.mTronco] ? +o.mTronco : matTex(cortezaK.replace('_', ' '), veg(cortezaK, texCorteza), false);
@@ -14998,35 +15000,57 @@ const HERR = {
       };
       // recorrido del tronco: inclinado, con curvatura y algo de temblor
       const H = o.tipo === 'arbusto' ? 0 : o.altura, inc = (o.incl || 0) * Math.PI / 180, dirI = rnd() * Math.PI * 2;
-      const tronco = n => { const pts = []; for (let i = 0; i <= n; i++) { const t = i / n, lat = Math.sin(inc) * H * t + (o.tipo === 'palmera' ? Math.sin(inc + .3) * H * t * t * .6 : 0), bam = (rnd() - .5) * o.curva * .25 * H / n * (i > 0 ? 1 : 0); pts.push(new V3(A.x + Math.cos(dirI) * lat + bam, y0 + H * t, A.z + Math.sin(dirI) * lat + (rnd() - .5) * o.curva * .25 * H / n * (i > 0 ? 1 : 0))); } return pts; };
+      const f1 = .8 + rnd() * .8, f2 = 1.3 + rnd() * 1.1, ph1 = rnd() * 6.28, ph2 = rnd() * 6.28, ph3 = rnd() * 6.28;
+      const tronco = n => { const pts = []; for (let i = 0; i <= n; i++) {
+        const t = i / n, lat = Math.sin(inc) * H * t + (o.tipo === 'palmera' ? Math.sin(inc + .3) * H * t * t * .6 : 0);
+        const am = o.curva * H * .07 * Math.min(1, t * 3);   // curvas suaves (la base queda recta para que apoye bien)
+        const sx = am * (Math.sin(t * Math.PI * 2 * f1 + ph1) + .5 * Math.sin(t * Math.PI * 2 * f2 + ph2)), sz = am * (Math.sin(t * Math.PI * 2 * f1 * .8 + ph3) + .5 * Math.cos(t * Math.PI * 2 * f2 + ph1));
+        pts.push(new V3(A.x + Math.cos(dirI) * lat + sx, y0 + H * t, A.z + Math.sin(dirI) * lat + sz)); } return pts; };
+      // raíces: salen del pie, se retuercen y se meten en el suelo
+      const raices = (pts, r0) => { const NRz = Math.round(o.raices || 0), out = [];
+        for (let k = 0; k < NRz; k++) {
+          const a = k / NRz * Math.PI * 2 + (rnd() - .5) * .7, d = new V3(Math.cos(a), 0, Math.sin(a)), lado = new V3(-d.z, 0, d.x), L = r0 * (3.2 + rnd() * 2.5), m = 5, rp = [], rr = [];
+          for (let i = 0; i <= m; i++) { const t = i / m, ond = Math.sin(t * Math.PI * (1.5 + rnd() * .3) + k) * r0 * .5 * o.curva;
+            rp.push(pts[0].clone().addScaledVector(d, r0 * .55 + L * t).addScaledVector(lado, ond).setY(y0 + r0 * (1.3 - 1.25 * Math.pow(t, .6)) - t * t * r0 * .5)); rr.push(r0 * (.55 - .47 * t)); }
+          const r = tubo(rp, rr, Math.max(4, Math.round(o.lados) - 2), mT, gT); partes.push(r); out.push(r);
+        } return out; };
       const hojasV = [], troncoV = [], centros = [];
       const ponTronco = (r, ycopa) => r.verts.forEach(vi => { const y = P(vi).y, t = H > 0 ? (y - y0) / H : 0; let f = 1 - S * .5 * (1 - Math.min(1, t * 1.6)); if (ycopa !== undefined && y > ycopa) f *= 1 - S * .35; pon(vi, f); troncoV.push(vi); });
       if (o.tipo === 'frondoso' || o.tipo === 'seco') {
-        const n = 6, pts = tronco(n), rad = pts.map((p, i) => o.tronco * (1 - i / n * .65) * (i === 0 ? 1.25 : 1));
+        const n = 10, pts = tronco(n), rad = pts.map((p, i) => o.tronco * (1 - i / n * .65) * (i === 0 ? 1.55 : i === 1 ? 1.18 : 1));
         const tr = tubo(pts, rad, Math.round(o.lados), mT, gT); partes.push(tr);
         const ycopa = y0 + H * .55; ponTronco(tr, o.tipo === 'frondoso' ? ycopa : undefined);
+        raices(pts, o.tronco).forEach(r => r.verts.forEach(vi => { const y = P(vi).y; pon(vi, (1 - S * .55) + S * .3 * Math.min(1, (y - y0) / (o.tronco * 1.5))); troncoV.push(vi); }));
         const cima = pts[n];
         if (o.tipo === 'frondoso') centros.push({c: cima.clone().add(new V3(0, o.tam * .35, 0)), r: o.tam * .6});
         const NR = Math.round(o.ramas);
         const rama = (ini, dir, largo, grosor, nivel) => {
-          const m2 = 3, rp = [], rr = [];
-          for (let i = 0; i <= m2; i++) { const t = i / m2; rp.push(ini.clone().addScaledVector(dir, largo * t).add(new V3((rnd() - .5) * o.curva * .3, t * t * largo * .25, (rnd() - .5) * o.curva * .3))); rr.push(grosor * (1 - t * .7)); }
+          const m2 = 5, rp = [], rr = [], lado = new V3().crossVectors(dir, Y).normalize(), ph = rnd() * 6.28;
+          for (let i = 0; i <= m2; i++) { const t = i / m2, ond = Math.sin(t * Math.PI * 1.6 + ph) * largo * .08 * (o.curva + .3);
+            rp.push(ini.clone().addScaledVector(dir, largo * t).addScaledVector(lado, ond).add(new V3(0, t * t * largo * .3, 0))); rr.push(grosor * (1 - t * .75)); }
           const r = tubo(rp, rr, Math.max(3, Math.round(o.lados / 2)), mT, gT); partes.push(r); ponTronco(r, o.tipo === 'frondoso' ? ycopa : undefined);
           const fin = rp[m2];
-          if (o.tipo === 'frondoso') centros.push({c: fin.clone(), r: o.tam * (.38 + rnd() * .2)});
+          if (o.tipo === 'frondoso') {
+            centros.push({c: fin.clone().add(new V3(0, o.tam * .12, 0)), r: o.tam * (.42 + rnd() * .18) * (nivel ? .8 : 1)});
+            if (nivel < 1) for (let q = 0; q < Math.round(o.ramillas ?? 2); q++) {   // ramillas con su grupo de hojas
+              const from = rp[2 + (q % 3)], d2 = dir.clone().applyAxisAngle(Y, (q % 2 ? 1 : -1) * (.6 + rnd() * .6)).add(new V3(0, .35 + rnd() * .4, 0)).normalize();
+              rama(from, d2, largo * (.45 + rnd() * .2), grosor * .5, nivel + 1);
+            }
+          }
           if (o.tipo === 'seco' && nivel < 2) for (let k = 0; k < 2; k++) { const d2 = dir.clone().applyAxisAngle(Y, (rnd() - .5) * 1.6).add(new V3(0, .4 + rnd() * .4, 0)).normalize(); rama(rp[2 + (k % 2)], d2, largo * .55, grosor * .55, nivel + 1); }
         };
         for (let k = 0; k < NR; k++) {
           const t = .45 + .45 * (k + rnd() * .6) / Math.max(1, NR), i = t * n, i0 = Math.floor(i), ini = pts[i0].clone().lerp(pts[Math.min(n, i0 + 1)], i - i0);
           const a = k * 2.39996 + rnd() * .6, d = new V3(Math.cos(a), .35 + rnd() * .5, Math.sin(a)).normalize();
-          rama(ini, d, (o.tipo === 'seco' ? H * .45 : o.tam * .9) * (.7 + rnd() * .4), o.tronco * .4 * (1 - t * .4), 0);
+          rama(ini, d, (o.tipo === 'seco' ? H * .45 : o.tam * 1.15) * (.75 + rnd() * .4), o.tronco * .45 * (1 - t * .4), 0);
         }
         if (o.tipo === 'frondoso') { const extra = Math.max(0, Math.round(o.dens) - centros.length); for (let k = 0; k < extra; k++) { const b = centros[Math.floor(rnd() * centros.length)]; centros.push({c: b.c.clone().add(new V3((rnd() - .5) * o.tam * .8, (rnd() - .3) * o.tam * .5, (rnd() - .5) * o.tam * .8)), r: o.tam * (.3 + rnd() * .2)}); } }
       } else if (o.tipo === 'arbusto') {
         const nC = Math.max(1, Math.round(o.dens)); for (let k = 0; k < nC; k++) { const a = rnd() * Math.PI * 2, d = rnd() * o.tam * .45; centros.push({c: new V3(A.x + Math.cos(a) * d, y0 + o.tam * (.3 + rnd() * .25), A.z + Math.sin(a) * d), r: o.tam * (.3 + rnd() * .2)}); }
       } else if (o.tipo === 'pino') {
-        const n = 6, pts = tronco(n), rad = pts.map((p, i) => o.tronco * (1 - i / n * .8) * (i === 0 ? 1.2 : 1));
+        const n = 8, pts = tronco(n), rad = pts.map((p, i) => o.tronco * (1 - i / n * .8) * (i === 0 ? 1.45 : 1));
         const tr = tubo(pts, rad, Math.round(o.lados), mT, gT); partes.push(tr); ponTronco(tr, y0 + H * .2);
+        raices(pts, o.tronco * .8).forEach(r => r.verts.forEach(vi => { pon(vi, 1 - S * .45); troncoV.push(vi); }));
         const NC = Math.max(1, Math.round(o.capas)), ini = H * .22, alto = H - ini;
         for (let k = 0; k < NC; k++) {
           const t = k / NC, y = y0 + ini + alto * t * .92, r = o.tam * (1 - t * .8), hc = alto / NC * 1.9, i = (y - y0) / H * n, i0 = Math.min(n - 1, Math.floor(i)), cen = pts[i0].clone().lerp(pts[i0 + 1], i - i0).setY(y);
@@ -15056,9 +15080,11 @@ const HERR = {
         let R = 0; todos.forEach(p => { R = Math.max(R, p.distanceTo(cg)); }); R = R || 1;
         const tonos = {}; hojasV.forEach(([vi, k]) => { if (!(k in tonos)) tonos[k] = 1 + (rnd() - .5) * .3; });
         hojasV.forEach(([vi, k]) => { const p = P(vi), rel = p.clone().sub(cg).divideScalar(R), up = Math.max(0, Math.min(1, rel.y * .5 + .5)), fuera = Math.min(1, rel.length()), lado = rel.lengthSq() > 1e-6 ? rel.clone().normalize().dot(sol) * .5 + .5 : .5;
-          pon(vi, tonos[k] * ((1 - S * .65) + S * .65 * (.35 * up + .35 * fuera + .3 * lado) * 1.25)); });
+          const luz = Math.max(0, Math.min(1, .4 * up + .3 * fuera + .3 * lado)), b = tonos[k] * ((1 - S * .75) + S * .75 * luz * 1.3);
+          // al sol tira a amarillo cálido; en sombra, a verde azulado
+          tinte.set(vi, [b * (1 + S * .18 * (luz - .45)), b * (1 + S * .06 * (luz - .45)), b * (1 - S * .3 * (luz - .45))]); });
       }
-      if (o.colores) col.forEach((f, vi) => { const v = M.v[vi]; if (!v) return; const x = Math.max(0, Math.min(1.3, f)); v[3] = v[4] = v[5] = x; });
+      if (o.colores) { col.forEach((f, vi) => { const v = M.v[vi]; if (!v) return; const x = Math.max(0, Math.min(1.3, f)); v[3] = v[4] = v[5] = x; }); tinte.forEach(([r, g, b], vi) => { const v = M.v[vi]; if (!v) return; v[3] = Math.max(0, Math.min(1.35, r)); v[4] = Math.max(0, Math.min(1.35, g)); v[5] = Math.max(0, Math.min(1.35, b)); }); }
       // sombra en el suelo: divide un poco el suelo de debajo y lo oscurece
       if (o.sombra) {
         const rs = o.tipo === 'arbusto' ? o.tam * .8 : o.tipo === 'seco' ? H * .35 : o.tam * 1.1, cx = A.x + (o.tipo === 'arbusto' ? 0 : Math.cos(dirI) * Math.sin(inc) * H * .6), cz = A.z + (o.tipo === 'arbusto' ? 0 : Math.sin(dirI) * Math.sin(inc) * H * .6);
@@ -17007,7 +17033,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.27.0';
+const VERSION = '1.28.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
