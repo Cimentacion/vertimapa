@@ -1,7 +1,7 @@
 {
-  "version": "1.19.0",
+  "version": "1.20.0",
   "archivo": "Vertimapa.html",
-  "sha256": "19177e04c77ddd5edd78ab1a7399c7643f13f19482f9596420caa8a2450a437f",
+  "sha256": "6d592adb7aef0aa0b07054b0fc18303468b7185922800907d876278e403242b6",
   "electron_min": "33.2.1",
-  "notas": "Sombreado como Blender: Caras Suave/Plano, Bordes Suave/Duro, Vértices Suave/Duro. Se exporta al GLB para Godot. El Suavizar de antes pasa a llamarse Suavizar forma."
+  "notas": "Hasta 4 texturas por material (A, B, C, D) pintadas por vértice. Degradado de capa: abajo o arriba, con difuminado, corte de caras y borde irregular. Vuelve a descargar vertimapa_import.gd para Godot."
 }

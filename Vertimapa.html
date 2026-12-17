@@ -248,7 +248,9 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="fila"><input id="mNom" type="text"></div>
       <div class="fila" style="justify-content:flex-start;gap:10px">
         <div style="text-align:center"><button id="mA" class="texbtn">A</button><div class="nota" style="margin:2px 0 0">Textura</div></div>
-        <div style="text-align:center"><button id="mB" class="texbtn">B</button><div class="nota" style="margin:2px 0 0">Mezcla</div></div>
+        <div style="text-align:center"><button id="mB" class="texbtn" title="Capa B: se pinta por vértice encima de A. Clic derecho la quita">B</button><div class="nota" style="margin:2px 0 0">Capa B</div></div>
+        <div style="text-align:center"><button id="mC" class="texbtn" title="Capa C: se pinta encima de A y B. Clic derecho la quita">C</button><div class="nota" style="margin:2px 0 0">Capa C</div></div>
+        <div style="text-align:center"><button id="mD" class="texbtn" title="Capa D: va encima de todas. Clic derecho la quita">D</button><div class="nota" style="margin:2px 0 0">Capa D</div></div>
         <div style="text-align:center"><input id="mCol" type="color" style="width:44px;height:44px"><div class="nota" style="margin:2px 0 0">Tinte</div></div>
       </div>
       <div class="fila">Recorte alfa (rejas, plantas) <input id="mAlfa" type="checkbox"></div>
@@ -308,9 +310,10 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="fila">Color elegido <input id="vcol" type="color" value="#6f6f96"></div>
       <div id="paleta"></div>
       <div class="botones"><button data-op="vcolor">Pintar selección (V)</button><button data-op="vblanco">Quitar color</button></div>
-      <div class="botones" style="margin-top:4px"><button data-op="mez1">Mezcla → B</button><button data-op="mez0">Mezcla → A</button><button data-op="mezAltura">Degradado por altura</button></div>
+      <div class="fila" style="margin-top:8px">Capa de textura <select id="capaSel"><option value="B">B</option><option value="C">C</option><option value="D">D</option></select></div>
+      <div class="botones" style="margin-top:4px"><button data-op="mez1" title="Pone la capa elegida al 100% en la selección">Poner capa</button><button data-op="mez0" title="Quita la capa elegida de la selección">Quitar capa</button><button data-op="mezAltura" title="La capa elegida aparece abajo (o arriba) y se difumina, con borde irregular si quieres">Degradado</button></div>
       <h3 style="margin-top:12px">Pincel (modo 4)</h3>
-      <div class="fila">Pinta <select id="pModo"><option value="c">Color</option><option value="m">Mezcla (hacia B)</option><option value="o">Oscurecer</option><option value="a">Aclarar</option><option value="b">Blanco (borrar color)</option></select></div>
+      <div class="fila">Pinta <select id="pModo"><option value="c">Color</option><option value="m">Capa B</option><option value="mc">Capa C</option><option value="md">Capa D</option><option value="o">Oscurecer</option><option value="a">Aclarar</option><option value="b">Blanco (borrar color)</option></select></div>
       <div class="fila">Pinta en <select id="pAlcance"><option value="r">Círculo (radio)</option><option value="c">Cara entera</option><option value="d">Cara entera, borde duro</option></select></div>
       <div class="fila">Radio (m) <input id="pRadio" type="number" min="0.1" step="0.25" value="1.5"></div>
       <div class="fila">Fuerza <input id="pFuerza" type="range" min="0.02" max="1" step="0.02" value="0.3"></div>
@@ -13030,8 +13033,9 @@ float bvhClosestPointToPoint(
 extends EditorScenePostImport
 ## Vertimapa: prepara el .glb exportado desde Vertimapa al importarlo en Godot.
 ## - Vertex colors activados y texturas pixeladas (nearest) en todos los materiales.
-## - Materiales con dos texturas (VMMEZ_*) pasan a un ShaderMaterial que mezcla A y B
-##   según la mezcla pintada en cada vértice (canal alfa del color de vértice).
+## - Materiales con varias texturas (VMMEZ_*) pasan a un ShaderMaterial que pone encima de A
+##   las capas B, C y D según lo pintado en cada vértice (B en el alfa del color de vértice,
+##   C y D en UV2).
 ## - Marcadores: VMSPAWN_* -> Marker3D (grupo vm_spawn), VMPUNTO_* -> Marker3D,
 ##   VMCAM_* + VMZONA_* -> Area3D (con res://scripts/zona_camara.gd si existe) con su Camera3D "Camara".
 ## Uso: selecciona el .glb > pestaña Importar > Import Script > este archivo > Reimportar.
@@ -13041,15 +13045,24 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 uniform sampler2D tex_a : source_color, hint_default_white, filter_nearest_mipmap, repeat_enable;
 uniform sampler2D tex_b : source_color, hint_default_white, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D tex_c : source_color, hint_default_white, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D tex_d : source_color, hint_default_white, filter_nearest_mipmap, repeat_enable;
+uniform float usa_b = 0.0;
+uniform float usa_c = 0.0;
+uniform float usa_d = 0.0;
 uniform vec4 tinte : source_color = vec4(1.0);
 varying vec4 vcol;
+varying vec2 vpeso;
 void vertex() {
 	vcol = COLOR;
+	vpeso = UV2;
 }
 void fragment() {
-	vec3 a = texture(tex_a, UV).rgb;
-	vec3 b = texture(tex_b, UV).rgb;
-	ALBEDO = mix(a, b, clamp(vcol.a, 0.0, 1.0)) * tinte.rgb * vcol.rgb;
+	vec3 c = texture(tex_a, UV).rgb;
+	if (usa_b > 0.5) { c = mix(c, texture(tex_b, UV).rgb, clamp(vcol.a, 0.0, 1.0)); }
+	if (usa_c > 0.5) { c = mix(c, texture(tex_c, UV).rgb, clamp(vpeso.x, 0.0, 1.0)); }
+	if (usa_d > 0.5) { c = mix(c, texture(tex_d, UV).rgb, clamp(vpeso.y, 0.0, 1.0)); }
+	ALBEDO = c * tinte.rgb * vcol.rgb;
 	ROUGHNESS = 1.0;
 }
 """
@@ -13071,12 +13084,18 @@ func _post_import(scene: Node) -> Object:
 
 
 func _recoger(n: Node, texturas_b: Dictionary, borrar: Array[Node]) -> void:
-	if n is MeshInstance3D and String(n.name).begins_with("VMTEX_"):
+	var nom := String(n.name)
+	if n is MeshInstance3D and (nom.begins_with("VMTEX_") or nom.begins_with("VMTEXC_") or nom.begins_with("VMTEXD_")):
+		var capa := "B"
+		if nom.begins_with("VMTEXC_"):
+			capa = "C"
+		elif nom.begins_with("VMTEXD_"):
+			capa = "D"
 		var mi := n as MeshInstance3D
 		if mi.mesh and mi.mesh.get_surface_count() > 0:
 			var m := mi.mesh.surface_get_material(0)
 			if m is BaseMaterial3D:
-				texturas_b[String(n.name).get_slice("_", 1)] = (m as BaseMaterial3D).albedo_texture
+				texturas_b[capa + nom.get_slice("_", 1)] = (m as BaseMaterial3D).albedo_texture
 		borrar.append(n)
 		return
 	for c in n.get_children():
@@ -13100,7 +13119,11 @@ func _arreglar(n: Node, texturas_b: Dictionary) -> void:
 				sm.resource_name = nombre
 				sm.shader = _shader
 				sm.set_shader_parameter("tex_a", bm.albedo_texture)
-				sm.set_shader_parameter("tex_b", texturas_b.get(nombre.get_slice("_", 1)))
+				var idx := nombre.get_slice("_", 1)
+				for capa in ["b", "c", "d"]:
+					var t = texturas_b.get(capa.to_upper() + idx)
+					sm.set_shader_parameter("tex_" + capa, t)
+					sm.set_shader_parameter("usa_" + capa, 1.0 if t != null else 0.0)
 				sm.set_shader_parameter("tinte", bm.albedo_color)
 				mesh.surface_set_material(i, sm)
 			else:
@@ -13329,7 +13352,7 @@ function subdividir(fis) {
   M.f.forEach((f, fi) => {
     if (!sel.has(fi)) { resto.push(f); return; }
     const n = f.i.length, mids = f.i.map((a, k) => medio(a, f.i[(k + 1) % n]));
-    const c = M.v.length; M.v.push(f.i.map(i => M.v[i]).reduce((s, v) => s.map((x, j) => x + v[j] / n), new Array(10).fill(0)));
+    const c = M.v.length; M.v.push(f.i.map(i => M.v[i]).reduce((s, v) => s.map((x, j) => x + (v[j] || 0) / n), new Array(12).fill(0)).map(x => x || 0));
     const dur = new Set(); (f.d || []).forEach(k => { const [a, b] = k.split('_').map(Number), mm = medios.get(k); if (mm !== undefined) { dur.add(Math.min(a, mm) + '_' + Math.max(a, mm)); dur.add(Math.min(b, mm) + '_' + Math.max(b, mm)); } });
     for (let k = 0; k < n; k++) { const nc = cara([f.i[k], mids[k], c, mids[(k - 1 + n) % n]], f.m, f.uv, f.g); if (f.s) nc.s = 1; const d = [...dur].filter(q => { const [a, b] = q.split('_').map(Number); return nc.i.includes(a) && nc.i.includes(b); }); if (d.length) nc.d = d; nuevas.push(nc); }
   });
@@ -13401,7 +13424,7 @@ function empaquetar(fis, anclaPreferida) {
   else v.forEach((p, k) => { const a = v[ancla]; if (p[1] < a[1] - 1e-6 || (Math.abs(p[1] - a[1]) < 1e-6 && (p[0] < a[0] - 1e-6 || (Math.abs(p[0] - a[0]) < 1e-6 && p[2] > a[2])))) ancla = k; });
   return {v, f, mats, ancla};
 }
-function matIgual(a, b) { return a.tex === b.tex && a.tex2 === b.tex2 && a.color === b.color && !!a.alfa === !!b.alfa && !!a.doble === !!b.doble && !!a.agua === !!b.agua; }
+function matIgual(a, b) { return a.tex === b.tex && a.tex2 === b.tex2 && (a.tex3 || null) === (b.tex3 || null) && (a.tex4 || null) === (b.tex4 || null) && a.color === b.color && !!a.alfa === !!b.alfa && !!a.doble === !!b.doble && !!a.agua === !!b.agua; }
 function desempaquetar(pk, destino) {
   const mapM = pk.mats.map(s => { let k = M.mats.findIndex(x => matIgual(x, s)); if (k < 0) { M.mats.push({tex: null, tex2: null, alfa: false, doble: false, ...s}); k = M.mats.length - 1; } return k; });
   const a = pk.v[pk.ancla], off = new V3(destino.x - a[0], destino.y - a[1], destino.z - a[2]), base = M.v.length;
@@ -13438,16 +13461,18 @@ const malla = new THREE.Mesh(new THREE.BufferGeometry(), []);
 escena.add(malla);
 const texCache = new Map();
 const blanco = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blanco.needsUpdate = true;
-const VS = `attribute vec4 vc; varying vec2 vUv; varying vec4 vC; varying vec3 vN; varying float vD;
-void main(){ vUv = uv; vC = vc; vN = normal; vec4 mv = modelViewMatrix * vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
-const FS = `uniform sampler2D tA; uniform sampler2D tB; uniform float hasA; uniform float hasB; uniform vec3 col; uniform float luz; uniform float opac;
+const VS = `attribute vec4 vc; attribute vec2 vw; varying vec2 vUv; varying vec4 vC; varying vec2 vW; varying vec3 vN; varying float vD;
+void main(){ vUv = uv; vC = vc; vW = vw; vN = normal; vec4 mv = modelViewMatrix * vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
+const FS = `uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tC; uniform sampler2D tD; uniform float hasA; uniform float hasB; uniform float hasC; uniform float hasD; uniform vec3 col; uniform float luz; uniform float opac;
 uniform float corte; uniform float doble; uniform float niebla; uniform vec3 nCol; uniform float nDist;
-varying vec2 vUv; varying vec4 vC; varying vec3 vN; varying float vD;
+varying vec2 vUv; varying vec4 vC; varying vec2 vW; varying vec3 vN; varying float vD;
 void main(){
   vec4 a = hasA > 0.5 ? texture2D(tA, vUv) : vec4(1.0);
   if (corte > 0.5 && a.a < 0.5) discard;
   vec3 b = hasB > 0.5 ? texture2D(tB, vUv).rgb : vec3(1.0);
   vec3 base = hasB > 0.5 ? mix(a.rgb, b, clamp(vC.a, 0.0, 1.0)) : a.rgb;
+  if (hasC > 0.5) base = mix(base, texture2D(tC, vUv).rgb, clamp(vW.x, 0.0, 1.0));
+  if (hasD > 0.5) base = mix(base, texture2D(tD, vUv).rgb, clamp(vW.y, 0.0, 1.0));
   float l = mix(1.0, 0.55 + 0.45 * max(dot(normalize(vN), normalize(vec3(0.35, 0.9, 0.55))), 0.0), luz);
   vec3 c = base * col * vC.rgb * l;
   if (!gl_FrontFacing && doble < 0.5) {
@@ -13583,7 +13608,7 @@ function matVista(s) {
   const c = new THREE.Color(s.color), xr = $('#xray').checked;
   return new THREE.ShaderMaterial({
     vertexShader: VS, fragmentShader: FS, side: (s.doble || $('#espaldas').checked) ? THREE.DoubleSide : THREE.FrontSide,
-    uniforms: {tA: {value: s.tex ? textura(s.tex) : blanco}, tB: {value: s.tex2 ? textura(s.tex2) : blanco}, hasA: {value: s.tex ? 1 : 0}, hasB: {value: s.tex2 ? 1 : 0},
+    uniforms: {tA: {value: s.tex ? textura(s.tex) : blanco}, tB: {value: s.tex2 ? textura(s.tex2) : blanco}, hasA: {value: s.tex ? 1 : 0}, hasB: {value: s.tex2 ? 1 : 0}, tC: {value: s.tex3 ? textura(s.tex3) : blanco}, tD: {value: s.tex4 ? textura(s.tex4) : blanco}, hasC: {value: s.tex3 ? 1 : 0}, hasD: {value: s.tex4 ? 1 : 0},
       col: {value: new V3(c.r, c.g, c.b)}, luz: {value: $('#luzVista').checked ? 1 : 0}, opac: {value: xr ? .45 : 1}, corte: {value: s.alfa ? 1 : 0}, doble: {value: s.doble ? 1 : 0},
       niebla: {value: $('#vNiebla').checked ? 1 : 0}, nCol: {value: new THREE.Color($('#vNieblaCol').value)}, nDist: {value: +$('#vNieblaDist').value || 40}},
     transparent: xr, depthWrite: !xr
@@ -13612,12 +13637,12 @@ function geometria(exportar, filtro) {
     if (!grupos.has(m)) grupos.set(m, []);
     grupos.get(m).push(fi);
   });
-  const pos = [], nor = [], uv = [], col = [], tri = [], g = new THREE.BufferGeometry(), tc = new THREE.Color();
+  const pos = [], nor = [], uv = [], col = [], pw = [], tri = [], g = new THREE.BufferGeometry(), tc = new THREE.Color();
   const suaves = normalesSuaves([].concat(...grupos.values()));
   let ini = 0;
   [...grupos.keys()].sort((a, b) => a - b).forEach(m => {
     // El alfa del color de vértice es la mezcla A/B; en materiales sin textura B va a 1 (si no, Godot lo toma como transparencia).
-    const conMezcla = !!(M.mats[m] && M.mats[m].tex2);
+    const mt = M.mats[m] || {}, conMezcla = !!mt.tex2, conC = !!mt.tex3, conD = !!mt.tex4;
     grupos.get(m).forEach(fi => {
       const f = M.f[fi], n = normalDe(f.i), uvs = uvsCara(f, n);
       for (let t = 1; t < f.i.length - 1; t++) {
@@ -13627,7 +13652,8 @@ function geometria(exportar, filtro) {
           pos.push(v[0], v[1], v[2]); nor.push(ns.x, ns.y, ns.z); uv.push(uvs[c][0], uvs[c][1]);
           tc.setRGB(Math.min(1, v[3] * v[7]), Math.min(1, v[4] * v[8]), Math.min(1, v[5] * v[9]));
           if (exportar) tc.convertSRGBToLinear();
-          col.push(tc.r, tc.g, tc.b, (conMezcla || !exportar) ? v[6] : 1);
+          col.push(tc.r, tc.g, tc.b, !exportar ? v[6] : conMezcla ? v[6] : (conC || conD) ? 0 : 1);
+          pw.push(conC || !exportar ? v[10] || 0 : 0, conD || !exportar ? v[11] || 0 : 0);
         });
         tri.push(fi);
       }
@@ -13638,6 +13664,7 @@ function geometria(exportar, filtro) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute(exportar ? 'color' : 'vc', new THREE.Float32BufferAttribute(col, 4));
+  g.setAttribute(exportar ? 'uv2' : 'vw', new THREE.Float32BufferAttribute(pw, 2));
   // Índices explícitos: sin ellos el exportador glTF mete la malla entera en cada material.
   g.setIndex([...Array(pos.length / 3).keys()]);
   return {g, tri};
@@ -13753,6 +13780,30 @@ function sombBordes(duro, porVertice) {
     if (tenia !== duro) n++; if (d.size) f.d = [...d]; else delete f.d;
   })));
   aviso(duro ? 'Bordes duros marcados' : 'Bordes duros quitados');
+}
+const canalCapa = c => ({B: 6, C: 10, D: 11})[c || $('#capaSel').value];
+function avisoCapa(c) { c = c || $('#capaSel').value; const s = M.mats[matAct]; const campo = {B: 'tex2', C: 'tex3', D: 'tex4'}[c]; if (s && !s[campo]) aviso('Ojo: el material "' + s.name + '" no tiene textura en la capa ' + c + ' (ponla en Texturas)'); }
+// Corta las caras fis con el plano horizontal Y = y. Las caras de al lado que compartan una arista cortada reciben el vértice nuevo (sin grietas).
+function cortarY(fis, y) { return cortarEje(fis, 1, y); }
+function cortarEje(fis, e, y) {
+  const eps = 1e-5, medios = new Map(), sel = new Set(fis), nuevas = [];
+  const medio = (a, b) => { const k = Math.min(a, b) + '_' + Math.max(a, b); if (!medios.has(k)) { const A = M.v[a], B = M.v[b], t = (y - A[e]) / (B[e] - A[e]); M.v.push(A.map((x, j) => (x || 0) + ((B[j] || 0) - (x || 0)) * t)); M.v[M.v.length - 1][e] = y; medios.set(k, M.v.length - 1); } return medios.get(k); };
+  const cortadas = [];
+  fis.forEach(fi => {
+    const f = M.f[fi], ys = f.i.map(i => M.v[i][e] - y);
+    if (ys.every(d => d >= -eps) || ys.every(d => d <= eps)) return;
+    const arriba = [], abajo = [], n = f.i.length;
+    for (let k = 0; k < n; k++) {
+      const a = f.i[k], b = f.i[(k + 1) % n], da = ys[k], db = ys[(k + 1) % n];
+      if (da >= -eps) arriba.push(a); if (da <= eps) abajo.push(a);
+      if ((da > eps && db < -eps) || (da < -eps && db > eps)) { const m = medio(a, b); arriba.push(m); abajo.push(m); }
+    }
+    if (new Set(arriba).size < 3 || new Set(abajo).size < 3) return;
+    cortadas.push([fi, arriba, abajo]);
+  });
+  cortadas.forEach(([fi, arriba, abajo]) => { const f = M.f[fi], g = JSON.parse(JSON.stringify(f)); f.i = arriba; g.i = abajo; M.f.push(g); nuevas.push(M.f.length - 1); });
+  if (medios.size) M.f.forEach((f, fi) => { if (sel.has(fi) || nuevas.includes(fi)) return; const g = []; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; g.push(a); const key = Math.min(a, b) + '_' + Math.max(a, b); if (medios.has(key)) g.push(medios.get(key)); }); f.i = g; });
+  return fis.concat(nuevas);
 }
 function carasObjetivo() {
   if (modo === 'f') return selF.slice();
@@ -14368,7 +14419,7 @@ function separarCara(fi) {
   mapaCara(f, i => { if (!usados.has(i)) return i; M.v.push(M.v[i].slice()); return M.v.length - 1; });
 }
 function pintarVert(v, w, tipo, c) {
-  if (tipo === 'm') v[6] += ((pincel.inv ? 0 : 1) - v[6]) * w;
+  if (tipo === 'm' || tipo === 'mc' || tipo === 'md') { const k = tipo === 'm' ? 6 : tipo === 'mc' ? 10 : 11; const a = v[k] || 0; v[k] = a + ((pincel.inv ? 0 : 1) - a) * w; }
   else if (tipo === 'o' || tipo === 'a') { const osc = (tipo === 'o') !== pincel.inv, t = osc ? 0 : 1; for (let k = 0; k < 3; k++) v[3 + k] += (t - v[3 + k]) * w * .5; }
   else { const t = (tipo === 'b' || pincel.inv) ? [1, 1, 1] : [c.r, c.g, c.b]; for (let k = 0; k < 3; k++) v[3 + k] += (t[k] - v[3 + k]) * w; }
 }
@@ -14697,6 +14748,51 @@ const HERR = {
       }
       const verts = [...new Set(filas.flat())].filter(v => !c.A.includes(v) && !c.B.includes(v));
       return {verts, caras};
+    }
+  },
+  degradado: {
+    titulo: 'Degradado de capa',
+    campos: [
+      {id: 'capa', txt: 'Capa', tipo: 'sel', v: 'B', ops: [['B', 'B'], ['C', 'C'], ['D', 'D']]},
+      {id: 'donde', txt: 'La capa queda', tipo: 'sel', v: 'abajo', ops: [['abajo', 'Abajo (vegetación, barro, suciedad)'], ['arriba', 'Arriba (humedad, hollín, goteras)']]},
+      {id: 'alto', txt: 'Hasta dónde llega (m, 0 = toda la altura)', tipo: 'num', v: 1, paso: .25, min: 0, max: 100},
+      {id: 'difu', txt: 'Difuminado (m)', tipo: 'num', v: .5, paso: .25, min: 0, max: 100},
+      {id: 'cortar', txt: 'Cortar las caras para que el borde quede justo ahí', tipo: 'chk', v: true},
+      {id: 'ruido', txt: 'Borde irregular (0 a 1)', tipo: 'num', v: .4, paso: .1, min: 0, max: 1},
+      {id: 'ancho', txt: 'Ancho de los picos del borde (m, 0 = sin picos)', tipo: 'num', v: .5, paso: .25, min: 0, max: 20},
+      {id: 'semilla', txt: 'Variación', tipo: 'num', v: 1, paso: 1, min: 1, max: 999},
+    ],
+    nota: 'Selecciona las caras (una pared, un muro...) y la capa elegida aparece desde abajo o desde arriba y se difumina. La altura se mide desde lo más bajo (o lo más alto) de lo seleccionado. Con "Cortar" añade una fila de vértices donde empieza y acaba el difuminado; sin cortar, el degradado va de vértice a vértice.',
+    ctx() {
+      const fis = carasObjetivo(); if (!fis.length) return 'Selecciona las caras (o sus vértices) donde quieres el degradado';
+      return {fis};
+    },
+    crear(o, c) {
+      let fis = c.fis.slice(), lo = Infinity, hi = -Infinity;
+      fis.forEach(fi => M.f[fi].i.forEach(i => { lo = Math.min(lo, M.v[i][1]); hi = Math.max(hi, M.v[i][1]); }));
+      if (hi - lo < 1e-6) return 'Las caras están todas a la misma altura (para un suelo, usa el pincel de capa)';
+      const abajo = o.donde === 'abajo', alto = +o.alto > 0 ? Math.min(+o.alto, hi - lo) : hi - lo, difu = Math.min(Math.max(0, +o.difu), alto);
+      // y1: donde la capa está al 100 %; y2: donde ya no hay nada
+      let y1, y2;
+      if (+o.alto > 0) { y2 = abajo ? lo + alto : hi - alto; y1 = abajo ? y2 - difu : y2 + difu; }
+      else { y1 = abajo ? lo : hi; y2 = abajo ? hi : lo; }
+      if (o.cortar && +o.ruido > 0 && +o.ancho > 0) [0, 2].forEach(e => {   // columnas para que el borde haga picos
+        let a = Infinity, b = -Infinity; fis.forEach(fi => M.f[fi].i.forEach(i => { a = Math.min(a, M.v[i][e]); b = Math.max(b, M.v[i][e]); }));
+        const w = +o.ancho, n = Math.floor((b - a) / w); if (n > 400) return;
+        for (let q = 1; q <= n; q++) { const x = Math.round((a + q * w) / w) * w; if (x > a + 1e-4 && x < b - 1e-4) fis = cortarEje(fis, e, x); }
+      });
+      if (o.cortar && +o.alto > 0) [y2, y1].forEach(y => { if (y > lo + 1e-4 && y < hi - 1e-4) fis = cortarY(fis, y); });
+      const k = canalCapa(o.capa), vs = new Set(); fis.forEach(fi => M.f[fi].i.forEach(i => vs.add(i)));
+      const azar = (x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233 + o.semilla * 37.719) * 43758.5453; return h - Math.floor(h); };
+      vs.forEach(i => {
+        const v = M.v[i]; let w;
+        if (Math.abs(y2 - y1) < 1e-6) w = abajo ? (v[1] <= y2 + 1e-6 ? 1 : 0) : (v[1] >= y2 - 1e-6 ? 1 : 0);
+        else w = 1 - Math.max(0, Math.min(1, (v[1] - y1) / (y2 - y1)));
+        const enBorde = v[1] >= Math.min(y1, y2) - 1e-4 && v[1] <= Math.max(y1, y2) + 1e-4;
+        if (enBorde && +o.ruido > 0) w = Math.max(0, Math.min(1, w + (azar(v[0], v[2]) - .5) * 2 * +o.ruido));
+        v[k] = w;
+      });
+      return {verts: [...vs], caras: fis};
     }
   },
   suavizar: {
@@ -15228,14 +15324,9 @@ const ops = {
   pintar() { const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona caras'); op(() => fis.forEach(fi => M.f[fi].m = matAct)); },
   vcolor() { const idx = indicesSel(); if (!idx.length) return aviso('Selecciona vértices o caras'); const c = new THREE.Color($('#vcol').value); op(() => idx.forEach(i => { M.v[i][3] = c.r; M.v[i][4] = c.g; M.v[i][5] = c.b; })); },
   vblanco() { const idx = indicesSel(); if (!idx.length) return; op(() => idx.forEach(i => { M.v[i][3] = M.v[i][4] = M.v[i][5] = 1; })); },
-  mez1() { const idx = indicesSel(); if (!idx.length) return aviso('Selecciona vértices o caras'); op(() => idx.forEach(i => M.v[i][6] = 1)); },
-  mez0() { const idx = indicesSel(); if (!idx.length) return; op(() => idx.forEach(i => M.v[i][6] = 0)); },
-  mezAltura() {
-    const idx = indicesSel(); if (idx.length < 2) return aviso('Selecciona varios vértices o caras');
-    let lo = Infinity, hi = -Infinity; idx.forEach(i => { lo = Math.min(lo, M.v[i][1]); hi = Math.max(hi, M.v[i][1]); });
-    if (hi - lo < 1e-6) return aviso('Todos están a la misma altura');
-    op(() => idx.forEach(i => M.v[i][6] = 1 - (M.v[i][1] - lo) / (hi - lo)));
-  }
+  mez1() { const idx = indicesSel(); if (!idx.length) return aviso('Selecciona vértices o caras'); const k = canalCapa(); op(() => idx.forEach(i => M.v[i][k] = 1)); avisoCapa(); },
+  mez0() { const idx = indicesSel(); if (!idx.length) return aviso('Selecciona vértices o caras'); const k = canalCapa(); op(() => idx.forEach(i => M.v[i][k] = 0)); },
+  mezAltura() { abrirHerr('degradado'); }
 };
 function centroSel() { const idx = indicesSel(); return idx.length ? snapV(centroDe(idx)) : snapV(orb.t.clone().setY(0)); }
 function empujar(d) { const idx = indicesSel(); if (!idx.length) return; d.multiplyScalar(paso()); op(() => idx.forEach(i => { M.v[i][0] += d.x; M.v[i][1] += d.y; M.v[i][2] += d.z; })); }
@@ -15602,7 +15693,7 @@ function pintarLib() {
     if (s.tex) im.style.backgroundImage = `url("${s.tex}")`; else im.style.background = s.color;
     if (s.tex && s.color.toLowerCase() !== '#ffffff') im.style.boxShadow = `inset 0 0 0 999px ${s.color}55`;
     t.append(im);
-    if (s.tex2) { const b = document.createElement('div'); b.className = 'b'; b.style.backgroundImage = `url("${s.tex2}")`; t.append(b); }
+    const capasT = [s.tex2, s.tex3, s.tex4].filter(Boolean); capasT.forEach((u, k) => { const b = document.createElement('div'); b.className = 'b'; b.style.backgroundImage = `url("${u}")`; if (k) b.style.right = (2 + k * 15) + 'px'; t.append(b); });
     const n = document.createElement('span'); n.textContent = s.name; t.append(n);
     t.onclick = () => { matAct = i; const fis = carasObjetivo(); if (fis.length && (modo === 'f' || modo === 'v')) op(() => fis.forEach(fi => M.f[fi].m = i)); pintarLib(); };
     t.ondragstart = e => { e.dataTransfer.setData('text/vm-mat', String(i)); e.dataTransfer.effectAllowed = 'copy'; };
@@ -15610,7 +15701,7 @@ function pintarLib() {
   });
   const s = M.mats[matAct]; if (!s) return;
   $('#mNom').value = s.name; $('#mCol').value = s.color; $('#mAlfa').checked = !!s.alfa; $('#mDoble').checked = !!s.doble; $('#mAgua').checked = !!s.agua;
-  [['#mA', s.tex], ['#mB', s.tex2]].forEach(([id, u]) => { const b = $(id); b.classList.toggle('lleno', !!u); b.style.backgroundImage = u ? `url("${u}")` : ''; });
+  [['#mA', s.tex], ['#mB', s.tex2], ['#mC', s.tex3], ['#mD', s.tex4]].forEach(([id, u]) => { const b = $(id); b.classList.toggle('lleno', !!u); b.style.backgroundImage = u ? `url("${u}")` : ''; });
 }
 function leerImagen(f) { return new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); }); }
 async function anadirTexturas(files) {
@@ -15640,7 +15731,9 @@ vista.addEventListener('drop', e => {
 let cualTex = 'tex';
 $('#mA').onclick = () => { cualTex = 'tex'; $('#ficheroUno').click(); };
 $('#mB').onclick = () => { cualTex = 'tex2'; $('#ficheroUno').click(); };
-[['#mA', 'tex'], ['#mB', 'tex2']].forEach(([id, c]) => $(id).oncontextmenu = e => { e.preventDefault(); M.mats[matAct][c] = null; pintarLib(); reconstruir(); autoguardar(); });
+$('#mC').onclick = () => { cualTex = 'tex3'; $('#ficheroUno').click(); };
+$('#mD').onclick = () => { cualTex = 'tex4'; $('#ficheroUno').click(); };
+[['#mA', 'tex'], ['#mB', 'tex2'], ['#mC', 'tex3'], ['#mD', 'tex4']].forEach(([id, c]) => $(id).oncontextmenu = e => { e.preventDefault(); M.mats[matAct][c] = null; pintarLib(); reconstruir(); autoguardar(); });
 $('#ficheroUno').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const s = M.mats[matAct]; s[cualTex] = await leerImagen(f); if (cualTex === 'tex') s.color = '#ffffff'; pintarLib(); reconstruir(); autoguardar(); };
 $('#mNom').onchange = () => { M.mats[matAct].name = $('#mNom').value; pintarLib(); autoguardar(); };
 $('#mCol').oninput = () => { M.mats[matAct].color = $('#mCol').value; reconstruir(); };
@@ -16234,7 +16327,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.19.0';
+const VERSION = '1.20.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -16269,12 +16362,13 @@ async function guardarProyecto() {
   if (hJSON) marcarGuardado(`Guardado en ${nombreDe(hJSON)} · se guardará solo`);
 }
 const sano = t => (t || 'mat').normalize('NFD').replace(/[^A-Za-z0-9]+/g, '').slice(0, 24) || 'mat';
+const multiTex = s => !!(s.tex2 || s.tex3 || s.tex4);
 function matExport(s, i, soloB) {
   const m = new THREE.MeshStandardMaterial({color: new THREE.Color(s.color).convertSRGBToLinear(), roughness: 1, metalness: 0, vertexColors: !soloB});
-  const t = soloB ? s.tex2 : s.tex; if (t) m.map = textura(t);
+  const t = soloB ? s[{B: 'tex2', C: 'tex3', D: 'tex4'}[soloB]] : s.tex; if (t) m.map = textura(t);
   if (s.alfa && !soloB) m.alphaTest = 0.5;
   if (s.doble && !soloB) m.side = THREE.DoubleSide;
-  m.name = soloB ? `VMTEXB_${i}` : (s.tex2 ? `VMMEZ_${i}_${sano(s.name)}` : `VM_${i}_${sano(s.name)}`);
+  m.name = soloB ? `VMTEX${soloB}_${i}` : (multiTex(s) ? `VMMEZ_${i}_${sano(s.name)}` : `VM_${i}_${sano(s.name)}`);
   return m;
 }
 function glbBlob() {
@@ -16300,12 +16394,13 @@ function glbBlob() {
       }
     });
     M.mats.forEach((s, i) => {
-      if (!s.tex2 || !M.f.some(f => f.m === i && M.grupos[f.g] && M.grupos[f.g].exportar)) return;
+      if (!multiTex(s) || !M.f.some(f => f.m === i && M.grupos[f.g] && M.grupos[f.g].exportar)) return;
+      [['B', 'tex2', 'VMTEX_'], ['C', 'tex3', 'VMTEXC_'], ['D', 'tex4', 'VMTEXD_']].forEach(([capa, campo, pre]) => { if (!s[campo]) return;
       const tg = new THREE.BufferGeometry();
       tg.setAttribute('position', new THREE.Float32BufferAttribute([0, -1000, 0, .001, -1000, 0, 0, -1000, .001], 3));
       tg.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
       tg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
-      const tm = new THREE.Mesh(tg, matExport(s, i, true)); tm.name = `VMTEX_${i}`; sc.add(tm);
+      const tm = new THREE.Mesh(tg, matExport(s, i, capa)); tm.name = pre + i; sc.add(tm); });
     });
     new THREE.GLTFExporter().parse(sc, res => ok(new Blob([res], {type: 'model/gltf-binary'})), mal, {binary: true});
   });
