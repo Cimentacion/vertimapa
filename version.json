@@ -1,7 +1,7 @@
 {
-  "version": "1.30.0",
+  "version": "1.31.0",
   "archivo": "Vertimapa.html",
-  "sha256": "efe93d5623902bea7234d8b0956177b8a66a31b0f893484390b1ea782d1ce41e",
+  "sha256": "847621e0b358fa94823abf327c6ca50f1f3e6581e164dd5feb71745fd4bf8de7",
   "electron_min": "33.2.1",
-  "notas": "Árboles: forma de copa nueva (hojas a lo largo de las ramas, paraguas, ovalada o grupos redondos). Por defecto, hojas en las ramas: se acabaron las bolas."
+  "notas": "Árboles: hojas sueltas (ramitas del pack en tarjetas pequeñas) repartidas en volumen, ajuste de Volumen de hojas, y más contraste de color en hojas y ramas."
 }
