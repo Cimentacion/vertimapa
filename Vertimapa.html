@@ -315,7 +315,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div id="luces"></div>
       <div class="botones"><button id="lAdd" title="Pone una luz encima de lo seleccionado">+ Luz en la selección</button><button id="lAddMira" title="Pone una luz donde apunta el centro de la vista, un poco separada de la superficie">+ Luz donde miro</button></div>
       <div class="botones" style="margin-top:4px"><button id="lAddFoco" title="Foco (caño de luz) en la posición de la cámara, apuntando hacia donde miras, como una linterna">+ Foco desde mi vista</button></div>
-      <div class="botones" style="margin-top:4px"><button id="lGenTodas" title="Suma todas las luces (y resta las de contraluz) a los colores de luz de los vértices, sin rehacer el sol ni el ambiente. Con algo seleccionado, solo a la selección">Generar luces</button><button id="lOscuro" title="Pone la luz de todos los vértices (o de la selección) a un nivel oscuro, para que solo se vea lo que alumbran las lámparas">Oscurecer todo a</button><input id="lBase" type="number" step="0.05" min="0" max="1" value="0.3" style="width:56px" title="Nivel de oscuridad (0 negro, 1 sin cambio)"><input id="lBaseCol" type="color" value="#8f9bb8" title="Tono de la sombra: la oscuridad tira hacia este color (gris = neutro)" style="width:36px;height:28px"></div>
+      <div class="botones" style="margin-top:4px"><button id="lGenTodas" title="Calcula la luz desde cero: parte del nivel oscuro y el tono de sombra de al lado, y pone encima todas las luces (las de contraluz restan), con sus sombras. Con algo seleccionado, solo a la selección">Generar luces</button><button id="lOscuro" title="Pone la luz de todos los vértices (o de la selección) a un nivel oscuro, para que solo se vea lo que alumbran las lámparas">Oscurecer todo a</button><input id="lBase" type="number" step="0.05" min="0" max="1" value="0.3" style="width:56px" title="Nivel de oscuridad (0 negro, 1 sin cambio)"><input id="lBaseCol" type="color" value="#8f9bb8" title="Tono de la sombra: la oscuridad tira hacia este color (gris = neutro)" style="width:36px;height:28px"></div>
       <div class="fila" title="Al generar, divide las caras que caen dentro del radio de las luces en trozos de este tamaño, para que las sombras de columnas y objetos se dibujen en el suelo y las paredes. 0 = no dividir">Detalle de las sombras (m) <input id="lDetalle" type="number" step="0.25" min="0" value="0.5" style="width:64px"></div>
       <div class="fila" title="Separa los vértices en las esquinas (donde dos caras forman más de 40°), para que una cara de espaldas a la luz quede oscura aunque la de al lado esté iluminada. Ojo: luego esas esquinas se mueven por separado">Esquinas duras (columnas, cajas) <input id="lDuras" type="checkbox" checked></div>
       <p class="nota" style="margin:4px 0 0">Clic en una luz (en la vista o en la lista) para moverla con las flechas, o arrástrala por el punto (Mayús: arriba y abajo). Con ☾ la luz es de contraluz: oscurece en vez de iluminar.</p>
@@ -16201,7 +16201,7 @@ function pintarLuces() {
     const x = document.createElement('button'); x.textContent = '×'; x.style.padding = '2px 0'; x.title = 'Quitar esta luz'; x.onclick = () => { M.luz.puntos.splice(k, 1); pintarLuces(); pedir(); autoguardar(); };
     const ct = document.createElement('button'); ct.textContent = l.contra ? '☾' : '☀'; ct.title = l.contra ? 'Contraluz: oscurece. Clic para que ilumine' : 'Ilumina. Clic para hacerla de contraluz (oscurece)'; ct.style.padding = '2px 0'; ct.classList.toggle('on', !!l.contra);
     ct.onclick = () => { l.contra = !l.contra; pintarLuces(); pedir(); autoguardar(); };
-    const g = document.createElement('button'); g.textContent = 'Generar'; g.title = 'Aplica solo esta luz a los vértices de alrededor (o a la selección)'; g.style.padding = '2px 4px'; g.onclick = () => generarLuces([l]);
+    const g = document.createElement('button'); g.textContent = 'Generar'; g.title = 'Suma solo esta luz a lo que ya tengan los vértices de alrededor (o la selección)'; g.style.padding = '2px 4px'; g.onclick = () => generarLuces([l]);
     f.classList.toggle('elegida', k === luzSel); f.onclick = e => { if (e.target === f || e.target.tagName === 'INPUT') { luzSel = k; luzFoco = true; f.parentNode.querySelectorAll('.luz').forEach((q, j) => q.classList.toggle('elegida', j === k)); pedir(); } };
     f.append(c, r, i, ct, g, x); cont.append(f);
     if (l.tipo === 'foco') {
@@ -16248,7 +16248,7 @@ function aporteLuz(lp, p, n, o, golpea, sombras) {
   const q = dist / lp.radio; return Math.pow(1 - q * q, 2) * lp.int * nd * cono;   // cae suave y llega hasta el radio
 }
 // Suma (o resta, con contraluz) estas luces a la luz de los vértices, sin rehacer el sol
-async function generarLuces(lista) {
+async function generarLuces(lista, desdeCero) {
   lista = (lista || M.luz.puntos).filter(Boolean); if (!lista.length) return aviso('Pon una luz primero (+ Luz donde miro)');
   const antes = estado(), det = Math.max(0, +$('#lDetalle').value || 0);
   if (det > 0) {   // divide las caras dentro del radio de las luces para que la sombra tenga vértices donde pintarse
@@ -16262,11 +16262,13 @@ async function generarLuces(lista) {
   if ($('#lDuras').checked) { const cerca = (modo === 'f' && selF.length ? selF : M.f.map((f, fi) => fi)).filter(fi => M.f[fi] && M.f[fi].i.some(i => lista.some(lp => Math.hypot(M.v[i][0] - lp.p[0], M.v[i][1] - lp.p[1], M.v[i][2] - lp.p[2]) < lp.radio + 1))); separarEsquinas(cerca); }
   const sel = indicesSel(), solo = sel.length ? new Set(sel) : null;
   const ns = normalesVert(), S = mallaSombras(), nV = M.v.length; let tocados = 0;
+  const bl = Math.max(0, Math.min(1, +$('#lBase').value || 0)), btc = new THREE.Color($('#lBaseCol').value), bmx = Math.max(btc.r, btc.g, btc.b) || 1, base = [bl * btc.r / bmx, bl * btc.g / bmx, bl * btc.b / bmx];
   for (let i = 0; i < nV; i++) {
     if (solo && !solo.has(i)) continue;
     if (i % 600 === 0) { aviso(`Generando luces… ${Math.round(i / nV * 100)}%`); await new Promise(r => setTimeout(r, 0)); }
     const v = M.v[i], p = new V3(v[0], v[1], v[2]), n = ns[i], o = p.clone().addScaledVector(n, 0.02);
-    let r = v[7], g = v[8], b = v[9], cambia = false;
+    let r = v[7], g = v[8], b = v[9], cambia = !!desdeCero;
+    if (desdeCero) { r = base[0]; g = base[1]; b = base[2]; }
     lista.forEach(lp => {
       const at = aporteLuz(lp, p, n, o, S.golpea, M.luz.sombras); if (!at) return; cambia = true;
       if (lp.contra) { const k = Math.max(0, 1 - Math.min(1, at)); r *= k; g *= k; b *= k; }
@@ -16275,9 +16277,9 @@ async function generarLuces(lista) {
     if (cambia) { v[7] = Math.min(1.6, r); v[8] = Math.min(1.6, g); v[9] = Math.min(1.6, b); tocados++; }
   }
   S.fin(); confirmar(antes); reconstruir();
-  aviso(tocados ? `Luces generadas en ${tocados} vértices` : 'Ningún vértice dentro del radio de esas luces (súbele el radio o acércala)');
+  aviso(desdeCero ? `Luz calculada en ${tocados} vértices (base ${bl})` : tocados ? `Luz sumada en ${tocados} vértices` : 'Ningún vértice dentro del radio de esas luces (súbele el radio o acércala)');
 }
-$('#lGenTodas').onclick = () => generarLuces();
+$('#lGenTodas').onclick = () => generarLuces(null, true);
 $('#lAddFoco').onclick = () => {
   const fw = new V3(); cam.getWorldDirection(fw); const h = rayo(W / 2, H / 2).intersectObject(malla, false)[0];
   const alc = h ? Math.ceil(h.distance + 3) : 12;
@@ -16785,7 +16787,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.25.0';
+const VERSION = '1.25.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

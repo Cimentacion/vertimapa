@@ -1,7 +1,7 @@
 {
-  "version": "1.25.0",
+  "version": "1.25.1",
   "archivo": "Vertimapa.html",
-  "sha256": "fd34404994144f62494010ee991dc5f6e42520ebe4d8759a00a205331c917858",
+  "sha256": "3536e8d146fec3ab57d4fa684dbe73df7f921c12c035791664d65be6b0310812",
   "electron_min": "33.2.1",
-  "notas": "Focos (caños de luz): + Foco desde mi vista, cono con apertura y borde suave, Desde mi vista y Apuntar a lo que miro. Se ve el cono en la vista."
+  "notas": "Generar luces calcula desde cero (base oscura + luces + sombras), así lo tapado queda oscuro aunque no hayas oscurecido antes. Generar en una sola luz sigue sumando."
 }
