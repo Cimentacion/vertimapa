@@ -1,7 +1,7 @@
 {
-  "version": "1.23.2",
+  "version": "1.24.0",
   "archivo": "Vertimapa.html",
-  "sha256": "c024787b1da979e9bd9cfd966f3e578f9d8ac97c51026adfeae8eece681db329",
+  "sha256": "7b57a2631d3fa60e4dde74e940332ff23f1af999f21816f3965001dfabdf81d1",
   "electron_min": "33.2.1",
-  "notas": "Escaleras: ancho del pasamanos y grosor de los postes ajustables; sombra debajo del pasamanos y en lo alto de los postes."
+  "notas": "Luces puntuales: arrastrarlas en la vista, contraluz (oscurece), Generar luces (suma sin rehacer el sol, o solo en la selección), Oscurecer todo a un nivel y + Luz donde miro."
 }

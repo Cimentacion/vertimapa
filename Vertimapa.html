@@ -53,6 +53,7 @@ body.limpia #ayudaCtx{display:none}
 #etGrid .et:hover{border-color:var(--acc)}#etGrid .et img{width:52px;height:52px;image-rendering:pixelated;background:#111;border-radius:3px}#etGrid .et span{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #etGrid h5{grid-column:1/-1;margin:6px 0 0;font-size:11px;color:var(--dim);font-weight:600}.et-pie{display:flex;gap:6px}.et-pie button{flex:1}
 .masc{display:grid;grid-template-columns:18px 1fr;gap:4px 6px;align-items:center;margin:6px 0;padding:6px;border:1px solid #333a43;border-radius:6px}.masc b{font-size:13px}.masc .mf{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--dim)}.masc select{min-width:0;flex:1}.masc input[type=number]{width:52px}
+.luz.elegida{outline:1px solid var(--acc);border-radius:4px}#luces .luz{grid-template-columns:44px 1fr 1fr 28px auto 24px!important}
 .somb{display:grid;grid-template-columns:62px 1fr 1fr;gap:4px;align-items:center;margin-bottom:4px}.somb span{font-size:12px;opacity:.75}.somb button{margin:0!important;min-width:0}
 .rej.fila2 button{min-width:0;padding:4px 2px!important;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav{overflow-x:hidden}
@@ -309,9 +310,11 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="fila">Color ambiente <input id="lAmbCol" type="color" value="#8a9bc4"></div>
       <div class="fila">Sombras <input id="lSombras" type="checkbox" checked></div>
       <div class="fila">Oclusión en rincones (AO) <input id="lAO" type="checkbox" checked></div>
-      <h3 style="margin-top:12px">Luces puntuales (antorchas, farolas)</h3>
+      <h3 style="margin-top:12px">Luces puntuales (lámparas, antorchas, farolas)</h3>
       <div id="luces"></div>
-      <div class="botones"><button id="lAdd">+ Luz en la selección</button></div>
+      <div class="botones"><button id="lAdd" title="Pone una luz encima de lo seleccionado">+ Luz en la selección</button><button id="lAddMira" title="Pone una luz donde apunta el centro de la vista, un poco separada de la superficie">+ Luz donde miro</button></div>
+      <div class="botones" style="margin-top:4px"><button id="lGenTodas" title="Suma todas las luces (y resta las de contraluz) a los colores de luz de los vértices, sin rehacer el sol ni el ambiente. Con algo seleccionado, solo a la selección">Generar luces</button><button id="lOscuro" title="Pone la luz de todos los vértices (o de la selección) a un nivel oscuro, para que solo se vea lo que alumbran las lámparas">Oscurecer todo a</button><input id="lBase" type="number" step="0.05" min="0" max="1" value="0.3" style="width:56px" title="Nivel de oscuridad (0 negro, 1 sin cambio)"></div>
+      <p class="nota" style="margin:4px 0 0">Arrastra las luces en la vista (Mayús: arriba y abajo). Con ☾ la luz es de contraluz: oscurece en vez de iluminar.</p>
       <div class="botones" style="margin-top:10px"><button id="lHornear" class="on">Hornear luz</button><button id="lBorrar">Quitar luz</button></div>
       <p class="nota">La luz se guarda por vértice, como en PS2. Para sombras con detalle usa Subdividir (U) en suelos grandes. Se exporta a Godot dentro de los vertex colors.</p>
     </section>
@@ -14411,6 +14414,7 @@ gl.addEventListener('pointerdown', e => {
   if (e.button === 2 || e.button === 1) { camMov.tipo = e.button === 2 ? 'fly' : (e.shiftKey ? 'pan' : 'orb'); camMov.x = x; camMov.y = y; camMov.x0 = x; camMov.y0 = y; return; }
   if (e.button !== 0) return;
   if (tocaPersonaje(x, y)) { pj.arrastre = true; pj.dy = 0; gl.style.cursor = 'grabbing'; return; }
+  { const kl = tocaLuz(x, y); if (kl >= 0) { luzArr.k = kl; luzSel = kl; luzArr.y = M.luz.puntos[kl].p[1]; luzArr.my = y; gl.style.cursor = 'grabbing'; pintarLuces(); pedir(); return; } }
   { const e = tocaGizmo(x, y); if (e) { empezarGizmo(e, x, y); return; } }
   if (modo === 'd') planoDesdeRaton(x, y);
   if (modo === 'd' && dibCasillas) { pinta.on = true; pinta.antes = estado(); pinta.hecho = false; pinta.borra = e.ctrlKey; pinta.ult = ''; pinta.px = x; pinta.py = y; pintarCelda(x, y); pedir(); return; }
@@ -14453,6 +14457,7 @@ gl.addEventListener('pointermove', e => {
   }
   if (grab.on) { moverGrab(); return; }
   if (circ.on) { if (circ.pintando) pintarSeleccion(x, y); pedir(); return; }
+  if (luzArr.k >= 0) { moverLuz(x, y, e.shiftKey); return; }
   if (pj.arrastre) { moverPersonaje(x, y); return; }
   if (giz.arr) { moverGizmo(x, y); return; }
   gl.style.cursor = tocaPersonaje(x, y) ? 'grab' : '';
@@ -14483,6 +14488,7 @@ gl.addEventListener('pointerup', e => {
   }
   if (e.button !== 0) return;
   if (grab.on && grab.drag) { confirmarGrab(); return; }
+  if (luzArr.k >= 0) { luzArr.k = -1; gl.style.cursor = ''; autoguardar(); return; }
   if (pj.arrastre) { pj.arrastre = false; gl.style.cursor = 'grab'; guardarPersonaje(); return; }
   if (giz.arr) { soltarGizmo(); return; }
   if (pincel.activo) { pincel.activo = false; if (pincel.pintado) confirmar(pincel.antes); return; }
@@ -15810,7 +15816,14 @@ function dibujar() {
       if (p1 && p2) linea(p1, p2, ['#ff5c5c', '#7dff7d', '#5c9dff'][grab.eje], 1);
     }
   }
-  (M.luz.puntos || []).forEach(l => { const q = pantalla(new V3(...l.p)); if (!q) return; ctx.fillStyle = l.col; ctx.beginPath(); ctx.arc(q.x, q.y, 6, 0, 7); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke(); });
+  (M.luz.puntos || []).forEach((l, k) => {
+    const c3 = new V3(...l.p), q = pantalla(c3); if (!q) return;
+    const sueloP = pantalla(c3.clone().setY(0)); if (sueloP) { ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(sueloP.x, sueloP.y); ctx.stroke(); ctx.setLineDash([]); }
+    if (k === luzSel || k === luzArr.k) { const borde = pantalla(c3.clone().addScaledVector(new V3().setFromMatrixColumn(cam.matrixWorld, 0), l.radio)); if (borde) { ctx.strokeStyle = l.contra ? 'rgba(120,120,255,.5)' : 'rgba(255,200,120,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x, q.y, Math.hypot(borde.x - q.x, borde.y - q.y), 0, 7); ctx.stroke(); } }
+    ctx.fillStyle = l.contra ? '#111' : l.col; ctx.beginPath(); ctx.arc(q.x, q.y, k === luzSel ? 8 : 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = l.contra ? l.col : '#000'; ctx.lineWidth = l.contra ? 2.5 : 1.5; ctx.stroke();
+    if (!l.contra) { ctx.strokeStyle = l.col; ctx.lineWidth = 1; for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; ctx.beginPath(); ctx.moveTo(q.x + Math.cos(t) * 10, q.y + Math.sin(t) * 10); ctx.lineTo(q.x + Math.cos(t) * 14, q.y + Math.sin(t) * 14); ctx.stroke(); } }
+  });
   if (pend.on && pend.caja) {
     const x = Math.min(pend.x0, pend.x), y = Math.min(pend.y0, pend.y), w = Math.abs(pend.x - pend.x0), h = Math.abs(pend.y - pend.y0);
     ctx.fillStyle = pend.resta ? 'rgba(255,90,90,.12)' : 'rgba(255,194,61,.12)'; ctx.fillRect(x, y, w, h);
@@ -16161,10 +16174,77 @@ function pintarLuces() {
     const c = document.createElement('input'); c.type = 'color'; c.value = l.col; c.title = 'Color'; c.oninput = () => { l.col = c.value; pedir(); autoguardar(); };
     const r = document.createElement('input'); r.type = 'number'; r.step = '0.5'; r.value = l.radio; r.title = 'Radio (m)'; r.onchange = () => { l.radio = Math.max(.5, +r.value || 6); autoguardar(); };
     const i = document.createElement('input'); i.type = 'number'; i.step = '0.1'; i.value = l.int; i.title = 'Fuerza'; i.onchange = () => { l.int = +i.value || 1; autoguardar(); };
-    const x = document.createElement('button'); x.textContent = '×'; x.style.padding = '2px 0'; x.onclick = () => { M.luz.puntos.splice(k, 1); pintarLuces(); pedir(); autoguardar(); };
-    f.append(c, r, i, x); cont.append(f);
+    const x = document.createElement('button'); x.textContent = '×'; x.style.padding = '2px 0'; x.title = 'Quitar esta luz'; x.onclick = () => { M.luz.puntos.splice(k, 1); pintarLuces(); pedir(); autoguardar(); };
+    const ct = document.createElement('button'); ct.textContent = l.contra ? '☾' : '☀'; ct.title = l.contra ? 'Contraluz: oscurece. Clic para que ilumine' : 'Ilumina. Clic para hacerla de contraluz (oscurece)'; ct.style.padding = '2px 0'; ct.classList.toggle('on', !!l.contra);
+    ct.onclick = () => { l.contra = !l.contra; pintarLuces(); pedir(); autoguardar(); };
+    const g = document.createElement('button'); g.textContent = 'Generar'; g.title = 'Aplica solo esta luz a los vértices de alrededor (o a la selección)'; g.style.padding = '2px 4px'; g.onclick = () => generarLuces([l]);
+    f.classList.toggle('elegida', k === luzSel); f.onclick = e => { if (e.target === f) { luzSel = k; pintarLuces(); pedir(); } };
+    f.append(c, r, i, ct, g, x); cont.append(f);
   });
-  if (M.luz.puntos.length) { const h = document.createElement('p'); h.className = 'nota'; h.style.margin = '0 0 6px'; h.textContent = 'Color · radio (m) · fuerza'; cont.prepend(h); }
+  if (M.luz.puntos.length) { const h = document.createElement('p'); h.className = 'nota'; h.style.margin = '0 0 6px'; h.textContent = 'Color · radio (m) · fuerza · ☀/☾ · aplicar'; cont.prepend(h); }
+}
+let luzSel = -1;
+// Geometría que proyecta sombra (con BVH) y función para lanzar rayos contra ella
+function mallaSombras() {
+  const geoS = geometria(false, f => grupoDe(f).exportar !== false && !grupoDe(f).soloColision).g;
+  geoS.clearGroups();
+  if (window.MeshBVHLib) geoS.boundsTree = new MeshBVHLib.MeshBVH(geoS);
+  const m = new THREE.Mesh(geoS, new THREE.MeshBasicMaterial({side: THREE.DoubleSide}));
+  if (window.MeshBVHLib) m.raycast = MeshBVHLib.acceleratedRaycast;
+  m.updateMatrixWorld();
+  const rc = new THREE.Raycaster(); rc.firstHitOnly = true;
+  return {golpea: (o, d, lejos) => { rc.set(o, d); rc.near = 0.001; rc.far = lejos; return rc.intersectObject(m, false).length > 0; }, fin: () => geoS.dispose()};
+}
+function normalesVert() {
+  const ns = Array.from({length: M.v.length}, () => new V3());
+  M.f.forEach(f => { const n = normalDe(f.i); f.i.forEach(i => ns[i].add(n)); });
+  ns.forEach(n => n.lengthSq() > 0 ? n.normalize() : n.set(0, 1, 0)); return ns;
+}
+// Cuánto llega una luz puntual a un vértice (0 si no llega o algo la tapa)
+function aporteLuz(lp, p, n, o, golpea, sombras) {
+  const dv = new V3(lp.p[0] - p.x, lp.p[1] - p.y, lp.p[2] - p.z), dist = dv.length();
+  if (dist >= lp.radio || dist < 1e-4) return 0;
+  dv.divideScalar(dist);
+  const nd = lp.contra ? Math.max(0, n.dot(dv)) * .7 + .3 : Math.max(0, n.dot(dv)); if (!nd) return 0;
+  if (sombras && !lp.contra && golpea(o, dv, dist - 0.05)) return 0;
+  return Math.pow(1 - dist / lp.radio, 2) * lp.int * nd;
+}
+// Suma (o resta, con contraluz) estas luces a la luz de los vértices, sin rehacer el sol
+async function generarLuces(lista) {
+  lista = (lista || M.luz.puntos).filter(Boolean); if (!lista.length) return aviso('Pon una luz primero (+ Luz donde miro)');
+  const sel = indicesSel(), solo = sel.length ? new Set(sel) : null, antes = estado();
+  const ns = normalesVert(), S = mallaSombras(), nV = M.v.length; let tocados = 0;
+  for (let i = 0; i < nV; i++) {
+    if (solo && !solo.has(i)) continue;
+    if (i % 600 === 0) { aviso(`Generando luces… ${Math.round(i / nV * 100)}%`); await new Promise(r => setTimeout(r, 0)); }
+    const v = M.v[i], p = new V3(v[0], v[1], v[2]), n = ns[i], o = p.clone().addScaledVector(n, 0.02);
+    let r = v[7], g = v[8], b = v[9], cambia = false;
+    lista.forEach(lp => {
+      const at = aporteLuz(lp, p, n, o, S.golpea, M.luz.sombras); if (!at) return; cambia = true;
+      if (lp.contra) { const k = Math.max(0, 1 - Math.min(1, at)); r *= k; g *= k; b *= k; }
+      else { const c = new THREE.Color(lp.col); r += c.r * at; g += c.g * at; b += c.b * at; }
+    });
+    if (cambia) { v[7] = Math.min(1.6, r); v[8] = Math.min(1.6, g); v[9] = Math.min(1.6, b); tocados++; }
+  }
+  S.fin(); confirmar(antes); reconstruir();
+  aviso(tocados ? `Luces generadas en ${tocados} vértices` : 'Ningún vértice dentro del radio de esas luces (súbele el radio o acércala)');
+}
+$('#lGenTodas').onclick = () => generarLuces();
+$('#lOscuro').onclick = () => { const b = Math.max(0, Math.min(1, +$('#lBase').value || 0)), sel = indicesSel(), idx = sel.length ? sel : M.v.map((_, i) => i); op(() => idx.forEach(i => { M.v[i][7] = M.v[i][8] = M.v[i][9] = b; })); aviso('Luz de base puesta a ' + b + (sel.length ? ' en la selección' : '')); };
+$('#lAddMira').onclick = () => {
+  const h = rayo(W / 2, H / 2).intersectObject(malla, false)[0];
+  let c; if (h) { const n = h.face ? h.face.normal.clone() : new V3(0, 1, 0); if (n.dot(cam.position.clone().sub(h.point)) < 0) n.negate(); c = h.point.clone().addScaledVector(n, .6); } else c = orb.t.clone().setY(orb.t.y + 1.5);
+  M.luz.puntos.push({p: [c.x, c.y, c.z].map(x => Math.round(x * 100) / 100), col: '#ffb46b', radio: 6, int: 1}); luzSel = M.luz.puntos.length - 1;
+  pintarLuces(); pedir(); autoguardar(); aviso('Luz puesta: arrástrala para moverla y pulsa Generar');
+};
+// arrastrar luces en la vista
+const luzArr = {k: -1, y: 0, my: 0, p0: null};
+function tocaLuz(x, y) { const ls = M.luz.puntos || []; for (let k = ls.length - 1; k >= 0; k--) { const q = pantalla(new V3(...ls[k].p)); if (q && Math.hypot(q.x - x, q.y - y) < 10) return k; } return -1; }
+function moverLuz(x, y, shift) {
+  const l = M.luz.puntos[luzArr.k]; if (!l) return;
+  if (shift) { const d = (luzArr.my - y) * cam.position.distanceTo(new V3(...l.p)) / H * 1.2; l.p[1] = Math.round((luzArr.y + d) / (paso() / 2)) * (paso() / 2); }
+  else { const r = rayo(x, y), pl = new THREE.Plane(new V3(0, 1, 0), -l.p[1]), q = new V3(); if (r.ray.intersectPlane(pl, q)) { const s = snapV(q); l.p[0] = s.x; l.p[2] = s.z; } luzArr.y = l.p[1]; luzArr.my = y; }
+  pedir();
 }
 $('#lAdd').onclick = () => {
   const idx = indicesSel(); const c = idx.length ? centroDe(idx) : orb.t.clone();
@@ -16203,15 +16283,8 @@ async function hornear() {
     let ndl = Math.max(0, n.dot(dSol));
     if (ndl > 0 && L.sombras && golpea(o, dSol, 2000)) ndl = 0;
     c[0] += cs.r * L.sol * ndl; c[1] += cs.g * L.sol * ndl; c[2] += cs.b * L.sol * ndl;
-    L.puntos.forEach(lp => {
-      const dv = new V3(lp.p[0] - p.x, lp.p[1] - p.y, lp.p[2] - p.z), dist = dv.length();
-      if (dist >= lp.radio || dist < 1e-4) return;
-      dv.divideScalar(dist);
-      const nd = Math.max(0, n.dot(dv)); if (!nd) return;
-      if (L.sombras && golpea(o, dv, dist - 0.05)) return;
-      const at = Math.pow(1 - dist / lp.radio, 2) * lp.int * nd, lc = new THREE.Color(lp.col);
-      c[0] += lc.r * at; c[1] += lc.g * at; c[2] += lc.b * at;
-    });
+    L.puntos.filter(lp => !lp.contra).forEach(lp => { const at = aporteLuz(lp, p, n, o, golpea, L.sombras); if (!at) return; const lc = new THREE.Color(lp.col); c[0] += lc.r * at; c[1] += lc.g * at; c[2] += lc.b * at; });
+    L.puntos.filter(lp => lp.contra).forEach(lp => { const at = aporteLuz(lp, p, n, o, golpea, L.sombras); if (!at) return; const k = Math.max(0, 1 - Math.min(1, at)); c[0] *= k; c[1] *= k; c[2] *= k; });
     v[7] = Math.min(1, c[0]); v[8] = Math.min(1, c[1]); v[9] = Math.min(1, c[2]);
   }
   geoS.dispose();
@@ -16639,7 +16712,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.23.2';
+const VERSION = '1.24.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
