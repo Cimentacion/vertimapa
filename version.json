@@ -1,7 +1,7 @@
 {
-  "version": "1.43.1",
+  "version": "1.44.0",
   "archivo": "Vertimapa.html",
-  "sha256": "91e0df3f016128829de3c1e51ce8196244f84cd7ad9fed42e0b623742726bef0",
+  "sha256": "a7ce143faae705d2ffca1974ee46b170cf48225ed6b3e0e1f46fbfc2c2d7596d",
   "electron_min": "33.2.1",
-  "notas": "Rayos de luz: láminas verticales (ya no miran a la cámara) que se cortan al chocar con la geometría."
+  "notas": "Barandillas: pasamanos, travesaños, zócalos y albardillas de una sola pieza con codos en inglete (sin tapas ni cortes en esquinas y cambios de pendiente)."
 }
