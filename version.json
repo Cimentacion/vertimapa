@@ -1,7 +1,7 @@
 {
-  "version": "1.25.2",
+  "version": "1.26.1",
   "archivo": "Vertimapa.html",
-  "sha256": "0b2c5e7d5cc40e3a5c4114dcbded81dd8fa36d9ca76d25c6d05f36a28de49803",
+  "sha256": "31e6a2f208dab49c5dc83bc80f81f9ce53c7ff53bcf01eadcda1a0ee25bc2334",
   "electron_min": "33.2.1",
-  "notas": "Los botones de luz dicen \"selección\" cuando solo van a actuar sobre lo seleccionado."
+  "notas": "Generador de árboles (frondoso, pino, palmera, seco, arbusto) con copa de bolas o tarjetas, colores de vértice, sombra en el suelo y texturas propias. Ctrl+Z también deshace la selección."
 }

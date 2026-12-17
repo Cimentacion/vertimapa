@@ -202,6 +202,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="barandilla" title="Barandilla por un recorrido de puntos">Barandilla</button>
   <button data-op="tuberia" title="Tubería por un recorrido de puntos">Tubería</button>
   <button data-op="repetir" title="Repite lo seleccionado en fila, en círculo o en espejo">Repetir / espejo</button>
+  <button data-op="arbol" title="Árbol, pino, palmera, árbol seco o arbusto, con colores de vértice y texturas propias">Árbol</button>
   <button data-op="puente" title="Rellena con caras el hueco entre dos bordes seleccionados, con las divisiones que quieras, recto o curvado">Unir dos bordes</button>
 </nav>
 
@@ -14118,14 +14119,35 @@ function aplicarParche(P) {
   pintarMarcas();
 }
 function confirmar(antes) {
+  vigilarSel();
   const P = parcheHacia(JSON.parse(antes));
-  if (P.v.c.length || P.f.c.length || P.m || P.v.n !== M.v.length || P.f.n !== M.f.length) { hist.push(P); if (hist.length > MAX_HIST) hist.shift(); fut.length = 0; }
+  if (P.v.c.length || P.f.c.length || P.m || P.v.n !== M.v.length || P.f.n !== M.f.length) { hist.push(P); selH.tGeo.push(performance.now()); selH.ultimo = 'geo'; if (hist.length > MAX_HIST) { hist.shift(); selH.tGeo.shift(); } fut.length = 0; }
   tras(); guardarHistorialPronto();
 }
-function tras() { ajustarSel(); reconstruir(); refrescarUV(); autoguardar(); }
+function tras() { ajustarSel(); reconstruir(); refrescarUV(); autoguardar(); selH.ult = firmaSel(); setTimeout(() => { selH.ult = firmaSel(); }, 0); }
 function op(fn) { const antes = estado(); if (fn() === false) return; confirmar(antes); }
-function deshacer() { if (grab.on) return cancelarGrab(); if (!hist.length) return aviso('Nada que deshacer'); const P = hist.pop(); fut.push(inverso(P)); aplicarParche(P); tras(); guardarHistorialPronto(); }
-function rehacer() { if (!fut.length) return aviso('Nada que rehacer'); const P = fut.pop(); hist.push(inverso(P)); aplicarParche(P); tras(); guardarHistorialPronto(); }
+// ---- la selección también se deshace (como en Blender): si lo último que hiciste fue seleccionar, Ctrl+Z vuelve a la selección anterior
+const selH = {pila: [], fut: [], ult: null, tGeo: [], ultimo: null};
+const firmaSel = () => JSON.stringify([modo, selV, selF, selE]);
+function vigilarSel() {
+  const f = firmaSel(); if (selH.ult === null) { selH.ult = f; return; }
+  if (f !== selH.ult) { selH.pila.push({f: selH.ult, t: performance.now()}); if (selH.pila.length > 300) selH.pila.shift(); selH.fut.length = 0; selH.ult = f; }
+}
+function ponerSel(f) {
+  const [m, v, fa, e] = JSON.parse(f);
+  if (m !== modo && ['v', 'f', 'b'].includes(m)) { modo = m; ['v', 'f', 'd', 'p', 'b'].forEach(k => $('#m_' + k).classList.toggle('on', k === m)); }
+  selV = v; selF = fa; selE = e; selH.ult = firmaSel(); refrescarUV(); pedir();
+}
+function deshacerSel() { const s0 = selH.pila.pop(); selH.fut.push(firmaSel()); ponerSel(s0.f); selH.ultimo = 'sel'; aviso('Selección deshecha'); }
+function deshacer() { if (grab.on) return cancelarGrab();
+  vigilarSel();
+  const tg = selH.tGeo.length ? selH.tGeo[selH.tGeo.length - 1] : -1, ts = selH.pila.length ? selH.pila[selH.pila.length - 1].t : -1;
+  if (selH.pila.length && ts > tg) return deshacerSel();
+  if (!hist.length) { if (selH.pila.length) return deshacerSel(); return aviso('Nada que deshacer'); }
+  selH.tGeo.pop(); selH.ultimo = 'geo';
+  const P = hist.pop(); fut.push(inverso(P)); aplicarParche(P); tras(); guardarHistorialPronto(); }
+function rehacer() { if (selH.ultimo === 'sel' && selH.fut.length) { const f = selH.fut.pop(); selH.pila.push({f: firmaSel(), t: performance.now()}); ponerSel(f); aviso('Selección rehecha'); return; }
+  if (!fut.length) return aviso('Nada que rehacer'); const P = fut.pop(); hist.push(inverso(P)); selH.tGeo.push(performance.now()); selH.ultimo = 'geo'; aplicarParche(P); tras(); guardarHistorialPronto(); }
 // --- historial guardado: en el navegador (IndexedDB) para el autoguardado, y dentro del .json al Guardar
 function huella() { const s = estado(); let h = 2166136261; for (let k = 0; k < s.length; k += 7) h = Math.imul(h ^ s.charCodeAt(k), 16777619); return (h >>> 0).toString(36) + ':' + s.length; }
 function bd() { return new Promise((ok, mal) => { const r = indexedDB.open('vertimapa', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); }); }
@@ -14482,6 +14504,8 @@ gl.addEventListener('pointermove', e => {
   if (pend.caja) { pedir(); return; }
   if (pend.ancla >= 0 && Math.hypot(x - pend.x0, y - pend.y0) > 4) { pend.on = false; empezarGrab({drag: true, x0: pend.x0, y0: pend.y0, ancla: pend.ancla}); }
 });
+addEventListener('pointerup', () => setTimeout(vigilarSel, 0), true);
+addEventListener('keyup', () => setTimeout(vigilarSel, 0), true);
 gl.addEventListener('pointerup', e => {
   actTeclas(e);
   if (circ.pintando && (e.button === 0 || e.button === 1)) { circ.pintando = false; circ.resta = false; pedir(); return; }
@@ -14795,6 +14819,41 @@ function dirLuzHerr(v, c) {
 const DIRS = [['camara', 'Hacia donde miras'], ['+x', '+X'], ['-x', '−X'], ['+z', '+Z'], ['-z', '−Z']];
 const dirDe = (v, ctx) => v === 'camara' ? ctx.dir.clone() : new V3(v[1] === 'x' ? (v[0] === '+' ? 1 : -1) : 0, 0, v[1] === 'z' ? (v[0] === '+' ? 1 : -1) : 0);
 
+function grupoFollaje() {
+  let k = M.grupos.findIndex(g => g.name === 'Follaje');
+  if (k < 0) { M.grupos.push({...GRUPO('Follaje'), colision: false}); k = M.grupos.length - 1; pintarCapas(); }
+  return k;
+}
+function matTex(nombre, fn, alfa) { let k = M.mats.findIndex(m => m.name === nombre); if (k >= 0) return k; M.mats.push({name: nombre, color: '#ffffff', tex: fn(), alfa, doble: alfa}); return M.mats.length - 1; }
+function lienzo(w, h, dibuja) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; let s = 12345; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; dibuja(x, r, w, h); return cv.toDataURL('image/png'); }
+const texCorteza = () => lienzo(32, 64, (x, r, w, h) => {
+  x.fillStyle = '#5a4030'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) { const cx = Math.floor(r() * w), c = ['#3e2b1f', '#6f523c', '#4a3527', '#7b5d44'][Math.floor(r() * 4)]; x.fillStyle = c; let y = Math.floor(r() * h); const l = 8 + Math.floor(r() * 30); for (let k = 0; k < l; k++) { x.fillRect((cx + Math.round(Math.sin((y + k) * .3) * .8) + w) % w, (y + k) % h, 1 + (r() < .3 ? 1 : 0), 1); } }
+  for (let i = 0; i < 6; i++) { x.fillStyle = '#2e2017'; const y = Math.floor(r() * h); x.fillRect(Math.floor(r() * w), y, 3 + Math.floor(r() * 4), 1); }
+});
+const texHojas = opaco => lienzo(64, 64, (x, r, w, h) => {
+  if (opaco) { x.fillStyle = '#1f3517'; x.fillRect(0, 0, w, h); }
+  const cs = ['#2f5a22', '#3f7229', '#4f8a31', '#62a03a', '#2a4a1d'];
+  for (let i = 0; i < (opaco ? 120 : 70); i++) {
+    const cx = r() * w, cy = r() * h, a = r() * Math.PI, l = 3 + r() * 3, an = 1.6 + r() * 1.2, c = cs[Math.floor(r() * cs.length)];
+    for (let dx = -w; dx <= w; dx += w) for (let dy = -h; dy <= h; dy += h) {
+      if (!opaco && (cx + dx < -8 || cx + dx > w + 8 || cy + dy < -8 || cy + dy > h + 8)) continue;
+      x.save(); x.translate(cx + dx, cy + dy); x.rotate(a); x.fillStyle = '#1a2e13'; x.beginPath(); x.ellipse(0, 0, l + .8, an + .8, 0, 0, 7); x.fill(); x.fillStyle = c; x.beginPath(); x.ellipse(0, 0, l, an, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,200,.18)'; x.fillRect(-l * .6, -.5, l * 1.2, 1); x.restore();
+    }
+  }
+  if (!opaco) { const d = x.getImageData(0, 0, w, h); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 100 ? 255 : 0; for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const dd = Math.hypot(xx - w / 2, yy - h / 2) / (w / 2); if (dd > .95 + r() * .1) d.data[(yy * w + xx) * 4 + 3] = 0; } x.putImageData(d, 0, 0); }
+});
+const texAgujas = () => lienzo(64, 64, (x, r, w, h) => {
+  const cs = ['#1f3a22', '#29492a', '#335a31', '#3f6b3a'];
+  for (let i = 0; i < 260; i++) { const cx = w / 2 + (r() - .5) * w * .9 * (1 - (i % 60) / 90), cy = r() * h * .95 + 2, a = Math.PI / 2 + (r() - .5) * 2.4, l = 3 + r() * 5; if (Math.abs(cx - w / 2) > (h - cy) * .5 + 3) continue; x.strokeStyle = cs[Math.floor(r() * cs.length)]; x.lineWidth = 1; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l); x.stroke(); }
+  const d = x.getImageData(0, 0, w, h); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 90 ? 255 : 0; x.putImageData(d, 0, 0);
+});
+const texFronda = () => lienzo(64, 64, (x, r, w, h) => {
+  x.strokeStyle = '#5b6b2a'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+  const cs = ['#3d6a24', '#4b7d2b', '#5a9033', '#355b20'];
+  for (let i = 1; i < 30; i++) { const u = i / 30 * w, l = h * .48 * Math.sin(Math.PI * i / 30); [-1, 1].forEach(sg => { x.strokeStyle = cs[Math.floor(r() * cs.length)]; x.lineWidth = 2; x.beginPath(); x.moveTo(u, h / 2); x.lineTo(u + l * .55, h / 2 + sg * l); x.stroke(); }); }
+  const d = x.getImageData(0, 0, w, h); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 90 ? 255 : 0; x.putImageData(d, 0, 0);
+});
 const opsMats = () => [['', 'El material elegido'], ...M.mats.map((m, i) => [String(i), m.name])];
 const HERR = {
   puente: {
@@ -14859,6 +14918,152 @@ const HERR = {
       }
       const verts = [...new Set(filas.flat())].filter(v => !c.A.includes(v) && !c.B.includes(v));
       return {verts, caras};
+    }
+  },
+  arbol: {
+    titulo: 'Árbol',
+    campos: [
+      {id: 'tipo', txt: 'Tipo', tipo: 'sel', v: 'frondoso', ops: [['frondoso', 'Frondoso'], ['pino', 'Pino'], ['palmera', 'Palmera'], ['seco', 'Árbol seco'], ['arbusto', 'Arbusto']]},
+      {id: 'copa', txt: 'Copa', tipo: 'sel', v: 'bolas', ops: [['bolas', 'Bolas low-poly (macizas)'], ['tarjetas', 'Tarjetas con hojas (transparentes, PS2)']], solo: o => o.tipo === 'frondoso' || o.tipo === 'arbusto' || o.tipo === 'pino'},
+      {id: 'altura', txt: 'Altura (m)', tipo: 'num', v: 5, paso: .5, min: .5, max: 60, solo: o => o.tipo !== 'arbusto'},
+      {id: 'tronco', txt: 'Grosor del tronco (m)', tipo: 'num', v: .25, paso: .05, min: .03, max: 3, solo: o => o.tipo !== 'arbusto'},
+      {id: 'lados', txt: 'Lados del tronco', tipo: 'num', v: 6, paso: 1, min: 3, max: 16, solo: o => o.tipo !== 'arbusto'},
+      {id: 'incl', txt: 'Inclinación (°)', tipo: 'num', v: 4, paso: 2, min: 0, max: 45, solo: o => o.tipo !== 'arbusto'},
+      {id: 'curva', txt: 'Curvatura / irregular (0 a 1)', tipo: 'num', v: .3, paso: .1, min: 0, max: 1, solo: o => o.tipo !== 'arbusto'},
+      {id: 'ramas', txt: 'Ramas', tipo: 'num', v: 5, paso: 1, min: 0, max: 20, solo: o => o.tipo === 'frondoso' || o.tipo === 'seco'},
+      {id: 'tam', txt: 'Tamaño de la copa (m)', tipo: 'num', v: 2.2, paso: .2, min: .3, max: 20, solo: o => o.tipo !== 'seco'},
+      {id: 'dens', txt: 'Grupos de hojas', tipo: 'num', v: 6, paso: 1, min: 1, max: 40, solo: o => o.tipo === 'frondoso' || o.tipo === 'arbusto'},
+      {id: 'capas', txt: 'Capas del pino', tipo: 'num', v: 5, paso: 1, min: 1, max: 20, solo: o => o.tipo === 'pino'},
+      {id: 'hojas', txt: 'Hojas de la palmera', tipo: 'num', v: 8, paso: 1, min: 3, max: 20, solo: o => o.tipo === 'palmera'},
+      {id: 'semilla', txt: 'Variante (cambia la forma)', tipo: 'num', v: 1, paso: 1, min: 1, max: 9999},
+      {id: 'colores', txt: 'Luz y sombra en colores de vértice', tipo: 'chk', v: true},
+      {id: 'fuerza', txt: 'Fuerza de la sombra (0 a 1)', tipo: 'num', v: .6, paso: .1, min: 0, max: 1, solo: o => o.colores},
+      {id: 'sombra', txt: 'Sombra en el suelo de debajo', tipo: 'chk', v: true},
+      {id: 'mTronco', txt: 'Material del tronco y ramas', tipo: 'sel', v: '', ops: () => [['', 'Corteza (se genera sola)'], ...M.mats.map((m, i) => [String(i), m.name])]},
+      {id: 'mHojas', txt: 'Material de las hojas', tipo: 'sel', v: '', ops: () => [['', 'Hojas (se generan solas)'], ...M.mats.map((m, i) => [String(i), m.name])]},
+    ],
+    nota: 'Se planta en el último vértice seleccionado, el último punto de Dibujar o el centro de la vista. Las hojas van a la capa "Follaje", sin colisión. Las tarjetas usan una textura con transparencia y doble cara (Recorte alfa). Cambia "Variante" para otro árbol con los mismos ajustes.',
+    ctx() { return {a: anclaSel()}; },
+    crear(o, c) {
+      let sd = (Math.round(o.semilla) * 2654435761) >>> 0; const rnd = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = sd; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+      const A = c.a, y0 = A.y, S = o.fuerza, partes = [], col = new Map(), pon = (vi, f) => col.set(vi, f);
+      const gF = grupoFollaje(), gT = grupoAct;
+      const mT = o.mTronco !== '' && M.mats[+o.mTronco] ? +o.mTronco : matTex('Corteza (Vertimapa)', texCorteza, false);
+      const opaco = o.copa === 'bolas' && o.tipo !== 'palmera';
+      const mH = o.mHojas !== '' && M.mats[+o.mHojas] ? +o.mHojas : o.tipo === 'palmera' ? matTex('Fronda (Vertimapa)', texFronda, true) : o.tipo === 'pino' && !opaco ? matTex('Agujas (Vertimapa)', texAgujas, true) : opaco ? matTex('Copa (Vertimapa)', () => texHojas(true), false) : matTex('Hojas (Vertimapa)', () => texHojas(false), true);
+      const sol = new V3(.45, .8, .4).normalize();
+      // tubo por un recorrido de puntos con radios
+      const tubo = (pts, rad, lados, m, g) => {
+        const anillos = pts.map((p, i) => {
+          const t = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize();
+          const u = Math.abs(t.y) < .95 ? new V3().crossVectors(t, Y).normalize() : new V3(1, 0, 0), w = new V3().crossVectors(t, u).normalize();
+          return Array.from({length: lados}, (_, k) => { const a = k / lados * Math.PI * 2; return nuevoV(p.clone().addScaledVector(u, Math.cos(a) * rad[i]).addScaledVector(w, Math.sin(a) * rad[i])); });
+        });
+        const caras = [];
+        for (let i = 0; i < anillos.length - 1; i++) for (let k = 0; k < lados; k++) { const j = (k + 1) % lados, cen = pts[i].clone().add(pts[i + 1]).multiplyScalar(.5), q = [anillos[i][k], anillos[i][j], anillos[i + 1][j], anillos[i + 1][k]]; caras.push(caraHacia(q, P(q[0]).add(P(q[2])).multiplyScalar(.5).sub(cen), m, g)); }
+        const fin = anillos[anillos.length - 1]; if (rad[rad.length - 1] > .01) caras.push(caraHacia(fin.slice(), pts[pts.length - 1].clone().sub(pts[pts.length - 2]), m, g));
+        return {verts: anillos.flat(), caras, anillos};
+      };
+      const icosa = (cen, r, m, g) => {
+        const t = (1 + Math.sqrt(5)) / 2, b = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+        const vs = b.map(q => { const d = new V3(...q).normalize(), e = .8 + rnd() * .35; return nuevoV(cen.clone().add(new V3(d.x * r * e, d.y * r * e * (d.y < 0 ? .7 : .95), d.z * r * e))); });
+        const F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+        return {verts: vs, caras: F.map(q => { const ids = q.map(i => vs[i]), mid = ids.map(P).reduce((s2, p) => s2.add(p), new V3()).multiplyScalar(1 / 3); return caraHacia(ids, mid.sub(cen), m, g); })};
+      };
+      const tarjetas = (cen, tam, m, g, n = 3) => {
+        const vs = [], caras = [], giro = rnd() * Math.PI;
+        for (let k = 0; k < n; k++) {
+          const a = giro + k * Math.PI / n, d = new V3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(tam / 2), h = tam / 2;
+          const q = [cen.clone().sub(d).setY(cen.y - h), cen.clone().add(d).setY(cen.y - h), cen.clone().add(d).setY(cen.y + h), cen.clone().sub(d).setY(cen.y + h)].map(nuevoV);
+          const fi = caraHacia(q, new V3(-Math.sin(a), 0, Math.cos(a)), m, g); M.f[fi].uv = {...UVD, fit: true}; vs.push(...q); caras.push(fi);
+        }
+        const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => nuevoV(cen.clone().add(new V3(x * tam * .45, tam * .05, z * tam * .45))));
+        const fi = caraHacia(q, Y, m, g); M.f[fi].uv = {...UVD, fit: true}; vs.push(...q); caras.push(fi);
+        return {verts: vs, caras};
+      };
+      const cono = (cen, r, h, lados, m, g) => {
+        const giro = rnd() * Math.PI, base = Array.from({length: lados}, (_, k) => { const a = giro + k / lados * Math.PI * 2, e = .85 + rnd() * .3; return nuevoV(cen.clone().add(new V3(Math.cos(a) * r * e, (rnd() - .5) * h * .15, Math.sin(a) * r * e))); });
+        const pico = nuevoV(cen.clone().setY(cen.y + h)), caras = [];
+        for (let k = 0; k < lados; k++) { const j = (k + 1) % lados, q = [base[k], base[j], pico], mid = P(base[k]).add(P(base[j])).multiplyScalar(.5); caras.push(caraHacia(q, mid.sub(cen).setY(r * .3), m, g)); }
+        caras.push(caraHacia(base.slice(), Y.clone().negate(), m, g));
+        return {verts: [...base, pico], caras};
+      };
+      // recorrido del tronco: inclinado, con curvatura y algo de temblor
+      const H = o.tipo === 'arbusto' ? 0 : o.altura, inc = (o.incl || 0) * Math.PI / 180, dirI = rnd() * Math.PI * 2;
+      const tronco = n => { const pts = []; for (let i = 0; i <= n; i++) { const t = i / n, lat = Math.sin(inc) * H * t + (o.tipo === 'palmera' ? Math.sin(inc + .3) * H * t * t * .6 : 0), bam = (rnd() - .5) * o.curva * .25 * H / n * (i > 0 ? 1 : 0); pts.push(new V3(A.x + Math.cos(dirI) * lat + bam, y0 + H * t, A.z + Math.sin(dirI) * lat + (rnd() - .5) * o.curva * .25 * H / n * (i > 0 ? 1 : 0))); } return pts; };
+      const hojasV = [], troncoV = [], centros = [];
+      const ponTronco = (r, ycopa) => r.verts.forEach(vi => { const y = P(vi).y, t = H > 0 ? (y - y0) / H : 0; let f = 1 - S * .5 * (1 - Math.min(1, t * 1.6)); if (ycopa !== undefined && y > ycopa) f *= 1 - S * .35; pon(vi, f); troncoV.push(vi); });
+      if (o.tipo === 'frondoso' || o.tipo === 'seco') {
+        const n = 6, pts = tronco(n), rad = pts.map((p, i) => o.tronco * (1 - i / n * .65) * (i === 0 ? 1.25 : 1));
+        const tr = tubo(pts, rad, Math.round(o.lados), mT, gT); partes.push(tr);
+        const ycopa = y0 + H * .55; ponTronco(tr, o.tipo === 'frondoso' ? ycopa : undefined);
+        const cima = pts[n];
+        if (o.tipo === 'frondoso') centros.push({c: cima.clone().add(new V3(0, o.tam * .35, 0)), r: o.tam * .6});
+        const NR = Math.round(o.ramas);
+        const rama = (ini, dir, largo, grosor, nivel) => {
+          const m2 = 3, rp = [], rr = [];
+          for (let i = 0; i <= m2; i++) { const t = i / m2; rp.push(ini.clone().addScaledVector(dir, largo * t).add(new V3((rnd() - .5) * o.curva * .3, t * t * largo * .25, (rnd() - .5) * o.curva * .3))); rr.push(grosor * (1 - t * .7)); }
+          const r = tubo(rp, rr, Math.max(3, Math.round(o.lados / 2)), mT, gT); partes.push(r); ponTronco(r, o.tipo === 'frondoso' ? ycopa : undefined);
+          const fin = rp[m2];
+          if (o.tipo === 'frondoso') centros.push({c: fin.clone(), r: o.tam * (.38 + rnd() * .2)});
+          if (o.tipo === 'seco' && nivel < 2) for (let k = 0; k < 2; k++) { const d2 = dir.clone().applyAxisAngle(Y, (rnd() - .5) * 1.6).add(new V3(0, .4 + rnd() * .4, 0)).normalize(); rama(rp[2 + (k % 2)], d2, largo * .55, grosor * .55, nivel + 1); }
+        };
+        for (let k = 0; k < NR; k++) {
+          const t = .45 + .45 * (k + rnd() * .6) / Math.max(1, NR), i = t * n, i0 = Math.floor(i), ini = pts[i0].clone().lerp(pts[Math.min(n, i0 + 1)], i - i0);
+          const a = k * 2.39996 + rnd() * .6, d = new V3(Math.cos(a), .35 + rnd() * .5, Math.sin(a)).normalize();
+          rama(ini, d, (o.tipo === 'seco' ? H * .45 : o.tam * .9) * (.7 + rnd() * .4), o.tronco * .4 * (1 - t * .4), 0);
+        }
+        if (o.tipo === 'frondoso') { const extra = Math.max(0, Math.round(o.dens) - centros.length); for (let k = 0; k < extra; k++) { const b = centros[Math.floor(rnd() * centros.length)]; centros.push({c: b.c.clone().add(new V3((rnd() - .5) * o.tam * .8, (rnd() - .3) * o.tam * .5, (rnd() - .5) * o.tam * .8)), r: o.tam * (.3 + rnd() * .2)}); } }
+      } else if (o.tipo === 'arbusto') {
+        const nC = Math.max(1, Math.round(o.dens)); for (let k = 0; k < nC; k++) { const a = rnd() * Math.PI * 2, d = rnd() * o.tam * .45; centros.push({c: new V3(A.x + Math.cos(a) * d, y0 + o.tam * (.3 + rnd() * .25), A.z + Math.sin(a) * d), r: o.tam * (.3 + rnd() * .2)}); }
+      } else if (o.tipo === 'pino') {
+        const n = 6, pts = tronco(n), rad = pts.map((p, i) => o.tronco * (1 - i / n * .8) * (i === 0 ? 1.2 : 1));
+        const tr = tubo(pts, rad, Math.round(o.lados), mT, gT); partes.push(tr); ponTronco(tr, y0 + H * .2);
+        const NC = Math.max(1, Math.round(o.capas)), ini = H * .22, alto = H - ini;
+        for (let k = 0; k < NC; k++) {
+          const t = k / NC, y = y0 + ini + alto * t * .92, r = o.tam * (1 - t * .8), hc = alto / NC * 1.9, i = (y - y0) / H * n, i0 = Math.min(n - 1, Math.floor(i)), cen = pts[i0].clone().lerp(pts[i0 + 1], i - i0).setY(y);
+          const r2 = opaco ? cono(cen, r, hc, Math.max(5, Math.round(o.lados) + 1), mH, gF) : (() => { const parts = []; for (let q = 0; q < 2; q++) parts.push(tarjetas(cen.clone().setY(y + hc * .45), r * 2 * (1 - q * .25), mH, gF, 3)); return juntar(parts); })();
+          partes.push(r2); r2.verts.forEach(vi => hojasV.push([vi, k, cen, r]));
+        }
+      } else {   // palmera
+        const n = 8, pts = tronco(n), rad = pts.map((p, i) => o.tronco * (1 - i / n * .35));
+        const tr = tubo(pts, rad, Math.round(o.lados), mT, gT); partes.push(tr); ponTronco(tr);
+        // anillos de la corteza: oscurecer uno sí uno no
+        tr.anillos.forEach((an, i) => an.forEach(vi => col.set(vi, (col.get(vi) || 1) * (i % 2 ? 1 - S * .25 : 1))));
+        const cima = pts[n], NH = Math.round(o.hojas);
+        for (let k = 0; k < NH; k++) {
+          const a = k / NH * Math.PI * 2 + rnd() * .4, d = new V3(Math.cos(a), 0, Math.sin(a)), lado = new V3().crossVectors(d, Y).normalize(), L = o.tam * (.8 + rnd() * .35), sube = .25 + rnd() * .35, cae = .9 + rnd() * .5, segs = 5;
+          const fila = [];
+          for (let i = 0; i <= segs; i++) { const t = i / segs, ancho = L * .22 * Math.sin(Math.PI * Math.min(1, t * 1.05 + .05)), p = cima.clone().addScaledVector(d, L * t).add(new V3(0, L * (sube * t - cae * t * t), 0)); fila.push([nuevoV(p.clone().addScaledVector(lado, -ancho)), nuevoV(p.clone().addScaledVector(lado, ancho))]); }
+          const caras = [];
+          for (let i = 0; i < segs; i++) { const q = [fila[i][0], fila[i][1], fila[i + 1][1], fila[i + 1][0]]; const fi = caraHacia(q, Y, mH, gF); M.f[fi].uv = {...UVD, fit: true}; caras.push(fi); }
+          const r2 = {verts: fila.flat(), caras}; partes.push(r2); r2.verts.forEach(vi => hojasV.push([vi, k, cima, L]));
+        }
+      }
+      // copa con bolas o tarjetas en los centros
+      centros.forEach((cc, k) => { const r2 = opaco ? icosa(cc.c, cc.r, mH, gF) : tarjetas(cc.c, cc.r * 2.1, mH, gF, 3); partes.push(r2); r2.verts.forEach(vi => hojasV.push([vi, k, null, 0])); });
+      // colores de las hojas: oscuro dentro y abajo, claro arriba y del lado del sol, con un tono por grupo
+      if (hojasV.length) {
+        const todos = hojasV.map(([vi]) => P(vi)), cg = todos.reduce((s2, p) => s2.add(p), new V3()).multiplyScalar(1 / todos.length);
+        let R = 0; todos.forEach(p => { R = Math.max(R, p.distanceTo(cg)); }); R = R || 1;
+        const tonos = {}; hojasV.forEach(([vi, k]) => { if (!(k in tonos)) tonos[k] = 1 + (rnd() - .5) * .3; });
+        hojasV.forEach(([vi, k]) => { const p = P(vi), rel = p.clone().sub(cg).divideScalar(R), up = Math.max(0, Math.min(1, rel.y * .5 + .5)), fuera = Math.min(1, rel.length()), lado = rel.lengthSq() > 1e-6 ? rel.clone().normalize().dot(sol) * .5 + .5 : .5;
+          pon(vi, tonos[k] * ((1 - S * .65) + S * .65 * (.35 * up + .35 * fuera + .3 * lado) * 1.25)); });
+      }
+      if (o.colores) col.forEach((f, vi) => { const v = M.v[vi]; if (!v) return; const x = Math.max(0, Math.min(1.3, f)); v[3] = v[4] = v[5] = x; });
+      // sombra en el suelo: divide un poco el suelo de debajo y lo oscurece
+      if (o.sombra) {
+        const rs = o.tipo === 'arbusto' ? o.tam * .8 : o.tipo === 'seco' ? H * .35 : o.tam * 1.1, cx = A.x + (o.tipo === 'arbusto' ? 0 : Math.cos(dirI) * Math.sin(inc) * H * .6), cz = A.z + (o.tipo === 'arbusto' ? 0 : Math.sin(dirI) * Math.sin(inc) * H * .6);
+        const nuevos = new Set(partes.flatMap(r => r.caras));
+        let suelo = M.f.map((f, fi) => fi).filter(fi => !nuevos.has(fi) && M.f[fi] && M.f[fi].i.every(i => Math.abs(M.v[i][1] - y0) < .06) && (() => { const xs = M.f[fi].i.map(i => M.v[i][0]), zs = M.f[fi].i.map(i => M.v[i][2]); return Math.min(...xs) < cx + rs && Math.max(...xs) > cx - rs && Math.min(...zs) < cz + rs && Math.max(...zs) > cz - rs; })());
+        if (suelo.length) {
+          const pasoS = Math.max(.25, rs / 4);
+          for (const e of [0, 2]) { const c0 = e ? cz : cx; for (let x = Math.ceil((c0 - rs) / pasoS) * pasoS; x < c0 + rs; x += pasoS) suelo = cortarEje(suelo, e, Math.round(x * 1000) / 1000); }
+          const vs = new Set(); suelo.forEach(fi => M.f[fi].i.forEach(i => vs.add(i)));
+          vs.forEach(i => { const v = M.v[i], d = Math.hypot(v[0] - cx, v[2] - cz) / rs; if (d >= 1) return; const k = 1 - S * .6 * (1 - d * d); v[3] *= k; v[4] *= k; v[5] *= k; });
+        }
+      }
+      return juntar(partes);
     }
   },
   degradado: {
@@ -15523,6 +15728,7 @@ const ops = {
   carasSuave() { sombCaras(true); }, carasPlano() { sombCaras(false); },
   bordesSuave() { sombBordes(false, false); }, bordesDuro() { sombBordes(true, false); },
   vertsSuave() { sombBordes(false, true); }, vertsDuro() { sombBordes(true, true); },
+  arbol() { abrirHerr('arbol'); },
   suavizar(opciones) {
     if (opciones) return abrirHerr('suavizar');
     const T = HERR.suavizar, c = T.ctx(); if (typeof c === 'string') return aviso(c);
@@ -16793,7 +16999,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.25.2';
+const VERSION = '1.26.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
