@@ -1,7 +1,7 @@
 {
-  "version": "1.36.0",
+  "version": "1.37.0",
   "archivo": "Vertimapa.html",
-  "sha256": "406585f3c10a2b624e2e5617ce3c7c54ec5637d8dd9fb57b7188dbc03063c9e2",
+  "sha256": "66f996f1728ae4575c0509adfaaff733d890646a6e4ea326857d4a2f161371cf",
   "electron_min": "33.2.1",
-  "notas": "Árboles: copa clara arriba y oscura abajo, tronco claro abajo que se oscurece hacia la copa, raíces gruesas tipo pie fundidas con la base del tronco."
+  "notas": "Arbustos con 7 formas: redondo, rastrero, alto en columna, seto, con flores (4 colores), helecho y matorral seco."
 }
