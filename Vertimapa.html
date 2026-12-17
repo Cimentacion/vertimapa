@@ -15046,20 +15046,20 @@ const HERR = {
         return {verts: vs, caras};
       };
       // tubo por un recorrido de puntos con radios
-      const tubo = (pts, rad, lados, m, g) => {
+      const tubo = (pts, rad, lados, m, g, sigue) => {
         const anillos = pts.map((p, i) => {
           const t = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize();
           const u = Math.abs(t.y) < .95 ? new V3().crossVectors(t, Y).normalize() : new V3(1, 0, 0), w = new V3().crossVectors(t, u).normalize();
           return Array.from({length: lados}, (_, k) => { const a = k / lados * Math.PI * 2; return nuevoV(p.clone().addScaledVector(u, Math.cos(a) * rad[i]).addScaledVector(w, Math.sin(a) * rad[i])); });
         });
-        const caras = [], repU = rad[0] > .15 ? 2 : 1, alto = 2 * Math.PI * Math.max(.02, rad[0]) / repU, vAc = [0];
+        const caras = [], repU = sigue ? sigue.repU : rad[0] > .15 ? 2 : 1, alto = sigue ? sigue.alto : 2 * Math.PI * Math.max(.02, rad[0]) / repU, vAc = [sigue ? sigue.vFin : 0];
         for (let i = 1; i < pts.length; i++) vAc.push(vAc[i - 1] + pts[i].distanceTo(pts[i - 1]) / alto);
-        const sem = (((Math.sin(pts[0].x * 12.9898 + pts[0].z * 78.233 + pts[0].y * 37.719) * 43758.5453) % 1 + 1) % 1) * .5;   // desfase para que ramas vecinas no repitan la misma veta
+        const sem = sigue ? sigue.sem : (((Math.sin(pts[0].x * 12.9898 + pts[0].z * 78.233 + pts[0].y * 37.719) * 43758.5453) % 1 + 1) % 1) * .5;   // desfase para que ramas vecinas no repitan la misma veta
         for (let i = 0; i < anillos.length - 1; i++) for (let k = 0; k < lados; k++) { const j = (k + 1) % lados, cen = pts[i].clone().add(pts[i + 1]).multiplyScalar(.5), q = [anillos[i][k], anillos[i][j], anillos[i + 1][j], anillos[i + 1][k]];
           const uvq = new Map([[q[0], [k / lados * repU + sem, vAc[i]]], [q[1], [(k + 1) / lados * repU + sem, vAc[i]]], [q[2], [(k + 1) / lados * repU + sem, vAc[i + 1]]], [q[3], [k / lados * repU + sem, vAc[i + 1]]]]);
           const fi = caraHacia(q, P(q[0]).add(P(q[2])).multiplyScalar(.5).sub(cen), m, g); M.f[fi].uv = {q: M.f[fi].i.map(vi => uvq.get(vi).map(x => +x.toFixed(4)))}; caras.push(fi); }
         const fin = anillos[anillos.length - 1]; if (rad[rad.length - 1] > .01) caras.push(caraHacia(fin.slice(), pts[pts.length - 1].clone().sub(pts[pts.length - 2]), m, g));
-        return {verts: anillos.flat(), caras, anillos};
+        return {verts: anillos.flat(), caras, anillos, repU, alto, vFin: vAc[vAc.length - 1], sem};
       };
       const icosa = (cen, r, m, g) => {
         const t = (1 + Math.sqrt(5)) / 2, b = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
@@ -15094,15 +15094,22 @@ const HERR = {
         const sx = am * (Math.sin(t * Math.PI * 2 * f1 + ph1) + .5 * Math.sin(t * Math.PI * 2 * f2 + ph2)), sz = am * (Math.sin(t * Math.PI * 2 * f1 * .8 + ph3) + .5 * Math.cos(t * Math.PI * 2 * f2 + ph1));
         pts.push(new V3(A.x + Math.cos(dirI) * lat + sx, y0 + H * t, A.z + Math.sin(dirI) * lat + sz)); } return pts; };
       // raíces: salen del pie, se retuercen y se meten en el suelo
-      const raices = (pts, r0) => { const NRz = Math.round(o.raices || 0), out = [];
+      const raices = (pts, r0, trTubo) => { const NRz = Math.round(o.raices || 0), out = [], dirs = [];
         for (let k = 0; k < NRz; k++) {
           const a = k / NRz * Math.PI * 2 + (rnd() - .5) * .7, d = new V3(Math.cos(a), 0, Math.sin(a)), lado = new V3(-d.z, 0, d.x), L = r0 * (3.2 + rnd() * 2.5), m = 5, rp = [], rr = [];
-          for (let i = 0; i <= m; i++) { const t = i / m, ond = Math.sin(t * Math.PI * (1.5 + rnd() * .3) + k) * r0 * .5 * o.curva;
-            rp.push(pts[0].clone().addScaledVector(d, r0 * .55 + L * t).addScaledVector(lado, ond).setY(y0 + r0 * (1.3 - 1.25 * Math.pow(t, .6)) - t * t * r0 * .5)); rr.push(r0 * (.55 - .47 * t)); }
-          const r = tubo(rp, rr, Math.max(4, Math.round(o.lados) - 2), mT, gT); partes.push(r); out.push(r);
-        } return out; };
-      const hojasV = [], troncoV = [], centros = [];
-      const ponTronco = (r, ycopa) => r.verts.forEach(vi => { const y = P(vi).y, t = H > 0 ? (y - y0) / H : 0; let f = 1 - S * .5 * (1 - Math.min(1, t * 1.6)); if (ycopa !== undefined && y > ycopa) f *= 1 - S * .35; pon(vi, f); troncoV.push(vi); });
+          // nace dentro del tronco y a cierta altura, baja en curva y se hunde en el suelo
+          for (let i = 0; i <= m; i++) { const t = i / m, ond = Math.sin(t * Math.PI * (1.5 + rnd() * .3) + k) * r0 * .5 * o.curva * t;
+            rp.push(pts[0].clone().addScaledVector(d, r0 * .15 + L * Math.pow(t, 1.15)).addScaledVector(lado, ond).setY(y0 + r0 * 2.3 * Math.pow(1 - t, 1.7) + r0 * .12 - t * t * r0 * .35)); rr.push(r0 * (.78 - .7 * Math.pow(t, .8))); }
+          const r = tubo(rp, rr, Math.max(4, Math.round(o.lados) - 2), mT, gT);
+          // contrafuerte: al principio la raíz es más alta que ancha, luego se redondea
+          r.anillos.forEach((an, i) => { const t = i / m, eV = 1.55 - .55 * t, eL = .55 + .45 * t; an.forEach(vi => { const off = P(vi).sub(rp[i]), ly = off.y, ll = off.dot(lado), ld = off.dot(d); const nv = rp[i].clone().addScaledVector(d, ld).addScaledVector(lado, ll * eL).add(new V3(0, ly * eV, 0)); nv.y = Math.max(nv.y, y0 - r0 * .4); M.v[vi][0] = nv.x; M.v[vi][1] = nv.y; M.v[vi][2] = nv.z; }); });
+          partes.push(r); out.push(r); dirs.push(d);
+        }
+        // la base del tronco se abomba hacia cada raíz para que nazcan del tronco
+        if (trTubo && dirs.length) trTubo.anillos.slice(0, 3).forEach((an, i) => { const c = pts[i], k2 = [.5, .3, .12][i]; an.forEach(vi => { const off = P(vi).sub(c); off.y = 0; const l = off.length(); if (l < 1e-6) return; const dn = off.clone().divideScalar(l); let b = 0; dirs.forEach(d => { b = Math.max(b, Math.pow(Math.max(0, dn.dot(d)), 6)); }); const nl = l * (1 + k2 * b); M.v[vi][0] = c.x + dn.x * nl; M.v[vi][2] = c.z + dn.z * nl; }); });
+        return out; };
+      const hojasV = [], troncoV = [], centros = [], segsR = [], masasS = [], soldar = [];
+      const ponTronco = (r, ycopa) => r.verts.forEach(vi => { const y = P(vi).y, t = H > 0 ? (y - y0) / H : 0; let f = 1 - S * .5 * (1 - Math.min(1, t * 1.6)); if (ycopa !== undefined && y > ycopa - H * .1) f *= 1 - S * .35 * Math.min(1, (y - ycopa + H * .1) / (H * .3)); pon(vi, f); troncoV.push(vi); });
       if (o.tipo === 'frondoso' || o.tipo === 'seco') {
         const n = 10, estilo = o.estiloR || 'abiertas';
         const nudos = rad => o.nudoso ? rad.map((r0, i) => i < 2 ? r0 : r0 * (.88 + rnd() * .22) * (rnd() < .15 ? 1.25 : 1)) : rad;
@@ -15122,14 +15129,14 @@ const HERR = {
             const k = 5, base = pts.slice(0, k + 1), rb = rad.slice(0, k + 1); guias.push({pts: base, rad: rb, desde: 0, tronco: true});
             for (let q = 0; q < 2; q++) { const sg = q ? 1 : -1, lat = new V3(Math.cos(dirI + 1.57), 0, Math.sin(dirI + 1.57)).multiplyScalar(sg), pp = [base[k].clone()], m3 = 6;
               for (let i = 1; i <= m3; i++) { const t = i / m3; pp.push(base[k].clone().addScaledVector(lat, H * .28 * Math.sin(t * 1.2)).add(new V3(Math.sin(t * 5 + q) * o.curva * .2, H * .55 * t, Math.cos(t * 4 + q) * o.curva * .2))); }
-              guias.push({pts: pp, rad: nudos(pp.map((p, i) => rb[k] * .78 * (1 - i / m3 * .6))), desde: .0});
+              guias.push({pts: pp, rad: nudos(pp.map((p, i) => rb[k] * (i === 0 ? 1 : .8 * (1 - i / m3 * .6)))), desde: .0, horq: true});
             }
           } else guias.push({pts, rad, desde: 0, tronco: true});
         }
         const ycopa = y0 + H * .5;
-        guias.forEach((gu, gi) => { const tr = tubo(gu.pts, gu.rad, Math.round(o.lados), mT, gT); partes.push(tr); ponTronco(tr, o.tipo === 'frondoso' ? ycopa : undefined); sombrearTubo(tr, gu.pts, gi > 0 && forma === 'bifurcado'); gu.tubo = tr;
+        guias.forEach((gu, gi) => { const tr = tubo(gu.pts, gu.rad, Math.round(o.lados), mT, gT, gi > 0 && forma === 'bifurcado' ? guias[0].tubo : undefined); partes.push(tr); ponTronco(tr, o.tipo === 'frondoso' ? ycopa : undefined); sombrearTubo(tr, gu.pts, gi > 0 && forma === 'bifurcado'); gu.tubo = tr; if (gu.horq) { const top = guias[0].tubo.anillos[guias[0].tubo.anillos.length - 1]; tr.anillos[0].forEach(vi => { let best = top[0], bd = Infinity; top.forEach(tv => { const d = P(tv).distanceTo(P(vi)); if (d < bd) { bd = d; best = tv; } }); M.v[vi][0] = M.v[best][0]; M.v[vi][1] = M.v[best][1]; M.v[vi][2] = M.v[best][2]; soldar.push([vi, best]); }); } if (gi > 0) segsR.push({rp: gu.pts, rr: gu.rad, vs: new Set(tr.verts)});
           if (o.tipo === 'frondoso') { const c2 = gu.pts[gu.pts.length - 1]; if (forma !== 'bifurcado' || gi > 0) centros.push({c: c2.clone().add(new V3(0, o.tam * .3, 0)), r: o.tam * .6}); } });
-        const pie = guias[0].pts; raices(pie, o.tronco * (forma === 'multiple' ? 1.2 : 1)).forEach(r => r.verts.forEach(vi => { const y = P(vi).y; pon(vi, (1 - S * .55) + S * .3 * Math.min(1, (y - y0) / (o.tronco * 1.5))); troncoV.push(vi); }));
+        const pie = guias[0].pts; raices(pie, o.tronco * (forma === 'multiple' ? 1.2 : 1), guias[0].tubo).forEach(r => r.verts.forEach(vi => { const y = P(vi).y; pon(vi, (1 - S * .55) + S * .3 * Math.min(1, (y - y0) / (o.tronco * 1.5))); troncoV.push(vi); }));
         const NR = Math.round(o.ramas);
         const rama = (ini, dir, largo, grosor, nivel) => {
           const m2 = 5, rp = [], rr = [], lado = new V3().crossVectors(dir, Y).normalize(), ph = rnd() * 6.28, ph2 = rnd() * 6.28;
@@ -15139,7 +15146,7 @@ const HERR = {
             const vert = estilo === 'retorcidas' ? Math.sin(t * 7 + ph2) * largo * .07 : 0;
             rp.push(ini.clone().addScaledVector(dir, largo * t).addScaledVector(lado, ond).add(new V3(0, sube + vert, 0))); rr.push(grosor * (1 - t * .75));
           }
-          const r = tubo(rp, rr, Math.max(3, Math.round(o.lados / 2)), mT, gT); partes.push(r); ponTronco(r, o.tipo === 'frondoso' ? ycopa : undefined); sombrearTubo(r, rp, true);
+          const r = tubo(rp, rr, Math.max(3, Math.round(o.lados / 2)), mT, gT); segsR.push({rp, rr, vs: new Set(r.verts)}); partes.push(r); ponTronco(r, o.tipo === 'frondoso' ? ycopa : undefined); sombrearTubo(r, rp, true);
           const fin = rp[m2];
           if (o.tipo === 'frondoso') ramasHoja.push({rp, nivel});
           if (o.tipo === 'frondoso') {
@@ -15200,7 +15207,7 @@ const HERR = {
           const R0 = o.tam * .6 * vol * (nivel ? .72 : 1) * (.85 + rnd() * .3);
           const c = p.clone().add(new V3(0, R0 * (o.estiloR === 'caidas' ? -.2 : .25), 0));
           if (usadas.some(u => u.c.distanceTo(c) < (u.r + R0) * .55)) return;   // no fundir dos masas en una
-          usadas.push({c, r: R0});
+          usadas.push({c, r: R0}); masasS.push({c, r: R0});
           if (mixta) { const nu = icosa(c, R0 * .33, mNucleo, gF); partes.push(nu); nu.verts.forEach(vi => { hojasV.push([vi, k, null, 0, true]); masaLocal.set(vi, Math.max(-1, Math.min(1, (M.v[vi][1] - c.y) / R0))); }); }
           partes.push(masaHojas(c, R0, k));
           if (rp && !nivel) { const m2 = rp[Math.floor(rp.length / 2)]; partes.push(masaHojas(m2.clone().add(new V3(0, R0 * .15, 0)), R0 * .45, k)); }   // matita pequeña a media rama
@@ -15240,12 +15247,32 @@ const HERR = {
           tinte.set(vi, [bb * (1 + S * .1 * (luz - .5)), bb * (1 + S * .05 * (luz - .5)), bb * (1 - S * .25 * (luz - .5))]); });
       }
       // volumen unificado: todo el árbol, de abajo (oscuro) a arriba (claro); el tronco empalma con la copa
+      // sombras sobre la madera: nacimiento de cada rama, ramas y masas de hojas tapando el sol, y penumbra bajo la copa
+      if (troncoV.length && S > 0) {
+        const esf = masasS.length ? masasS : centros.map(cc => ({c: cc.c, r: cc.r})), yC = esf.length ? Math.min(...esf.map(e => e.c.y - e.r * .6)) : Infinity;
+        const segs = []; segsR.forEach(({rp, rr, vs}) => { for (let i = 0; i < rp.length - 1; i++) segs.push({a: rp[i], b: rp[i + 1], r: (rr[i] + rr[i + 1]) / 2, vs}); });
+        const dRayoSeg = (o2, d, a, b) => {   // distancia mínima entre el rayo o2+t·d (t>0) y el segmento ab
+          const u = b.clone().sub(a), w = o2.clone().sub(a), aa = u.dot(u), bb = u.dot(d), cc2 = w.dot(u), dd = w.dot(d), den = aa - bb * bb;
+          let sc = den > 1e-9 ? (bb * dd - cc2) / den : 0; sc = Math.max(0, Math.min(1, sc)); let tc = bb * sc - dd; if (tc < 0) tc = 0;
+          const q = o2.clone().addScaledVector(d, tc), pq = a.clone().addScaledVector(u, sc); return [q.distanceTo(pq), tc]; };
+        new Set(troncoV).forEach(vi => {
+          const p = P(vi); let f = 1;
+          segsR.forEach(({rp, rr, vs}) => { if (vs.has(vi)) return; const d = p.distanceTo(rp[0]), R0 = rr[0] * 3.6; if (d < R0) f *= 1 - S * .5 * Math.pow(1 - d / R0, 1.5); });   // axila de la rama
+          let somb = 0;
+          for (const sg of segs) { if (sg.vs.has(vi)) continue; const [dd, tt] = dRayoSeg(p, sol, sg.a, sg.b); if (tt > sg.r && dd < sg.r * 1.4) { somb = Math.max(somb, .55); break; } }
+          for (const e of esf) { const oc = p.clone().sub(e.c), b = oc.dot(sol), c2 = oc.lengthSq() - e.r * e.r * .7; if (c2 < 0 || (b < 0 && b * b - c2 > 0)) { somb = Math.max(somb, c2 < 0 ? .35 : .7); } }
+          f *= 1 - S * .55 * somb;
+          if (p.y < yC && p.y > yC - (yC - y0) * .6) f *= 1 - S * .25 * (1 - (yC - p.y) / ((yC - y0) * .6));   // penumbra justo bajo la copa
+          if (f < 1) col.set(vi, (col.has(vi) ? col.get(vi) : 1) * f);
+        });
+      }
       if (hojasV.length || troncoV.length) {
         let yTop = y0 + .01, yCb = Infinity; hojasV.forEach(([vi]) => { const y = M.v[vi][1]; yTop = Math.max(yTop, y); yCb = Math.min(yCb, y); }); troncoV.forEach(vi => { yTop = Math.max(yTop, M.v[vi][1]); });
         if (!isFinite(yCb)) yCb = y0; const alto = Math.max(.1, yTop - y0), altoC = Math.max(.1, yTop - yCb);
         col.forEach((f, vi) => { const t = Math.max(0, Math.min(1, (M.v[vi][1] - y0) / alto)); col.set(vi, f * ((1 - S * .45) + S * .5 * Math.pow(t, .8))); });
         tinte.forEach(([r, g, b], vi) => { const t = Math.max(0, Math.min(1, (M.v[vi][1] - yCb) / altoC)), k = (1 - S * .8) + S * .85 * Math.pow(t, .9); tinte.set(vi, [Math.max(.2, r * k), Math.max(.22, g * k), Math.max(.18, b * k)]); });
       }
+      soldar.forEach(([a, b]) => { if (col.has(b)) col.set(a, col.get(b)); });   // la horquilla toma el color del tronco en la unión
       if (o.colores) { col.forEach((f, vi) => { const v = M.v[vi]; if (!v) return; const x = Math.max(0, Math.min(1.3, f)); v[3] = v[4] = v[5] = x; }); tinte.forEach(([r, g, b], vi) => { const v = M.v[vi]; if (!v) return; v[3] = Math.max(0, Math.min(1.35, r)); v[4] = Math.max(0, Math.min(1.35, g)); v[5] = Math.max(0, Math.min(1.35, b)); }); }
       // sombra en el suelo: divide un poco el suelo de debajo y lo oscurece
       if (o.sombra) {
@@ -17195,7 +17222,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.34.1';
+const VERSION = '1.35.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

@@ -1,7 +1,7 @@
 {
-  "version": "1.34.1",
+  "version": "1.35.0",
   "archivo": "Vertimapa.html",
-  "sha256": "cd4c4d355e241db02eb739848bc20b84521485808da06221220f138efc3d93a3",
+  "sha256": "f4c174c277d039151277c96f3536cb88187dd67c728bda4da574b42bd8a8ca28",
   "electron_min": "33.2.1",
-  "notas": "Troncos, ramas y raíces con UV cilíndrica: la corteza da la vuelta y sube sin cortes."
+  "notas": "Árboles: las ramas y las masas de hojas sombrean tronco y ramas (axilas, sombra hacia el sol, penumbra bajo la copa). Raíces tipo contrafuerte que nacen del tronco, base abombada hacia ellas y horquilla soldada sin escalón."
 }
