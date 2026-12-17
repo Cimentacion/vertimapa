@@ -1,7 +1,7 @@
 {
-  "version": "1.31.0",
+  "version": "1.32.0",
   "archivo": "Vertimapa.html",
-  "sha256": "847621e0b358fa94823abf327c6ca50f1f3e6581e164dd5feb71745fd4bf8de7",
+  "sha256": "a0fbcdbd2be224db00f3687307de58975ba970d607e859a12c57526acabb8563",
   "electron_min": "33.2.1",
-  "notas": "Árboles: hojas sueltas (ramitas del pack en tarjetas pequeñas) repartidas en volumen, ajuste de Volumen de hojas, y más contraste de color en hojas y ramas."
+  "notas": "Árboles: las hojas van pegadas a las ramas (sin trozos flotando) y un degradado general de colores de vértice de abajo (oscuro) a arriba (claro) que une copa y tronco."
 }
