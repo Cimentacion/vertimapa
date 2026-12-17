@@ -1,7 +1,7 @@
 {
-  "version": "1.37.0",
+  "version": "1.38.0",
   "archivo": "Vertimapa.html",
-  "sha256": "66f996f1728ae4575c0509adfaaff733d890646a6e4ea326857d4a2f161371cf",
+  "sha256": "7ce1c46300262ac53397b8173ef6fae7ebd83d0aa510de3727bf84d1378c96c3",
   "electron_min": "33.2.1",
-  "notas": "Arbustos con 7 formas: redondo, rastrero, alto en columna, seto, con flores (4 colores), helecho y matorral seco."
+  "notas": "15 tipos de arbusto: nuevos con bayas, hoja roja, verde claro, hierba alta, plumero de la pampa, lavanda, palmito y chumbera. Escala grande, gigante y descomunal."
 }
