@@ -14901,6 +14901,11 @@ const texTorreta = () => lienzo(128, 512, (x, r, w, h) => { x.clearRect(0, 0, w,
   x.lineWidth = 4; const paso = 40;
   for (let y = 0; y < h - 8; y += paso) { const a = half(y), b = half(y + paso); x.beginPath(); x.moveTo(w / 2 - a, h - y); x.lineTo(w / 2 + b, h - y - paso); x.moveTo(w / 2 + a, h - y); x.lineTo(w / 2 - b, h - y - paso); x.moveTo(w / 2 - b, h - y - paso); x.lineTo(w / 2 + b, h - y - paso); x.stroke(); } });
 const texHormigon = () => lienzo(32, 32, (x, r, w, h) => { x.fillStyle = '#9a978f'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { const c = 130 + Math.floor(r() * 50); x.fillStyle = `rgb(${c},${c - 2},${c - 8})`; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 2), 1); } });
+const texAcero = () => lienzo(32, 32, (x, r, w, h) => { x.fillStyle = '#aeb2b5'; x.fillRect(0, 0, w, h); for (let y = 0; y < h; y++) { const c = 160 + Math.floor(r() * 30); x.fillStyle = `rgba(${c},${c + 3},${c + 6},.55)`; x.fillRect(0, y, w, 1); } for (let i = 0; i < 12; i++) { x.fillStyle = 'rgba(70,72,75,.35)'; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 2, 1); } });
+const texHierro = () => lienzo(32, 32, (x, r, w, h) => { x.fillStyle = '#2d2f31'; x.fillRect(0, 0, w, h); for (let i = 0; i < 70; i++) { const c = 35 + Math.floor(r() * 25); x.fillStyle = `rgb(${c},${c + 1},${c + 3})`; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 2), 1); } for (let i = 0; i < 14; i++) { x.fillStyle = r() < .5 ? '#5b3a24' : '#6e4426'; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 3), 1 + Math.floor(r() * 2)); } });
+const texPintado = () => lienzo(32, 32, (x, r, w, h) => { x.fillStyle = '#3e6a52'; x.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { const c = r(); x.fillStyle = c < .7 ? 'rgba(90,140,110,.35)' : 'rgba(30,50,40,.4)'; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 2, 1); } for (let i = 0; i < 6; i++) { x.fillStyle = '#8d8f8c'; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 3), 1); } });
+const texPiedraClara = () => lienzo(64, 64, (x, r, w, h) => { x.fillStyle = '#cdc3ab'; x.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { const c = 175 + Math.floor(r() * 50); x.fillStyle = `rgb(${c},${c - 8},${c - 26})`; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 3), 1 + Math.floor(r() * 2)); } for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(110,100,80,.45)'; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1, 1); } });
+const texMaderaTablon = () => lienzo(32, 64, (x, r, w, h) => { x.fillStyle = '#7a5434'; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i++) { const c = r(); x.fillStyle = c < .3 ? 'rgba(60,38,20,.55)' : c < .6 ? 'rgba(150,108,70,.35)' : 'rgba(110,76,46,.3)'; x.fillRect(i, 0, 1, h); } for (let i = 0; i < 4; i++) { const yy = Math.floor(r() * h); x.fillStyle = 'rgba(50,30,15,.6)'; x.beginPath(); x.ellipse(Math.floor(r() * w), yy, 2, 3, 0, 0, 7); x.fill(); } });
 const texCorteza = () => lienzo(32, 64, (x, r, w, h) => {
   x.fillStyle = '#5a4030'; x.fillRect(0, 0, w, h);
   for (let i = 0; i < 26; i++) { const cx = Math.floor(r() * w), c = ['#3e2b1f', '#6f523c', '#4a3527', '#7b5d44'][Math.floor(r() * 4)]; x.fillStyle = c; let y = Math.floor(r() * h); const l = 8 + Math.floor(r() * 30); for (let k = 0; k < l; k++) { x.fillRect((cx + Math.round(Math.sin((y + k) * .3) * .8) + w) % w, (y + k) % h, 1 + (r() < .3 ? 1 : 0), 1); } }
@@ -15606,45 +15611,70 @@ const HERR = {
       {id: 'lado', txt: 'La pared está a la', tipo: 'sel', v: 'izq', ops: [['izq', 'Izquierda del recorrido'], ['der', 'Derecha del recorrido']], solo: o => o.estilo === 'pared'},
       {id: 'sepPared', txt: 'Separación de la pared (m)', tipo: 'num', v: .07, paso: .01, min: .02, solo: o => o.estilo === 'pared'},
       {id: 'cerrar', txt: 'Cerrar el recorrido', tipo: 'chk', v: false},
+      {id: 'suave', txt: 'Curvar suave entre los puntos', tipo: 'chk', v: false},
+      {id: 'apoyar', txt: 'Apoyar postes y barrotes en el suelo (escaleras, desniveles)', tipo: 'chk', v: true},
+      {id: 'mat', txt: 'Material', tipo: 'sel', v: 'auto', ops: [['auto', 'Automático según el tipo (con textura)'], ['actual', 'El material seleccionado']]},
       {id: 'colores', txt: 'Vertex colors (sombras)', tipo: 'chk', v: true},
       {id: 'fuerza', txt: 'Fuerza de la sombra', tipo: 'num', v: .6, paso: .05, min: 0, max: 1, solo: o => o.colores},
     ],
-    nota: 'Recorrido: vértices seleccionados en orden (Mayús+clic) o puntos marcados en Dibujar. Con "Agarradera de pared" marca el recorrido pegado a la pared, a ras de suelo: la barra se pone a la altura indicada.',
-    ctx() { const r = rutaSel(); return typeof r === 'string' ? r : {ruta: r}; },
+    nota: 'Recorrido: vértices seleccionados en orden (Mayús+clic) o puntos marcados en Dibujar. Sube cuestas y escaleras: marca los puntos a la altura del suelo o de los peldaños (por ejemplo, en el borde de abajo y en el de arriba) y la barandilla sigue la pendiente. Con "Agarradera de pared" marca el recorrido pegado a la pared, a ras de suelo: la barra se pone a la altura indicada.',
+    ctx() { const r = rutaSel(); return typeof r === 'string' ? r : {ruta: r, nf: M.f.length}; },
     crear(o, c) {
-      const r = c.ruta.slice(); if (o.cerrar && r.length > 2) r.push(r[0].clone());
-      const H = o.altura, m = matAct, partes = [], es = o.estilo || 'basica', gP = o.gPoste, gR = o.gPasa, sb = Math.max(0, o.barrotes || 0);
+      let r = c.ruta.slice(); if (o.cerrar && r.length > 2) r.push(r[0].clone());
+      // curva suave (Catmull-Rom) entre los puntos marcados
+      if (o.suave && r.length > 2) { const q = [], k0 = i => r[Math.max(0, Math.min(r.length - 1, i))];
+        for (let i = 0; i < r.length - 1; i++) { const p0 = o.cerrar && i === 0 ? r[r.length - 2] : k0(i - 1), p1 = r[i], p2 = r[i + 1], p3 = o.cerrar && i === r.length - 2 ? r[1] : k0(i + 2), L = p1.distanceTo(p2), sub = Math.max(2, Math.round(L / .35));
+          for (let j = 0; j < sub; j++) { const t = j / sub, t2 = t * t, t3 = t2 * t; q.push(new V3().addScaledVector(p0, -.5 * t3 + t2 - .5 * t).addScaledVector(p1, 1.5 * t3 - 2.5 * t2 + 1).addScaledVector(p2, -1.5 * t3 + 2 * t2 + .5 * t).addScaledVector(p3, .5 * t3 - .5 * t2)); } }
+        q.push(r[r.length - 1].clone()); r = q; }
+      // suelo bajo un punto: la cara más alta que haya debajo (de lo que ya había antes de la barandilla)
+      const rejS = new Map(), celS = 1, claveS = (x, z) => Math.floor(x / celS) + ',' + Math.floor(z / celS);
+      if (o.apoyar) { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; r.forEach(p => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); });
+        for (let fi = 0; fi < Math.min(c.nf, M.f.length); fi++) { const f = M.f[fi]; let a = Infinity, b = -Infinity, cc = Infinity, d = -Infinity; f.i.forEach(k => { const v = M.v[k]; a = Math.min(a, v[0]); b = Math.max(b, v[0]); cc = Math.min(cc, v[2]); d = Math.max(d, v[2]); });
+          if (b < x0 - 1 || a > x1 + 1 || d < z0 - 1 || cc > z1 + 1) continue;
+          for (let gx = Math.floor(a / celS); gx <= Math.floor(b / celS); gx++) for (let gz = Math.floor(cc / celS); gz <= Math.floor(d / celS); gz++) { const k = gx + ',' + gz; if (!rejS.has(k)) rejS.set(k, []); rejS.get(k).push(fi); } } }
+      const suelo = p => { if (!o.apoyar) return p.y; let best = -Infinity; (rejS.get(claveS(p.x, p.z)) || []).forEach(fi => { const f = M.f[fi], A = M.v[f.i[0]];
+          for (let t = 1; t < f.i.length - 1; t++) { const B = M.v[f.i[t]], C = M.v[f.i[t + 1]], d = (B[2] - C[2]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[2] - C[2]); if (Math.abs(d) < 1e-9) continue;
+            const l1 = ((B[2] - C[2]) * (p.x - C[0]) + (C[0] - B[0]) * (p.z - C[2])) / d, l2 = ((C[2] - A[2]) * (p.x - C[0]) + (A[0] - C[0]) * (p.z - C[2])) / d, l3 = 1 - l1 - l2;
+            if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue; const y = l1 * A[1] + l2 * B[1] + l3 * C[1]; if (y <= p.y + .35 && y > p.y - 2.5 && y > best) best = y; } });
+        return best > -Infinity ? best : p.y; };
+      const pie = p => new V3(p.x, suelo(p), p.z);
+      const matAuto = {basica: ['Acero pintado', texPintado], metal: ['Acero', texAcero], cables: ['Acero', texAcero], pared: ['Acero', texAcero], barrotes: ['Hierro negro', texHierro], forja: ['Hierro negro', texHierro], ornamentada: ['Piedra clara', texPiedraClara], madera: ['Madera tablón', texMaderaTablon]}[o.estilo || 'basica'];
+      const H = o.altura, m = o.mat === 'actual' || !matAuto ? matAct : matTex(matAuto[0], matAuto[1], false), partes = [], es = o.estilo || 'basica', gP = o.gPoste, gR = o.gPasa, sb = Math.max(0, o.barrotes || 0);
       const add = (pz, tipo, extra) => { pz.tipo = tipo; if (extra) Object.assign(pz, extra); partes.push(pz); return pz; };
       const sobre = (p, h) => p.clone().add(new V3(0, h, 0));
       // puntos de los postes, repartidos tramo a tramo
-      const postes = [];
-      for (let k = 0; k < r.length - 1; k++) { const a = r[k], b = r[k + 1], L = a.distanceTo(b); if (L < 1e-4) continue; const n = Math.max(1, Math.round(L / o.postes)); for (let j = 0; j < n; j++) postes.push(a.clone().lerp(b, j / n)); }
-      if (!o.cerrar) postes.push(r[r.length - 1].clone());
       const tramos = []; for (let k = 0; k < r.length - 1; k++) if (r[k].distanceTo(r[k + 1]) > 1e-4) tramos.push([r[k], r[k + 1]]);
+      // muestrear el recorrido entero cada "cada" metros (medidos en planta, así en una cuesta no se juntan)
+      const largoP = tramos.map(([a, b]) => Math.hypot(b.x - a.x, b.z - a.z) || a.distanceTo(b)), total = largoP.reduce((x, y) => x + y, 0);
+      const enDist = dd => { let acc = 0; for (let k = 0; k < tramos.length; k++) { if (dd <= acc + largoP[k] + 1e-6 || k === tramos.length - 1) { const t = Math.max(0, Math.min(1, (dd - acc) / (largoP[k] || 1))); return {p: tramos[k][0].clone().lerp(tramos[k][1], t), k, d: tramos[k][1].clone().sub(tramos[k][0]).normalize()}; } acc += largoP[k]; } };
+      const nP = Math.max(1, Math.round(total / o.postes)), postes = [];
+      for (let j = 0; j < nP; j++) postes.push(enDist(j / nP * total).p); if (!o.cerrar) postes.push(r[r.length - 1].clone());
       const enPoste = (p, margen) => postes.some(q => Math.hypot(q.x - p.x, q.z - p.z) < margen);
-      // a lo largo del tramo, cada "cada" metros, sin pisar los postes
-      const repartir = (a, b, cada, margen, fn) => { const L = a.distanceTo(b), n = Math.max(1, Math.round(L / cada)); for (let j = 1; j < n; j++) { const p = a.clone().lerp(b, j / n); if (!enPoste(p, margen)) fn(p, j); } };
+      // a lo largo del recorrido, cada "cada" metros, sin pisar los postes; solo los que caen en el tramo a-b
+      const repartidos = cada => { const n = Math.max(1, Math.round(total / cada)), out = []; for (let j = 1; j < n; j++) out.push({...enDist(j / n * total), j}); return out; };
+      const cacheRep = new Map(), repartir = (a, b, cada, margen, fn) => { const key = cada.toFixed(4); if (!cacheRep.has(key)) cacheRep.set(key, repartidos(cada)); const k = tramos.findIndex(t => t[0] === a && t[1] === b);
+        cacheRep.get(key).forEach(e => { if (e.k === k && !enPoste(e.p, margen)) fn(e.p, e.j); }); };
       if (es === 'basica') {
         tramos.forEach(([a, b]) => {
           add(viga(sobre(a, H), sobre(b, H), gR * o.pasaAncho, gR, m), 'h');
           for (let t = 1; t <= o.trav; t++) { const h = H * t / (o.trav + 1); add(viga(sobre(a, h), sobre(b, h), gR * .7, gR * .7, m), 'h'); }
-          if (sb > 0) repartir(a, b, sb, gP, p => add(viga(p, sobre(p, H), o.gBarrote, o.gBarrote, m), 'v'));
+          if (sb > 0) repartir(a, b, sb, gP, p => add(viga(pie(p), sobre(p, H), o.gBarrote, o.gBarrote, m), 'v'));
         });
-        postes.forEach(p => add(viga(p, sobre(p, H + gR / 2), gP, gP, m), 'v'));
+        postes.forEach(p => add(viga(pie(p), sobre(p, H + gR / 2), gP, gP, m), 'v'));
       } else if (es === 'metal' || es === 'cables') {
         const rr = gR / 2, rp = gP / 2;
         tramos.forEach(([a, b]) => {
           add(cil(sobre(a, H), sobre(b, H), rr, 8, m), 'h');
           for (let t = 1; t <= o.trav; t++) { const h = H * t / (o.trav + 1); add(cil(sobre(a, h), sobre(b, h), es === 'cables' ? .006 : rr * .75, es === 'cables' ? 3 : 8, m), 'h'); }
         });
-        postes.forEach(p => { add(cil(p, sobre(p, H), rp, 8, m), 'v'); add(cil(p, sobre(p, .012), rp * 1.9, 8, m), 'b'); add(torno(sobre(p, H), [[0, rr * 1.15], [rr * .8, rr * 1.1], [rr * 1.4, rr * .5], [rr * 1.6, 0]], 8, m), 'h'); });
+        postes.forEach(p => { const q = pie(p); add(cil(q, sobre(p, H), rp, 8, m), 'v'); add(cil(q, sobre(q, .012), rp * 1.9, 8, m), 'b'); add(torno(sobre(p, H), [[0, rr * 1.15], [rr * .8, rr * 1.1], [rr * 1.4, rr * .5], [rr * 1.6, 0]], 8, m), 'h'); });
       } else if (es === 'barrotes') {
         const yb = .1, rp = gP / 2;
         tramos.forEach(([a, b]) => {
           add(viga(sobre(a, H), sobre(b, H), gR * 1.3, gR * .6, m), 'h'); add(viga(sobre(a, yb), sobre(b, yb), gR, gR * .5, m), 'h');
           repartir(a, b, sb || .12, gP, p => add(cil(sobre(p, yb), sobre(p, H), o.gBarrote / 2, 4, m, undefined, false), 'v'));
         });
-        postes.forEach(p => add(viga(p, sobre(p, H + gR * .3), gP, gP, m), 'v'));
+        postes.forEach(p => add(viga(pie(p), sobre(p, H + gR * .3), gP, gP, m), 'v'));
       } else if (es === 'pared') {
         const rr = gR / 2, sig = o.lado === 'der' ? -1 : 1, sep = o.sepPared + rr;
         // la barra va separada de la pared; los soportes salen de la pared y suben hasta la barra
@@ -15665,7 +15695,7 @@ const HERR = {
           add(viga(sobre(a, H - cH / 2), sobre(b, H - cH / 2), wB * 1.12, cH, m), 'h'); add(viga(sobre(a, H + .015), sobre(b, H + .015), wB * .8, .03, m), 'h');   // albardilla
           repartir(a, b, sb || Math.max(.18, rB * 2.6), wB * .9, p => add(torno(sobre(p, zH), perfil, 8, m), 'v'));
         });
-        postes.forEach(p => { add(viga(p, sobre(p, H + .03), wB * 1.15, wB * 1.15, m), 'v'); add(viga(sobre(p, H + .03), sobre(p, H + .1), wB * 1.3, wB * 1.3, m), 'h'); add(torno(sobre(p, H + .1), [[0, wB * .3], [.05, wB * .35], [.12, wB * .45], [.2, wB * .3], [.24, 0]], 8, m), 'h'); });
+        postes.forEach(p => { add(viga(pie(p), sobre(p, H + .03), wB * 1.15, wB * 1.15, m), 'v'); add(viga(sobre(p, H + .03), sobre(p, H + .1), wB * 1.3, wB * 1.3, m), 'h'); add(torno(sobre(p, H + .1), [[0, wB * .3], [.05, wB * .35], [.12, wB * .45], [.2, wB * .3], [.24, 0]], 8, m), 'h'); });
       } else if (es === 'forja') {
         const yb = .12, gb = o.gBarrote, sobreH = .14;
         tramos.forEach(([a, b]) => {
@@ -15678,17 +15708,16 @@ const HERR = {
               for (let q = 0; q < n; q++) { const t1 = q / n * Math.PI * 2, t2 = (q + 1) / n * Math.PI * 2, p1 = c0.clone().addScaledVector(d, Math.cos(t1) * rA).add(new V3(0, Math.sin(t1) * rA, 0)), p2 = c0.clone().addScaledVector(d, Math.cos(t2) * rA).add(new V3(0, Math.sin(t2) * rA, 0)); add(viga(p1, p2, gb * .6, gb * .6, m), 'h'); } }
           });
         });
-        postes.forEach(p => { add(viga(p, sobre(p, H + sobreH * .6), gP, gP, m), 'v'); if (o.adorno !== 'no') add(torno(sobre(p, H + sobreH * .6), [[0, gP * .3], [gP * .25, gP * .7], [gP * .75, gP * .7], [gP, 0]], 8, m), 'h'); });
+        postes.forEach(p => { add(viga(pie(p), sobre(p, H + sobreH * .6), gP, gP, m), 'v'); if (o.adorno !== 'no') add(torno(sobre(p, H + sobreH * .6), [[0, gP * .3], [gP * .25, gP * .7], [gP * .75, gP * .7], [gP, 0]], 8, m), 'h'); });
       } else if (es === 'madera') {
         const gPm = Math.max(gP, .1);
         tramos.forEach(([a, b]) => {
           add(viga(sobre(a, H), sobre(b, H), gR * o.pasaAncho * 1.3, gR, m), 'h'); add(viga(sobre(a, .15), sobre(b, .15), gR, gR, m), 'h');
           // aspas entre cada par de postes del tramo
-          const L = a.distanceTo(b), n = Math.max(1, Math.round(L / o.postes));
-          for (let j = 0; j < n; j++) { const p0 = a.clone().lerp(b, j / n), p1 = a.clone().lerp(b, (j + 1) / n), d = p1.clone().sub(p0).normalize(), q0 = p0.clone().addScaledVector(d, gPm / 2), q1 = p1.clone().addScaledVector(d, -gPm / 2);
-            add(viga(sobre(q0, .15 + gR / 2), sobre(q1, H - gR / 2), gR * .8, gR * .8, m), 'd'); add(viga(sobre(q0, H - gR / 2), sobre(q1, .15 + gR / 2), gR * .8, gR * .8, m), 'd'); }
         });
-        postes.forEach(p => { add(viga(p, sobre(p, H + .08), gPm, gPm, m), 'v'); add(torno(sobre(p, H + .08), [[0, gPm * .72], [gPm * .5, 0]], 4, m), 'h'); });
+        for (let j = 0; j < postes.length - 1; j++) { const p0 = postes[j], p1 = postes[j + 1], d = p1.clone().sub(p0).normalize(), q0 = p0.clone().addScaledVector(d, gPm / 2), q1 = p1.clone().addScaledVector(d, -gPm / 2);
+          add(viga(sobre(q0, .15 + gR / 2), sobre(q1, H - gR / 2), gR * .8, gR * .8, m), 'd'); add(viga(sobre(q0, H - gR / 2), sobre(q1, .15 + gR / 2), gR * .8, gR * .8, m), 'd'); }
+        postes.forEach(p => { add(viga(pie(p), sobre(p, H + .08), gPm, gPm, m), 'v'); add(torno(sobre(p, H + .08), [[0, gPm * .72], [gPm * .5, 0]], 4, m), 'h'); });
       }
       const res = juntar(partes);
       // vertex colors: oscuro abajo y claro arriba, la cara de abajo de las barras horizontales más oscura,
@@ -17615,7 +17644,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.40.0';
+const VERSION = '1.41.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

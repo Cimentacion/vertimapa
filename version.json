@@ -1,7 +1,7 @@
 {
-  "version": "1.40.0",
+  "version": "1.41.0",
   "archivo": "Vertimapa.html",
-  "sha256": "ea59a1398867d088b2efd15b95b92d8dc0dc609d778ae817ebc18515aa260fed",
+  "sha256": "942d6b91e94ad727050d67bb5c697b9c8e0f9b2466203356d885cca6e2a91d43",
   "electron_min": "33.2.1",
-  "notas": "Barandillas con 8 tipos (básica, tubo de metal, barrotes, cables, agarradera de pared, balaustrada, forja con lanzas, madera con aspas) y vertex colors. Nueva herramienta: tendido eléctrico de papel con postes de madera, hormigón o torreta."
+  "notas": "Barandillas en cuestas, escaleras, diagonales y curvas suaves: postes y barrotes repartidos por todo el recorrido y apoyados en cada peldaño. Materiales automáticos con textura (piedra, forja, acero, madera)."
 }
