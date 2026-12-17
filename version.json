@@ -1,7 +1,7 @@
 {
-  "version": "1.41.0",
+  "version": "1.42.0",
   "archivo": "Vertimapa.html",
-  "sha256": "942d6b91e94ad727050d67bb5c697b9c8e0f9b2466203356d885cca6e2a91d43",
+  "sha256": "431409d8616de2ed3b2ea4f49ef0c496eeebb8ab0217cceced71d1d4d9ae62bb",
   "electron_min": "33.2.1",
-  "notas": "Barandillas en cuestas, escaleras, diagonales y curvas suaves: postes y barrotes repartidos por todo el recorrido y apoyados en cada peldaño. Materiales automáticos con textura (piedra, forja, acero, madera)."
+  "notas": "Balaustrada con sombra en los cuellos de los balaustres, bajo la albardilla y sobre el zócalo. Tendido: cables grapados por la pared y de fachada a fachada con soportes."
 }
