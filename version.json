@@ -1,7 +1,7 @@
 {
-  "version": "1.20.0",
+  "version": "1.21.0",
   "archivo": "Vertimapa.html",
-  "sha256": "6d592adb7aef0aa0b07054b0fc18303468b7185922800907d876278e403242b6",
+  "sha256": "387577066b04be202861af66d57e3e2c2817e7f8b0f84d8f66527dc76ac9a1ee",
   "electron_min": "33.2.1",
-  "notas": "Hasta 4 texturas por material (A, B, C, D) pintadas por vértice. Degradado de capa: abajo o arriba, con difuminado, corte de caras y borde irregular. Vuelve a descargar vertimapa_import.gd para Godot."
+  "notas": "Clic en A, B, C o D abre la lista de texturas cargadas. Máscaras por capa (diagonal, mitades, esquina, cuadros, marco o imagen propia) que se repiten con la textura en todo el material. Actualiza vertimapa_import.gd."
 }

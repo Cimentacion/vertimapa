@@ -46,6 +46,13 @@ body.limpia #ayudaCtx{display:none}
 #pipBar select{flex:1;min-width:0;font-size:12px;padding:1px 3px}
 #pipBar button{padding:1px 6px}
 .rej button.sel{outline:1px solid var(--acc);color:#fff}
+#elegirTex{position:fixed;z-index:60;display:none;width:340px;max-height:460px;background:#1b1e23;border:1px solid #444b55;border-radius:8px;box-shadow:0 10px 30px #000a;padding:8px;flex-direction:column;gap:6px}
+#elegirTex.abierto{display:flex}.et-cab{display:flex;gap:6px;align-items:center}.et-cab input{flex:1;min-width:0}.et-cab button{padding:2px 8px}
+#etGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:5px;overflow:auto;max-height:360px}
+#etGrid .et{display:flex;flex-direction:column;align-items:center;cursor:pointer;font-size:10px;color:var(--dim);border:2px solid transparent;border-radius:5px;padding:2px}
+#etGrid .et:hover{border-color:var(--acc)}#etGrid .et img{width:52px;height:52px;image-rendering:pixelated;background:#111;border-radius:3px}#etGrid .et span{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#etGrid h5{grid-column:1/-1;margin:6px 0 0;font-size:11px;color:var(--dim);font-weight:600}.et-pie{display:flex;gap:6px}.et-pie button{flex:1}
+.masc{display:grid;grid-template-columns:18px 1fr;gap:4px 6px;align-items:center;margin:6px 0;padding:6px;border:1px solid #333a43;border-radius:6px}.masc b{font-size:13px}.masc .mf{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--dim)}.masc select{min-width:0;flex:1}.masc input[type=number]{width:52px}
 .somb{display:grid;grid-template-columns:62px 1fr 1fr;gap:4px;align-items:center;margin-bottom:4px}.somb span{font-size:12px;opacity:.75}.somb button{margin:0!important;min-width:0}
 .rej.fila2 button{min-width:0;padding:4px 2px!important;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav{overflow-x:hidden}
@@ -202,6 +209,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <div id="toast"></div>
   <div id="pip"><div id="pipBar"><button id="pipAnt" title="Cámara anterior (,)">◀</button><select id="pipSel" title="Cámara que se ve en el recuadro"></select><button id="pipSig" title="Cámara siguiente (.)">▶</button><button id="pipVer" title="Ver desde esta cámara en la vista grande">Ver</button><button id="pipAqui" title="Mover esta cámara a donde estás mirando ahora">Aquí</button><button id="pipBorrar" title="Borrar esta cámara">🗑</button><button id="pipTam" title="Recuadro grande o pequeño">⤢</button><button id="pipX" title="Cerrar el recuadro (se vuelve a abrir desde el botón Cámara)">×</button></div><div id="pipCaja"></div></div>
   <div id="panelHerr"></div>
+  <div id="elegirTex"><div class="et-cab"><b id="etTit">Elegir textura</b><input id="etBusca" type="search" placeholder="Buscar…"><button id="etX">×</button></div><div id="etGrid"></div><div class="et-pie"><button id="etArchivo">Desde archivo…</button><button id="etQuitar">Quitar</button></div></div>
   <div id="panelRed">
     <h3 id="redTitulo">Arco</h3>
     <div class="fila">Tipo <select id="redTipo"><option value="arco">Arco</option><option value="columna">Columna</option></select></div>
@@ -247,10 +255,10 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <h3>Material seleccionado</h3>
       <div class="fila"><input id="mNom" type="text"></div>
       <div class="fila" style="justify-content:flex-start;gap:10px">
-        <div style="text-align:center"><button id="mA" class="texbtn">A</button><div class="nota" style="margin:2px 0 0">Textura</div></div>
-        <div style="text-align:center"><button id="mB" class="texbtn" title="Capa B: se pinta por vértice encima de A. Clic derecho la quita">B</button><div class="nota" style="margin:2px 0 0">Capa B</div></div>
-        <div style="text-align:center"><button id="mC" class="texbtn" title="Capa C: se pinta encima de A y B. Clic derecho la quita">C</button><div class="nota" style="margin:2px 0 0">Capa C</div></div>
-        <div style="text-align:center"><button id="mD" class="texbtn" title="Capa D: va encima de todas. Clic derecho la quita">D</button><div class="nota" style="margin:2px 0 0">Capa D</div></div>
+        <div style="text-align:center"><button id="mA" class="texbtn" title="Textura base. Clic: elegir de la lista">A</button><div class="nota" style="margin:2px 0 0">Textura</div></div>
+        <div style="text-align:center"><button id="mB" class="texbtn" title="Capa B: va encima de A, pintada o con máscara. Clic: elegir textura. Clic derecho: quitarla">B</button><div class="nota" style="margin:2px 0 0">Capa B</div></div>
+        <div style="text-align:center"><button id="mC" class="texbtn" title="Capa C: va encima de A y B. Clic: elegir textura. Clic derecho: quitarla">C</button><div class="nota" style="margin:2px 0 0">Capa C</div></div>
+        <div style="text-align:center"><button id="mD" class="texbtn" title="Capa D: va encima de todas. Clic: elegir textura. Clic derecho: quitarla">D</button><div class="nota" style="margin:2px 0 0">Capa D</div></div>
         <div style="text-align:center"><input id="mCol" type="color" style="width:44px;height:44px"><div class="nota" style="margin:2px 0 0">Tinte</div></div>
       </div>
       <div class="fila">Recorte alfa (rejas, plantas) <input id="mAlfa" type="checkbox"></div>
@@ -258,7 +266,8 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="fila" title="Pinta estas caras con el shader de agua del survival horror (agua_ps2), con sus colores, ondas, espuma en los bordes y transparencia según la profundidad. Solo es la vista previa: en Godot el agua la pone el sistema de inundación">Agua del juego (vista previa) <input id="mAgua" type="checkbox"></div>
       <div class="fila" style="margin-bottom:6px" title="Un plano de agua sin fin a la altura que digas, con el agua animada del juego. Es solo para ver: no se exporta (en Godot el agua la pone el sistema de inundación)"><label style="display:flex;align-items:center;gap:6px"><input id="marOn" type="checkbox"> Agua infinita a</label><span><input id="marY" type="number" step="0.25" value="0" style="width:64px"> m</span></div>
       <div class="botones"><button id="mAguaNueva" title="Material ya preparado con el agua animada del survival horror. Si tienes caras seleccionadas, se la pone">+ Agua del juego</button><button id="mNuevo">+ Color liso</button><button id="mBorrar">Borrar material</button></div>
-      <p class="nota">Con textura B el material mezcla A→B según la mezcla pintada en los vértices (pestaña Luz y color). Clic derecho en A o B la quita.</p>
+      <div id="mascaras"></div>
+      <p class="nota">Clic en A, B, C o D para elegir una textura de las que ya tienes. Las capas B, C y D van encima de A: pintadas en los vértices (pestaña Luz y color) o con una máscara que se repite con la textura. Clic derecho en una la quita.</p>
     </section>
     <section id="uvPanel" hidden>
       <h3>Ajustar textura en la cara <span id="uvN"></span></h3>
@@ -13035,7 +13044,7 @@ extends EditorScenePostImport
 ## - Vertex colors activados y texturas pixeladas (nearest) en todos los materiales.
 ## - Materiales con varias texturas (VMMEZ_*) pasan a un ShaderMaterial que pone encima de A
 ##   las capas B, C y D según lo pintado en cada vértice (B en el alfa del color de vértice,
-##   C y D en UV2).
+##   C y D en UV2), o con una máscara (patrón o imagen) que se repite con la textura.
 ## - Marcadores: VMSPAWN_* -> Marker3D (grupo vm_spawn), VMPUNTO_* -> Marker3D,
 ##   VMCAM_* + VMZONA_* -> Area3D (con res://scripts/zona_camara.gd si existe) con su Camera3D "Camara".
 ## Uso: selecciona el .glb > pestaña Importar > Import Script > este archivo > Reimportar.
@@ -13050,6 +13059,16 @@ uniform sampler2D tex_d : source_color, hint_default_white, filter_nearest_mipma
 uniform float usa_b = 0.0;
 uniform float usa_c = 0.0;
 uniform float usa_d = 0.0;
+// máscara de cada capa: x = modo (0 pintada, 1-6 patrón, 7 imagen), y = escala, z = giro (rad), w = invertir
+uniform vec4 msk_b = vec4(0.0, 1.0, 0.0, 0.0);
+uniform vec4 msk_c = vec4(0.0, 1.0, 0.0, 0.0);
+uniform vec4 msk_d = vec4(0.0, 1.0, 0.0, 0.0);
+uniform float sua_b = 0.0;
+uniform float sua_c = 0.0;
+uniform float sua_d = 0.0;
+uniform sampler2D mskt_b : hint_default_white, filter_nearest, repeat_enable;
+uniform sampler2D mskt_c : hint_default_white, filter_nearest, repeat_enable;
+uniform sampler2D mskt_d : hint_default_white, filter_nearest, repeat_enable;
 uniform vec4 tinte : source_color = vec4(1.0);
 varying vec4 vcol;
 varying vec2 vpeso;
@@ -13057,11 +13076,36 @@ void vertex() {
 	vcol = COLOR;
 	vpeso = UV2;
 }
+vec2 muv(vec2 uv, vec4 p) {
+	float c = cos(p.z);
+	float s = sin(p.z);
+	vec2 q = uv * p.y;
+	return vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+}
+float patron(vec2 q, float modo, float img, float sua) {
+	vec2 f = fract(q);
+	float e = max(sua, 0.0005);
+	if (modo < 1.5) { return smoothstep(-e, e, f.y - f.x); }
+	if (modo < 2.5) { return smoothstep(-e, e, 0.5 - f.y); }
+	if (modo < 3.5) { return smoothstep(-e, e, 0.5 - f.x); }
+	if (modo < 4.5) { return smoothstep(-e, e, 0.5 - f.x - f.y); }
+	if (modo < 5.5) { vec2 g = floor(q * 2.0); return mod(g.x + g.y, 2.0); }
+	if (modo < 6.5) { float d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)); return smoothstep(-e, e, 0.12 - d); }
+	return img;
+}
+float peso(float pintado, vec4 p, float sua, float img, vec2 q) {
+	if (p.x < 0.5) { return clamp(pintado, 0.0, 1.0); }
+	float m = patron(q, p.x, img, sua);
+	if (p.w > 0.5) { m = 1.0 - m; }
+	return m * (1.0 - clamp(pintado, 0.0, 1.0));
+}
 void fragment() {
+	// los patrones usan la V al revés que glTF, igual que en Vertimapa
+	vec2 uvm = vec2(UV.x, 1.0 - UV.y);
 	vec3 c = texture(tex_a, UV).rgb;
-	if (usa_b > 0.5) { c = mix(c, texture(tex_b, UV).rgb, clamp(vcol.a, 0.0, 1.0)); }
-	if (usa_c > 0.5) { c = mix(c, texture(tex_c, UV).rgb, clamp(vpeso.x, 0.0, 1.0)); }
-	if (usa_d > 0.5) { c = mix(c, texture(tex_d, UV).rgb, clamp(vpeso.y, 0.0, 1.0)); }
+	if (usa_b > 0.5) { vec2 q = muv(uvm, msk_b); c = mix(c, texture(tex_b, UV).rgb, peso(vcol.a, msk_b, sua_b, texture(mskt_b, vec2(q.x, 1.0 - q.y)).r, q)); }
+	if (usa_c > 0.5) { vec2 q = muv(uvm, msk_c); c = mix(c, texture(tex_c, UV).rgb, peso(vpeso.x, msk_c, sua_c, texture(mskt_c, vec2(q.x, 1.0 - q.y)).r, q)); }
+	if (usa_d > 0.5) { vec2 q = muv(uvm, msk_d); c = mix(c, texture(tex_d, UV).rgb, peso(vpeso.y, msk_d, sua_d, texture(mskt_d, vec2(q.x, 1.0 - q.y)).r, q)); }
 	ALBEDO = c * tinte.rgb * vcol.rgb;
 	ROUGHNESS = 1.0;
 }
@@ -13085,6 +13129,17 @@ func _post_import(scene: Node) -> Object:
 
 func _recoger(n: Node, texturas_b: Dictionary, borrar: Array[Node]) -> void:
 	var nom := String(n.name)
+	if n is MeshInstance3D and nom.begins_with("VMMSK_"):
+		# VMMSK_<capa>_<material>_<modo>_<escala*1000>_<giro>_<invertir>_<suave*1000>
+		var p := nom.split("_")
+		if p.size() >= 8:
+			var tex: Texture2D = null
+			var mi := n as MeshInstance3D
+			if mi.mesh and mi.mesh.get_surface_count() > 0 and mi.mesh.surface_get_material(0) is BaseMaterial3D:
+				tex = (mi.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture
+			texturas_b["M" + p[1] + p[2]] = {"p": Vector4(float(p[3]), float(p[4]) / 1000.0, deg_to_rad(float(p[5])), float(p[6])), "sua": float(p[7]) / 1000.0, "tex": tex}
+		borrar.append(n)
+		return
 	if n is MeshInstance3D and (nom.begins_with("VMTEX_") or nom.begins_with("VMTEXC_") or nom.begins_with("VMTEXD_")):
 		var capa := "B"
 		if nom.begins_with("VMTEXC_"):
@@ -13124,6 +13179,12 @@ func _arreglar(n: Node, texturas_b: Dictionary) -> void:
 					var t = texturas_b.get(capa.to_upper() + idx)
 					sm.set_shader_parameter("tex_" + capa, t)
 					sm.set_shader_parameter("usa_" + capa, 1.0 if t != null else 0.0)
+					var mk = texturas_b.get("M" + capa.to_upper() + idx)
+					if mk != null:
+						sm.set_shader_parameter("msk_" + capa, mk["p"])
+						sm.set_shader_parameter("sua_" + capa, mk["sua"])
+						if mk["tex"] != null:
+							sm.set_shader_parameter("mskt_" + capa, mk["tex"])
 				sm.set_shader_parameter("tinte", bm.albedo_color)
 				mesh.surface_set_material(i, sm)
 			else:
@@ -13424,7 +13485,7 @@ function empaquetar(fis, anclaPreferida) {
   else v.forEach((p, k) => { const a = v[ancla]; if (p[1] < a[1] - 1e-6 || (Math.abs(p[1] - a[1]) < 1e-6 && (p[0] < a[0] - 1e-6 || (Math.abs(p[0] - a[0]) < 1e-6 && p[2] > a[2])))) ancla = k; });
   return {v, f, mats, ancla};
 }
-function matIgual(a, b) { return a.tex === b.tex && a.tex2 === b.tex2 && (a.tex3 || null) === (b.tex3 || null) && (a.tex4 || null) === (b.tex4 || null) && a.color === b.color && !!a.alfa === !!b.alfa && !!a.doble === !!b.doble && !!a.agua === !!b.agua; }
+function matIgual(a, b) { return JSON.stringify(a.masc || {}) === JSON.stringify(b.masc || {}) && a.tex === b.tex && a.tex2 === b.tex2 && (a.tex3 || null) === (b.tex3 || null) && (a.tex4 || null) === (b.tex4 || null) && a.color === b.color && !!a.alfa === !!b.alfa && !!a.doble === !!b.doble && !!a.agua === !!b.agua; }
 function desempaquetar(pk, destino) {
   const mapM = pk.mats.map(s => { let k = M.mats.findIndex(x => matIgual(x, s)); if (k < 0) { M.mats.push({tex: null, tex2: null, alfa: false, doble: false, ...s}); k = M.mats.length - 1; } return k; });
   const a = pk.v[pk.ancla], off = new V3(destino.x - a[0], destino.y - a[1], destino.z - a[2]), base = M.v.length;
@@ -13463,16 +13524,33 @@ const texCache = new Map();
 const blanco = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blanco.needsUpdate = true;
 const VS = `attribute vec4 vc; attribute vec2 vw; varying vec2 vUv; varying vec4 vC; varying vec2 vW; varying vec3 vN; varying float vD;
 void main(){ vUv = uv; vC = vc; vW = vw; vN = normal; vec4 mv = modelViewMatrix * vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
-const FS = `uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tC; uniform sampler2D tD; uniform float hasA; uniform float hasB; uniform float hasC; uniform float hasD; uniform vec3 col; uniform float luz; uniform float opac;
+const FS = `uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tC; uniform sampler2D tD; uniform float hasA; uniform float hasB; uniform float hasC; uniform float hasD;
+uniform vec4 mB; uniform vec4 mC; uniform vec4 mD; uniform float sB; uniform float sC; uniform float sD; uniform sampler2D tMB; uniform sampler2D tMC; uniform sampler2D tMD; uniform vec3 col; uniform float luz; uniform float opac;
 uniform float corte; uniform float doble; uniform float niebla; uniform vec3 nCol; uniform float nDist;
 varying vec2 vUv; varying vec4 vC; varying vec2 vW; varying vec3 vN; varying float vD;
+vec2 muv(vec2 uv, vec4 p) { float c = cos(p.z), s = sin(p.z); vec2 q = uv * p.y; return vec2(q.x * c - q.y * s, q.x * s + q.y * c); }
+float patron(vec2 q, float modo, float img, float sua) {
+  vec2 f = fract(q); float e = max(sua, 0.0005);
+  if (modo < 1.5) return smoothstep(-e, e, f.y - f.x);
+  if (modo < 2.5) return smoothstep(-e, e, 0.5 - f.y);
+  if (modo < 3.5) return smoothstep(-e, e, 0.5 - f.x);
+  if (modo < 4.5) return smoothstep(-e, e, 0.5 - f.x - f.y);
+  if (modo < 5.5) { vec2 g = floor(q * 2.0); return mod(g.x + g.y, 2.0); }
+  if (modo < 6.5) { float d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)); return smoothstep(-e, e, 0.12 - d); }
+  return img;
+}
+float peso(float pintado, vec4 p, float sua, float img, vec2 q) {
+  if (p.x < 0.5) return clamp(pintado, 0.0, 1.0);
+  float m = patron(q, p.x, img, sua); if (p.w > 0.5) m = 1.0 - m;
+  return m * (1.0 - clamp(pintado, 0.0, 1.0));
+}
 void main(){
   vec4 a = hasA > 0.5 ? texture2D(tA, vUv) : vec4(1.0);
   if (corte > 0.5 && a.a < 0.5) discard;
-  vec3 b = hasB > 0.5 ? texture2D(tB, vUv).rgb : vec3(1.0);
-  vec3 base = hasB > 0.5 ? mix(a.rgb, b, clamp(vC.a, 0.0, 1.0)) : a.rgb;
-  if (hasC > 0.5) base = mix(base, texture2D(tC, vUv).rgb, clamp(vW.x, 0.0, 1.0));
-  if (hasD > 0.5) base = mix(base, texture2D(tD, vUv).rgb, clamp(vW.y, 0.0, 1.0));
+  vec3 base = a.rgb;
+  if (hasB > 0.5) { vec2 q = muv(vUv, mB); base = mix(base, texture2D(tB, vUv).rgb, peso(vC.a, mB, sB, texture2D(tMB, q).r, q)); }
+  if (hasC > 0.5) { vec2 q = muv(vUv, mC); base = mix(base, texture2D(tC, vUv).rgb, peso(vW.x, mC, sC, texture2D(tMC, q).r, q)); }
+  if (hasD > 0.5) { vec2 q = muv(vUv, mD); base = mix(base, texture2D(tD, vUv).rgb, peso(vW.y, mD, sD, texture2D(tMD, q).r, q)); }
   float l = mix(1.0, 0.55 + 0.45 * max(dot(normalize(vN), normalize(vec3(0.35, 0.9, 0.55))), 0.0), luz);
   vec3 c = base * col * vC.rgb * l;
   if (!gl_FrontFacing && doble < 0.5) {
@@ -13603,12 +13681,22 @@ function ponerMar() {
   }
   mar.material = matAgua(); mar.visible = true; mar.position.y = +M.mar.y || 0;
 }
+// Máscara de cada capa: modo 0 = pintada en vértices; 1-6 = patrón que se repite con la textura; 7 = imagen propia
+const MODOS_MASC = [['0', 'Pintada (vértices)'], ['1', 'Diagonal ◩'], ['2', 'Mitad de abajo'], ['3', 'Mitad izquierda'], ['4', 'Esquina'], ['5', 'Cuadros'], ['6', 'Marco (bordes)'], ['7', 'Imagen propia…']];
+const MASCD = {modo: 0, esc: 1, giro: 0, inv: false, sua: 0, img: null};
+const masc = (s, c) => ({...MASCD, ...((s.masc || {})[c] || {})});
+function unifMascaras(s) {
+  const u = {};
+  ['B', 'C', 'D'].forEach(c => { const m = masc(s, c); u['m' + c] = {value: new THREE.Vector4(+m.modo, +m.esc || 1, (+m.giro || 0) * Math.PI / 180, m.inv ? 1 : 0)}; u['s' + c] = {value: +m.sua || 0}; u['tM' + c] = {value: m.img && +m.modo === 7 ? textura(m.img) : blanco}; });
+  return u;
+}
 function matVista(s) {
   if (s.agua) return matAgua();
   const c = new THREE.Color(s.color), xr = $('#xray').checked;
   return new THREE.ShaderMaterial({
     vertexShader: VS, fragmentShader: FS, side: (s.doble || $('#espaldas').checked) ? THREE.DoubleSide : THREE.FrontSide,
     uniforms: {tA: {value: s.tex ? textura(s.tex) : blanco}, tB: {value: s.tex2 ? textura(s.tex2) : blanco}, hasA: {value: s.tex ? 1 : 0}, hasB: {value: s.tex2 ? 1 : 0}, tC: {value: s.tex3 ? textura(s.tex3) : blanco}, tD: {value: s.tex4 ? textura(s.tex4) : blanco}, hasC: {value: s.tex3 ? 1 : 0}, hasD: {value: s.tex4 ? 1 : 0},
+      ...unifMascaras(s),
       col: {value: new V3(c.r, c.g, c.b)}, luz: {value: $('#luzVista').checked ? 1 : 0}, opac: {value: xr ? .45 : 1}, corte: {value: s.alfa ? 1 : 0}, doble: {value: s.doble ? 1 : 0},
       niebla: {value: $('#vNiebla').checked ? 1 : 0}, nCol: {value: new THREE.Color($('#vNieblaCol').value)}, nDist: {value: +$('#vNieblaDist').value || 40}},
     transparent: xr, depthWrite: !xr
@@ -15702,6 +15790,7 @@ function pintarLib() {
   const s = M.mats[matAct]; if (!s) return;
   $('#mNom').value = s.name; $('#mCol').value = s.color; $('#mAlfa').checked = !!s.alfa; $('#mDoble').checked = !!s.doble; $('#mAgua').checked = !!s.agua;
   [['#mA', s.tex], ['#mB', s.tex2], ['#mC', s.tex3], ['#mD', s.tex4]].forEach(([id, u]) => { const b = $(id); b.classList.toggle('lleno', !!u); b.style.backgroundImage = u ? `url("${u}")` : ''; });
+  pintarMascaras();
 }
 function leerImagen(f) { return new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); }); }
 async function anadirTexturas(files) {
@@ -15729,12 +15818,64 @@ vista.addEventListener('drop', e => {
   matAct = +m; op(() => objetivo.forEach(fi => M.f[fi].m = +m)); pintarLib();
 });
 let cualTex = 'tex';
-$('#mA').onclick = () => { cualTex = 'tex'; $('#ficheroUno').click(); };
-$('#mB').onclick = () => { cualTex = 'tex2'; $('#ficheroUno').click(); };
-$('#mC').onclick = () => { cualTex = 'tex3'; $('#ficheroUno').click(); };
-$('#mD').onclick = () => { cualTex = 'tex4'; $('#ficheroUno').click(); };
+[['#mA', 'tex'], ['#mB', 'tex2'], ['#mC', 'tex3'], ['#mD', 'tex4']].forEach(([id, c]) => $(id).onclick = () => abrirElegir(c, $(id)));
+// ---- lista para elegir textura (las de los materiales y las de la carpeta de texturas)
+const ET = {campo: 'tex', mascara: null};
+function abrirElegir(campo, junto, mascara) {
+  ET.campo = campo; ET.mascara = mascara || null;
+  const nom = {tex: 'A (base)', tex2: 'capa B', tex3: 'capa C', tex4: 'capa D'}[campo];
+  $('#etTit').textContent = mascara ? 'Máscara de la capa ' + mascara : 'Textura ' + nom;
+  $('#etQuitar').style.display = campo === 'tex' && !mascara ? 'none' : '';
+  const r = junto.getBoundingClientRect(), p = $('#elegirTex');
+  p.classList.add('abierto'); p.style.left = Math.max(8, Math.min(innerWidth - 350, r.left - 360)) + 'px'; p.style.top = Math.max(8, Math.min(innerHeight - 470, r.top - 40)) + 'px';
+  $('#etBusca').value = ''; pintarElegir(); setTimeout(() => $('#etBusca').focus(), 0);
+}
+function cerrarElegir() { $('#elegirTex').classList.remove('abierto'); }
+function ponerTex(u) {
+  const s = M.mats[matAct]; if (!s) return;
+  if (ET.mascara) { s.masc = s.masc || {}; s.masc[ET.mascara] = {...masc(s, ET.mascara), modo: 7, img: u}; }
+  else { s[ET.campo] = u; if (ET.campo === 'tex' && u) s.color = '#ffffff'; }
+  cerrarElegir(); pintarLib(); reconstruir(); autoguardar();
+  if (!ET.mascara && ET.campo !== 'tex' && u) avisoCapaNueva(ET.campo);
+}
+function avisoCapaNueva(campo) { const c = {tex2: 'B', tex3: 'C', tex4: 'D'}[campo], m = masc(M.mats[matAct], c); if (+m.modo === 0) aviso('Capa ' + c + ' puesta: píntala en Luz y color, o elige una máscara debajo de las texturas'); }
+function pintarElegir() {
+  const g = $('#etGrid'), q = $('#etBusca').value.trim().toLowerCase(); g.textContent = '';
+  const item = (src, nombre, alHacer) => { const d = document.createElement('div'); d.className = 'et'; d.title = nombre; const im = document.createElement('img'); im.src = src; im.loading = 'lazy'; const sp = document.createElement('span'); sp.textContent = nombre; d.append(im, sp); d.onclick = alHacer; g.append(d); };
+  const vistas = new Set(), propias = [];
+  M.mats.forEach(s => [[s.tex, s.name], [s.tex2, s.name + ' (B)'], [s.tex3, s.name + ' (C)'], [s.tex4, s.name + ' (D)']].forEach(([u, n]) => { if (u && !vistas.has(u)) { vistas.add(u); propias.push([u, n]); } }));
+  const p2 = propias.filter(([, n]) => !q || n.toLowerCase().includes(q));
+  if (p2.length) { const h = document.createElement('h5'); h.textContent = 'Texturas del mapa'; g.append(h); p2.forEach(([u, n]) => item(u, n, () => ponerTex(u))); }
+  const b2 = biblio.lista.filter(t => !q || t.nombre.toLowerCase().includes(q) || t.cat.toLowerCase().includes(q)).slice(0, 300);
+  if (b2.length) { const h = document.createElement('h5'); h.textContent = 'Carpeta de texturas'; g.append(h); b2.forEach(t => item(t.url, t.nombre, async () => { const u = await nativo.leerTexturaLocal(t.ruta); if (u) ponerTex(u); })); }
+  if (!p2.length && !b2.length) { const h = document.createElement('h5'); h.textContent = q ? 'Nada con ese nombre' : 'Aún no hay texturas: usa "Desde archivo…"'; g.append(h); }
+}
+$('#etBusca').oninput = pintarElegir;
+$('#etX').onclick = cerrarElegir;
+$('#etArchivo').onclick = () => { cualTex = ET.mascara ? 'masc' : ET.campo; cerrarElegir(); $('#ficheroUno').click(); };
+$('#etQuitar').onclick = () => { if (ET.mascara) { const s = M.mats[matAct]; s.masc = s.masc || {}; s.masc[ET.mascara] = {...masc(s, ET.mascara), img: null, modo: 0}; cerrarElegir(); pintarLib(); reconstruir(); autoguardar(); } else ponerTex(null); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('#elegirTex').classList.contains('abierto')) { cerrarElegir(); e.stopPropagation(); } }, true);
+addEventListener('pointerdown', e => { const p = $('#elegirTex'); if (p.classList.contains('abierto') && !p.contains(e.target) && !e.target.closest('.texbtn,.mImg')) cerrarElegir(); }, true);
+// ---- máscaras de las capas
+function pintarMascaras() {
+  const s = M.mats[matAct], cont = $('#mascaras'); cont.textContent = ''; if (!s) return;
+  ['B', 'C', 'D'].forEach(c => {
+    if (!s[campoCapa[c]]) return;
+    const m = masc(s, c), d = document.createElement('div'); d.className = 'masc';
+    const opts = MODOS_MASC.map(([v, t]) => `<option value="${v}"${+v === +m.modo ? ' selected' : ''}>${t}</option>`).join('');
+    d.innerHTML = `<b>${c}</b><div class="mf"><select data-k="modo" title="Dónde aparece la capa ${c}">${opts}</select></div>` + (+m.modo === 0 ? '' :
+      `<span></span><div class="mf">Escala <input data-k="esc" type="number" step="0.5" min="0.05" value="${m.esc}" title="1 = una vez por baldosa; 0.5 = cada 2 baldosas; 2 = dos veces por baldosa"> Giro <select data-k="giro">${[0, 45, 90, 135, 180, 225, 270, 315].map(g => `<option${g === +m.giro ? ' selected' : ''}>${g}</option>`).join('')}</select>°</div>
+       <span></span><div class="mf"><label><input data-k="inv" type="checkbox"${m.inv ? ' checked' : ''}> Invertir</label> Borde suave <input data-k="sua" type="number" step="0.05" min="0" max="0.5" value="${m.sua}" title="0 = corte limpio (retro)">` + (+m.modo === 7 ? ` <button class="mImg" title="Elige la imagen en blanco y negro: lo blanco muestra la capa">${m.img ? 'Cambiar imagen' : 'Elegir imagen'}</button>` : '') + `</div>`);
+    d.querySelectorAll('[data-k]').forEach(el => el.addEventListener(el.type === 'number' ? 'input' : 'change', () => {
+      s.masc = s.masc || {}; const v = el.type === 'checkbox' ? el.checked : el.dataset.k === 'modo' ? +el.value : +el.value; s.masc[c] = {...masc(s, c), [el.dataset.k]: v};
+      reconstruir(); autoguardar(); if (el.dataset.k === 'modo') { pintarMascaras(); if (v === 7 && !s.masc[c].img) abrirElegir('masc', d.querySelector('.mImg') || el, c); }
+    }));
+    const bi = d.querySelector('.mImg'); if (bi) bi.onclick = () => abrirElegir('masc', bi, c);
+    cont.append(d);
+  });
+}
 [['#mA', 'tex'], ['#mB', 'tex2'], ['#mC', 'tex3'], ['#mD', 'tex4']].forEach(([id, c]) => $(id).oncontextmenu = e => { e.preventDefault(); M.mats[matAct][c] = null; pintarLib(); reconstruir(); autoguardar(); });
-$('#ficheroUno').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const s = M.mats[matAct]; s[cualTex] = await leerImagen(f); if (cualTex === 'tex') s.color = '#ffffff'; pintarLib(); reconstruir(); autoguardar(); };
+$('#ficheroUno').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const s = M.mats[matAct]; if (cualTex === 'masc') { ponerTex(await leerImagen(f)); return; } s[cualTex] = await leerImagen(f); if (cualTex === 'tex') s.color = '#ffffff'; pintarLib(); reconstruir(); autoguardar(); };
 $('#mNom').onchange = () => { M.mats[matAct].name = $('#mNom').value; pintarLib(); autoguardar(); };
 $('#mCol').oninput = () => { M.mats[matAct].color = $('#mCol').value; reconstruir(); };
 $('#mCol').onchange = () => { pintarLib(); autoguardar(); };
@@ -16327,7 +16468,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.20.0';
+const VERSION = '1.21.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -16363,6 +16504,7 @@ async function guardarProyecto() {
 }
 const sano = t => (t || 'mat').normalize('NFD').replace(/[^A-Za-z0-9]+/g, '').slice(0, 24) || 'mat';
 const multiTex = s => !!(s.tex2 || s.tex3 || s.tex4);
+const campoCapa = {B: 'tex2', C: 'tex3', D: 'tex4'};
 function matExport(s, i, soloB) {
   const m = new THREE.MeshStandardMaterial({color: new THREE.Color(s.color).convertSRGBToLinear(), roughness: 1, metalness: 0, vertexColors: !soloB});
   const t = soloB ? s[{B: 'tex2', C: 'tex3', D: 'tex4'}[soloB]] : s.tex; if (t) m.map = textura(t);
@@ -16400,7 +16542,11 @@ function glbBlob() {
       tg.setAttribute('position', new THREE.Float32BufferAttribute([0, -1000, 0, .001, -1000, 0, 0, -1000, .001], 3));
       tg.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
       tg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
-      const tm = new THREE.Mesh(tg, matExport(s, i, capa)); tm.name = pre + i; sc.add(tm); });
+      const tm = new THREE.Mesh(tg, matExport(s, i, capa)); tm.name = pre + i; sc.add(tm);
+      const mk = masc(s, capa); if (+mk.modo > 0) {
+        const mm = new THREE.MeshStandardMaterial({color: 0xffffff}); if (+mk.modo === 7 && mk.img) mm.map = textura(mk.img); mm.name = `VMMSKT_${capa}_${i}`;
+        const t2 = new THREE.Mesh(tg.clone(), mm); t2.name = `VMMSK_${capa}_${i}_${+mk.modo}_${Math.round((+mk.esc || 1) * 1000)}_${Math.round(+mk.giro || 0)}_${mk.inv ? 1 : 0}_${Math.round((+mk.sua || 0) * 1000)}`; sc.add(t2);
+      } });
     });
     new THREE.GLTFExporter().parse(sc, res => ok(new Blob([res], {type: 'model/gltf-binary'})), mal, {binary: true});
   });
