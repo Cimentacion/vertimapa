@@ -1,7 +1,7 @@
 {
-  "version": "1.35.0",
+  "version": "1.36.0",
   "archivo": "Vertimapa.html",
-  "sha256": "f4c174c277d039151277c96f3536cb88187dd67c728bda4da574b42bd8a8ca28",
+  "sha256": "406585f3c10a2b624e2e5617ce3c7c54ec5637d8dd9fb57b7188dbc03063c9e2",
   "electron_min": "33.2.1",
-  "notas": "Árboles: las ramas y las masas de hojas sombrean tronco y ramas (axilas, sombra hacia el sol, penumbra bajo la copa). Raíces tipo contrafuerte que nacen del tronco, base abombada hacia ellas y horquilla soldada sin escalón."
+  "notas": "Árboles: copa clara arriba y oscura abajo, tronco claro abajo que se oscurece hacia la copa, raíces gruesas tipo pie fundidas con la base del tronco."
 }
