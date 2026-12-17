@@ -53,6 +53,7 @@ body.limpia #ayudaCtx{display:none}
 #etGrid .et:hover{border-color:var(--acc)}#etGrid .et img{width:52px;height:52px;image-rendering:pixelated;background:#111;border-radius:3px}#etGrid .et span{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #etGrid h5{grid-column:1/-1;margin:6px 0 0;font-size:11px;color:var(--dim);font-weight:600}.et-pie{display:flex;gap:6px}.et-pie button{flex:1}
 .masc{display:grid;grid-template-columns:18px 1fr;gap:4px 6px;align-items:center;margin:6px 0;padding:6px;border:1px solid #333a43;border-radius:6px}.masc b{font-size:13px}.masc .mf{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--dim)}.masc select{min-width:0;flex:1}.masc input[type=number]{width:52px}
+.luzFoco{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:-2px 0 8px 48px;font-size:11px;color:var(--dim)}.luzFoco input{width:48px}.luzFoco button{padding:2px 6px;font-size:11px}
 .luz.elegida{outline:1px solid var(--acc);border-radius:4px}#luces .luz{grid-template-columns:44px 1fr 1fr 28px auto 24px!important}
 .somb{display:grid;grid-template-columns:62px 1fr 1fr;gap:4px;align-items:center;margin-bottom:4px}.somb span{font-size:12px;opacity:.75}.somb button{margin:0!important;min-width:0}
 .rej.fila2 button{min-width:0;padding:4px 2px!important;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -313,6 +314,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <h3 style="margin-top:12px">Luces puntuales (lámparas, antorchas, farolas)</h3>
       <div id="luces"></div>
       <div class="botones"><button id="lAdd" title="Pone una luz encima de lo seleccionado">+ Luz en la selección</button><button id="lAddMira" title="Pone una luz donde apunta el centro de la vista, un poco separada de la superficie">+ Luz donde miro</button></div>
+      <div class="botones" style="margin-top:4px"><button id="lAddFoco" title="Foco (caño de luz) en la posición de la cámara, apuntando hacia donde miras, como una linterna">+ Foco desde mi vista</button></div>
       <div class="botones" style="margin-top:4px"><button id="lGenTodas" title="Suma todas las luces (y resta las de contraluz) a los colores de luz de los vértices, sin rehacer el sol ni el ambiente. Con algo seleccionado, solo a la selección">Generar luces</button><button id="lOscuro" title="Pone la luz de todos los vértices (o de la selección) a un nivel oscuro, para que solo se vea lo que alumbran las lámparas">Oscurecer todo a</button><input id="lBase" type="number" step="0.05" min="0" max="1" value="0.3" style="width:56px" title="Nivel de oscuridad (0 negro, 1 sin cambio)"><input id="lBaseCol" type="color" value="#8f9bb8" title="Tono de la sombra: la oscuridad tira hacia este color (gris = neutro)" style="width:36px;height:28px"></div>
       <div class="fila" title="Al generar, divide las caras que caen dentro del radio de las luces en trozos de este tamaño, para que las sombras de columnas y objetos se dibujen en el suelo y las paredes. 0 = no dividir">Detalle de las sombras (m) <input id="lDetalle" type="number" step="0.25" min="0" value="0.5" style="width:64px"></div>
       <div class="fila" title="Separa los vértices en las esquinas (donde dos caras forman más de 40°), para que una cara de espaldas a la luz quede oscura aunque la de al lado esté iluminada. Ojo: luego esas esquinas se mueven por separado">Esquinas duras (columnas, cajas) <input id="lDuras" type="checkbox" checked></div>
@@ -15833,7 +15835,15 @@ function dibujar() {
   (M.luz.puntos || []).forEach((l, k) => {
     const c3 = new V3(...l.p), q = pantalla(c3); if (!q) return;
     const sueloP = pantalla(c3.clone().setY(0)); if (sueloP) { ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(sueloP.x, sueloP.y); ctx.stroke(); ctx.setLineDash([]); }
-    if (k === luzSel || k === luzArr.k) { const borde = pantalla(c3.clone().addScaledVector(new V3().setFromMatrixColumn(cam.matrixWorld, 0), l.radio)); if (borde) { ctx.strokeStyle = l.contra ? 'rgba(120,120,255,.5)' : 'rgba(255,200,120,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x, q.y, Math.hypot(borde.x - q.x, borde.y - q.y), 0, 7); ctx.stroke(); } }
+    if ((k === luzSel || k === luzArr.k) && l.tipo !== 'foco') { const borde = pantalla(c3.clone().addScaledVector(new V3().setFromMatrixColumn(cam.matrixWorld, 0), l.radio)); if (borde) { ctx.strokeStyle = l.contra ? 'rgba(120,120,255,.5)' : 'rgba(255,200,120,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x, q.y, Math.hypot(borde.x - q.x, borde.y - q.y), 0, 7); ctx.stroke(); } }
+    if (l.tipo === 'foco' && l.dir) {   // el cono del foco
+      const d = new V3(...l.dir).normalize(), largo = (k === luzSel ? 1 : .35) * l.radio, fin = c3.clone().addScaledVector(d, largo), pf = pantalla(fin);
+      const u = Math.abs(d.y) < .9 ? new V3().crossVectors(d, new V3(0, 1, 0)).normalize() : new V3(1, 0, 0), w = new V3().crossVectors(d, u).normalize(), rr = largo * Math.tan((l.ang || 25) * Math.PI / 180);
+      const aro = []; for (let a = 0; a < 16; a++) { const t = a / 16 * Math.PI * 2; aro.push(pantalla(fin.clone().addScaledVector(u, Math.cos(t) * rr).addScaledVector(w, Math.sin(t) * rr))); }
+      ctx.strokeStyle = l.contra ? 'rgba(140,140,255,.6)' : 'rgba(255,220,150,.6)'; ctx.lineWidth = 1;
+      if (pf) { ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(pf.x, pf.y); ctx.stroke(); }
+      if (aro.every(Boolean)) { ctx.beginPath(); aro.forEach((p2, j) => j ? ctx.lineTo(p2.x, p2.y) : ctx.moveTo(p2.x, p2.y)); ctx.closePath(); ctx.stroke(); [0, 4, 8, 12].forEach(j => { ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(aro[j].x, aro[j].y); ctx.stroke(); }); }
+    }
     ctx.fillStyle = l.contra ? '#111' : l.col; ctx.beginPath(); ctx.arc(q.x, q.y, k === luzSel ? 8 : 6, 0, 7); ctx.fill();
     ctx.strokeStyle = l.contra ? l.col : '#000'; ctx.lineWidth = l.contra ? 2.5 : 1.5; ctx.stroke();
     if (!l.contra) { ctx.strokeStyle = l.col; ctx.lineWidth = 1; for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; ctx.beginPath(); ctx.moveTo(q.x + Math.cos(t) * 10, q.y + Math.sin(t) * 10); ctx.lineTo(q.x + Math.cos(t) * 14, q.y + Math.sin(t) * 14); ctx.stroke(); } }
@@ -16194,8 +16204,17 @@ function pintarLuces() {
     const g = document.createElement('button'); g.textContent = 'Generar'; g.title = 'Aplica solo esta luz a los vértices de alrededor (o a la selección)'; g.style.padding = '2px 4px'; g.onclick = () => generarLuces([l]);
     f.classList.toggle('elegida', k === luzSel); f.onclick = e => { if (e.target === f || e.target.tagName === 'INPUT') { luzSel = k; luzFoco = true; f.parentNode.querySelectorAll('.luz').forEach((q, j) => q.classList.toggle('elegida', j === k)); pedir(); } };
     f.append(c, r, i, ct, g, x); cont.append(f);
+    if (l.tipo === 'foco') {
+      const f2 = document.createElement('div'); f2.className = 'luzFoco';
+      const an = document.createElement('input'); an.type = 'number'; an.step = '5'; an.min = '2'; an.max = '89'; an.value = l.ang || 25; an.title = 'Apertura del cono (°)'; an.onchange = () => { l.ang = Math.max(2, Math.min(89, +an.value || 25)); pedir(); autoguardar(); };
+      const bo = document.createElement('input'); bo.type = 'number'; bo.step = '0.1'; bo.min = '0'; bo.max = '0.95'; bo.value = l.borde ?? .3; bo.title = 'Borde difuminado (0 = corte limpio, 0.9 = muy suave)'; bo.onchange = () => { l.borde = Math.max(0, Math.min(.95, +bo.value)); autoguardar(); };
+      const vi = document.createElement('button'); vi.textContent = 'Desde mi vista'; vi.title = 'Pone el foco donde está la cámara y apuntando hacia donde miras'; vi.onclick = () => { const fw = new V3(); cam.getWorldDirection(fw); l.p = cam.position.toArray().map(x => Math.round(x * 100) / 100); l.dir = fw.toArray(); luzSel = k; luzFoco = true; pedir(); autoguardar(); };
+      const ap = document.createElement('button'); ap.textContent = 'Apuntar a lo que miro'; ap.title = 'Deja el foco donde está y lo gira hacia lo que hay en el centro de la vista'; ap.onclick = () => { const h = rayo(W / 2, H / 2).intersectObject(malla, false)[0]; const fw = new V3(); cam.getWorldDirection(fw); const obj = h ? h.point : cam.position.clone().addScaledVector(fw, 8); const d = obj.sub(new V3(...l.p)); if (d.lengthSq() > 1e-6) { l.dir = d.normalize().toArray(); if (h) l.radio = Math.max(l.radio, Math.ceil(h.point.distanceTo(new V3(...l.p)) + 2)); } luzSel = k; luzFoco = true; pintarLuces(); pedir(); autoguardar(); };
+      const sp1 = document.createElement('span'); sp1.textContent = 'Cono °'; const sp2 = document.createElement('span'); sp2.textContent = 'Borde';
+      f2.append(sp1, an, sp2, bo, vi, ap); cont.append(f2);
+    }
   });
-  if (M.luz.puntos.length) { const h = document.createElement('p'); h.className = 'nota'; h.style.margin = '0 0 6px'; h.textContent = 'Color · radio (m) · fuerza · ☀/☾ · aplicar'; cont.prepend(h); }
+  if (M.luz.puntos.length) { const h = document.createElement('p'); h.className = 'nota'; h.style.margin = '0 0 6px'; h.textContent = 'Color · alcance (m) · fuerza · ☀/☾ · aplicar'; cont.prepend(h); }
 }
 let luzSel = -1, luzFoco = false;   // luzFoco: la luz elegida tiene las flechas de mover
 // Geometría que proyecta sombra (con BVH) y función para lanzar rayos contra ella
@@ -16219,9 +16238,14 @@ function aporteLuz(lp, p, n, o, golpea, sombras) {
   const dv = new V3(lp.p[0] - p.x, lp.p[1] - p.y, lp.p[2] - p.z), dist = dv.length();
   if (dist >= lp.radio || dist < 1e-4) return 0;
   dv.divideScalar(dist);
+  let cono = 1;
+  if (lp.tipo === 'foco' && lp.dir) {   // caño de luz: solo dentro del cono, con el borde difuminado
+    const d = new V3(...lp.dir).normalize(), c = -dv.dot(d), ca = Math.cos((lp.ang || 25) * Math.PI / 180), ci = Math.cos((lp.ang || 25) * (1 - Math.min(.95, lp.borde ?? .3)) * Math.PI / 180);
+    if (c <= ca) return 0; cono = c >= ci ? 1 : (c - ca) / (ci - ca); cono = cono * cono * (3 - 2 * cono);
+  }
   const nd = lp.contra ? Math.max(0, n.dot(dv)) * .7 + .3 : Math.max(0, n.dot(dv)); if (!nd) return 0;
   if (sombras && !lp.contra && golpea(o, dv, dist - 0.05)) return 0;
-  const q = dist / lp.radio; return Math.pow(1 - q * q, 2) * lp.int * nd;   // cae suave y llega hasta el radio
+  const q = dist / lp.radio; return Math.pow(1 - q * q, 2) * lp.int * nd * cono;   // cae suave y llega hasta el radio
 }
 // Suma (o resta, con contraluz) estas luces a la luz de los vértices, sin rehacer el sol
 async function generarLuces(lista) {
@@ -16254,6 +16278,13 @@ async function generarLuces(lista) {
   aviso(tocados ? `Luces generadas en ${tocados} vértices` : 'Ningún vértice dentro del radio de esas luces (súbele el radio o acércala)');
 }
 $('#lGenTodas').onclick = () => generarLuces();
+$('#lAddFoco').onclick = () => {
+  const fw = new V3(); cam.getWorldDirection(fw); const h = rayo(W / 2, H / 2).intersectObject(malla, false)[0];
+  const alc = h ? Math.ceil(h.distance + 3) : 12;
+  M.luz.puntos.push({tipo: 'foco', p: cam.position.toArray().map(x => Math.round(x * 100) / 100), dir: fw.toArray(), ang: 22, borde: .35, col: '#fff2d0', radio: Math.min(40, alc), int: 1.4});
+  luzSel = M.luz.puntos.length - 1; luzFoco = true; pintarLuces(); pedir(); autoguardar();
+  aviso('Foco puesto desde tu vista: aléjate para verlo, ajusta el cono y pulsa Generar');
+};
 $('#lOscuro').onclick = () => {
   const b = Math.max(0, Math.min(1, +$('#lBase').value || 0)), tc = new THREE.Color($('#lBaseCol').value), mx = Math.max(tc.r, tc.g, tc.b) || 1, sel = indicesSel(), idx = sel.length ? sel : M.v.map((_, i) => i);
   const t = [tc.r / mx, tc.g / mx, tc.b / mx];   // el tono mantiene el nivel: el canal más fuerte vale b
@@ -16754,7 +16785,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.24.3';
+const VERSION = '1.25.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
