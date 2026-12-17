@@ -1,7 +1,7 @@
 {
-  "version": "1.34.0",
+  "version": "1.34.1",
   "archivo": "Vertimapa.html",
-  "sha256": "f2d116925cffb1ad6822b6762d679a7cc10ea6818803315b4c54615d74a58000",
+  "sha256": "cd4c4d355e241db02eb739848bc20b84521485808da06221220f138efc3d93a3",
   "electron_min": "33.2.1",
-  "notas": "Árboles nuevos: copa en masas de hojas en las puntas de las ramas, tipo de hoja por árbol (alargadas, redondas, espiga, corazón), texturas de racimo, normales esféricas para Godot y arreglo del atlas que mezclaba trozos de varias ramitas."
+  "notas": "Troncos, ramas y raíces con UV cilíndrica: la corteza da la vuelta y sube sin cortes."
 }

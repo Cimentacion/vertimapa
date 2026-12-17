@@ -13333,6 +13333,7 @@ function migrar(o) {
   o.mar = {on: false, y: 0, ...(o.mar || {})};
   return o;
 }
+function voltearCara(f) { f.i.reverse(); if (f.uv && f.uv.q) f.uv.q.reverse(); if (f.nr) f.nr.reverse(); }
 function normalDe(idx) {
   const n = new V3();
   for (let k = 0; k < idx.length; k++) {
@@ -13508,6 +13509,7 @@ function desempaquetar(pk, destino) {
 // ================================================================ UV por cara
 function ejesCara(n) { const U = Math.abs(n.y) > 0.99 ? new V3(1, 0, 0) : new V3(0, 1, 0).cross(n).normalize(); return [U, n.clone().cross(U).normalize()]; }
 function uvsCara(f, n) {
+  if (f.uv && f.uv.q && f.uv.q.length === f.i.length) return f.uv.q.map(x => [x[0], x[1]]);   // UV fija por esquina (troncos)
   const p = {...UVD, ...f.uv}, [U, Vv] = ejesCara(n);
   let uv = f.i.map(k => { const v = M.v[k]; return [v[0] * U.x + v[1] * U.y + v[2] * U.z, v[0] * Vv.x + v[1] * Vv.y + v[2] * Vv.z]; });
   let cx = 0, cy = 0;
@@ -15050,8 +15052,12 @@ const HERR = {
           const u = Math.abs(t.y) < .95 ? new V3().crossVectors(t, Y).normalize() : new V3(1, 0, 0), w = new V3().crossVectors(t, u).normalize();
           return Array.from({length: lados}, (_, k) => { const a = k / lados * Math.PI * 2; return nuevoV(p.clone().addScaledVector(u, Math.cos(a) * rad[i]).addScaledVector(w, Math.sin(a) * rad[i])); });
         });
-        const caras = [];
-        for (let i = 0; i < anillos.length - 1; i++) for (let k = 0; k < lados; k++) { const j = (k + 1) % lados, cen = pts[i].clone().add(pts[i + 1]).multiplyScalar(.5), q = [anillos[i][k], anillos[i][j], anillos[i + 1][j], anillos[i + 1][k]]; caras.push(caraHacia(q, P(q[0]).add(P(q[2])).multiplyScalar(.5).sub(cen), m, g)); }
+        const caras = [], repU = rad[0] > .15 ? 2 : 1, alto = 2 * Math.PI * Math.max(.02, rad[0]) / repU, vAc = [0];
+        for (let i = 1; i < pts.length; i++) vAc.push(vAc[i - 1] + pts[i].distanceTo(pts[i - 1]) / alto);
+        const sem = (((Math.sin(pts[0].x * 12.9898 + pts[0].z * 78.233 + pts[0].y * 37.719) * 43758.5453) % 1 + 1) % 1) * .5;   // desfase para que ramas vecinas no repitan la misma veta
+        for (let i = 0; i < anillos.length - 1; i++) for (let k = 0; k < lados; k++) { const j = (k + 1) % lados, cen = pts[i].clone().add(pts[i + 1]).multiplyScalar(.5), q = [anillos[i][k], anillos[i][j], anillos[i + 1][j], anillos[i + 1][k]];
+          const uvq = new Map([[q[0], [k / lados * repU + sem, vAc[i]]], [q[1], [(k + 1) / lados * repU + sem, vAc[i]]], [q[2], [(k + 1) / lados * repU + sem, vAc[i + 1]]], [q[3], [k / lados * repU + sem, vAc[i + 1]]]]);
+          const fi = caraHacia(q, P(q[0]).add(P(q[2])).multiplyScalar(.5).sub(cen), m, g); M.f[fi].uv = {q: M.f[fi].i.map(vi => uvq.get(vi).map(x => +x.toFixed(4)))}; caras.push(fi); }
         const fin = anillos[anillos.length - 1]; if (rad[rad.length - 1] > .01) caras.push(caraHacia(fin.slice(), pts[pts.length - 1].clone().sub(pts[pts.length - 2]), m, g));
         return {verts: anillos.flat(), caras, anillos};
       };
@@ -15365,7 +15371,7 @@ const HERR = {
           const v = M.v[i].slice(); v[0] = p.x; v[1] = p.y; v[2] = p.z; M.v.push(v); const ni = M.v.length - 1;
           m.set(i, ni); nuevasV.push(ni); if (o.soldar) mapa.set(k, ni);
         });
-        c.caras.forEach(fi => { const f = JSON.parse(JSON.stringify(M.f[fi])); mapaCara(f, i => m.get(i)); if (invertir) f.i.reverse(); if (new Set(f.i).size >= 3) { M.f.push(f); nuevasF.push(M.f.length - 1); } });
+        c.caras.forEach(fi => { const f = JSON.parse(JSON.stringify(M.f[fi])); mapaCara(f, i => m.get(i)); if (invertir) voltearCara(f); if (new Set(f.i).size >= 3) { M.f.push(f); nuevasF.push(M.f.length - 1); } });
       };
       const piv = () => o.pivote === 'ultimo' && c.ultimo ? c.ultimo.clone() : o.pivote === 'vista' ? c.vista.clone() : o.pivote === 'centro' ? c.bb.getCenter(new V3()) : null;
       const n = Math.max(1, Math.min(500, Math.round(o.copias)));
@@ -15966,7 +15972,7 @@ const ops = {
   espejo() {
     const idx = indicesSel(); if (!idx.length) return;
     const c = snapV(centroDe(idx)), fis = carasObjetivo();
-    op(() => { idx.forEach(i => { M.v[i][0] = 2 * c.x - M.v[i][0]; }); fis.forEach(fi => M.f[fi].i.reverse()); });
+    op(() => { idx.forEach(i => { M.v[i][0] = 2 * c.x - M.v[i][0]; }); fis.forEach(fi => voltearCara(M.f[fi])); });
   },
   escalar(f) {
     const idx = indicesSel(); if (!idx.length) return;
@@ -15974,14 +15980,14 @@ const ops = {
     op(() => idx.forEach(i => { const v = M.v[i]; for (let k = 0; k < 3; k++) v[k] = cc[k] + (v[k] - cc[k]) * f; }));
   },
   grande() { ops.escalar(2); }, chico() { ops.escalar(.5); },
-  invertir() { const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona las caras que quieres voltear'); op(() => fis.forEach(fi => M.f[fi].i.reverse())); aviso(fis.length === 1 ? 'Cara volteada' : fis.length + ' caras volteadas'); },
+  invertir() { const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona las caras que quieres voltear'); op(() => fis.forEach(fi => voltearCara(M.f[fi]))); aviso(fis.length === 1 ? 'Cara volteada' : fis.length + ' caras volteadas'); },
   haciaMi() {
     const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona las caras que quieres girar hacia ti');
     let n = 0;
     op(() => fis.forEach(fi => {
       const f = M.f[fi], ps = f.i.map(P), c = ps.reduce((a, b) => a.add(b), new V3()).multiplyScalar(1 / ps.length);
       const nr = new V3(); for (let k = 0; k < ps.length; k++) { const a = ps[k], b = ps[(k + 1) % ps.length]; nr.x += (a.y - b.y) * (a.z + b.z); nr.y += (a.z - b.z) * (a.x + b.x); nr.z += (a.x - b.x) * (a.y + b.y); }
-      if (nr.dot(cam.position.clone().sub(c)) < 0) { f.i.reverse(); n++; }
+      if (nr.dot(cam.position.clone().sub(c)) < 0) { voltearCara(f); n++; }
     }));
     aviso(n ? (n === 1 ? 'Volteada 1 cara hacia la cámara' : 'Volteadas ' + n + ' caras hacia la cámara') : 'Ya miraban todas hacia ti');
   },
@@ -17189,7 +17195,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.34.0';
+const VERSION = '1.34.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
