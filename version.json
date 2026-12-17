@@ -1,7 +1,7 @@
 {
-  "version": "1.23.0",
+  "version": "1.23.1",
   "archivo": "Vertimapa.html",
-  "sha256": "da117fa685fe076ee3e87fb373927866dfe36baa044e9c6c7e4b1e68ade3b8d6",
+  "sha256": "db5d3de0c8e4329eb4a858590e632eb4b126cf3aebb46aa50bcd680c3df1b1f3",
   "electron_min": "33.2.1",
-  "notas": "Escaleras: material por zona (huella, frente, lados, debajo, detalles). Al poner una textura en una huella se pone en todas (Mayús+clic: solo esa). Mayús+L selecciona la misma zona en todos los escalones."
+  "notas": "Escaleras: sombra en la unión del frente con la huella de abajo; debajo de la chapa y de los escalones al aire mucho más oscuro; zancas con la sombra pegada a los escalones."
 }

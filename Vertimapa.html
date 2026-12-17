@@ -15245,21 +15245,25 @@ const HERR = {
       };
       const escalon = (F, l0, l1, k, aIzq = -w, aDer = w) => {
         let top = y0 + (k + 1) * sube; const bot0 = o.macizo ? y0 : top - o.grosor, am = (aDer - aIzq) / 3, forma = o.forma || 'bocel';
-        const xs = [aIzq, aIzq + am, aIzq + 2 * am, aDer], t0 = tono(k) * oscurece(k);
+        const xs = [aIzq, aIzq + am, aIzq + 2 * am, aDer], t0 = tono(k) * oscurece(k), yJ = top - sube;   // yJ: donde el frente toca la huella del escalón de abajo
+        // añade al perfil un punto en el frente a la altura yJ (para poder oscurecer el rincón)
+        const conJunta = (perfil, lf) => { const ys = perfil.filter(([l]) => Math.abs(l - lf) < 1e-6).map(([, y]) => y); if (ys.length < 2 || k === 0) return perfil; const lo = Math.min(...ys), hi = Math.max(...ys); if (!(yJ > lo + .01 && yJ < hi - .01)) return perfil;
+          const out = []; for (let q = 0; q < perfil.length; q++) { const a = perfil[q], b = perfil[(q + 1) % perfil.length]; out.push(a); if (Math.abs(a[0] - lf) < 1e-6 && Math.abs(b[0] - lf) < 1e-6 && (yJ - a[1]) * (yJ - b[1]) < 0) out.push([lf, yJ]); } return out; };
         // brillo según dónde cae el vértice: debajo oscuro, rincón del fondo oscuro, borde de delante gastado (claro) salvo en los lados
         const pintaEn = (tk, bot, tp, lf, lb) => (vi, l, y, lado) => {
           let f = tk;
-          if (y <= bot + 1e-4) f *= 1 - S * (o.macizo ? .25 : .55);
+          if (k > 0 && Math.abs(y - yJ) < 1e-4 && l <= lf + 1e-4) f *= 1 - S * .6;   // rincón entre el frente y la huella de abajo
+          else if (y <= bot + 1e-4) f *= 1 - S * (o.macizo ? .25 : .8);
           else if (y >= tp - 1e-4 && l >= lb - 1e-4) f *= 1 - S * .45;
           else if (y >= tp - .06 && l <= lf + .06 && !lado) f *= 1 + S * .18;
           else if (y < tp - .06 && l <= lf + 1e-4) f *= 1 - S * .08;
           if (lado) f *= 1 - S * .2;
           pon(vi, f);
         };
-        const caja = (la, lb, ya, yb, tk, xs2 = xs) => extruir(F, [[la, ya], [lb, ya], [lb, yb], [la, yb]], xs2, pintaEn(tk, ya, yb, la, lb));
+        const caja = (la, lb, ya, yb, tk, xs2 = xs) => extruir(F, conJunta([[la, ya], [lb, ya], [lb, yb], [la, yb]], la), xs2, pintaEn(tk, ya, yb, la, lb));
         if (forma === 'lisa') caja(l0, l1, bot0, top, t0);
         else if (forma === 'bocel') { if (bocel > 0 && top - bg > bot0 + .005) { caja(l0, l1, bot0, top - bg, t0); caja(l0 - bocel, l1, top - bg, top, t0); } else caja(l0, l1, bot0, top, t0); }
-        else if (forma === 'chaflan') { const c = Math.min(.05, sube * .3, (l1 - l0) * .3); extruir(F, [[l0, bot0], [l1, bot0], [l1, top], [l0 + c, top], [l0, top - c]], xs, pintaEn(t0, bot0, top, l0, l1)); }
+        else if (forma === 'chaflan') { const c = Math.min(.05, sube * .3, (l1 - l0) * .3); extruir(F, conJunta([[l0, bot0], [l1, bot0], [l1, top], [l0 + c, top], [l0, top - c]], l0), xs, pintaEn(t0, bot0, top, l0, l1)); }
         else if (forma === 'redondo') {
           const r = Math.min(.035, sube * .25), lb = l0 - bocel, yc = top - r, pts = [[l1, top - 2 * r], [l1, top]];
           for (let q = 0; q <= 4; q++) { const t = Math.PI / 2 + q / 4 * Math.PI; pts.push([lb + r + Math.cos(t) * r, yc + Math.sin(t) * r]); }
@@ -15278,13 +15282,13 @@ const HERR = {
             const dy = (rnd(q + 2) - .5) * sube * .25, dl = (rnd(q + 4) - .5) * .05, ins = .012;
             const xm = (xa + xb) / 2, xx = [xa + ins, xm, xb - ins];
             const tp = top + dy, tk = t0 * (1 + (rnd(q + 6) - .5) * .6 * (o.varia + .3));
-            extruir(F, [[l0 + dl - .015, bot0], [l1, bot0], [l1, tp], [l0 + dl + .02, tp], [l0 + dl - .015, tp - .03]], xx, pintaEn(tk, bot0, tp, l0 + dl, l1));
+            extruir(F, conJunta([[l0 + dl - .015, bot0], [l1, bot0], [l1, tp], [l0 + dl + .02, tp], [l0 + dl - .015, tp - .03]], l0 + dl - .015), xx, pintaEn(tk, bot0, tp, l0 + dl - .015, l1));
           });
         }
         else if (forma === 'chapa') {   // chapa fina con un labio que dobla hacia abajo delante
           const e = .012, lip = Math.min(.06, sube * .5), lb = l0 - bocel;
           if (o.macizo) caja(l0, l1, bot0, top - e, t0 * (1 - S * .35));
-          caja(lb, l1, top - e, top, t0 * (1 + S * .1));
+          extruir(F, [[lb, top - e], [l1, top - e], [l1, top], [lb, top]], xs, (vi, l, y, lado) => { pintaEn(t0 * (1 + S * .1), top - e, top, lb, l1)(vi, l, y, lado); if (y <= top - e + 1e-4) pon(vi, t0 * (1 - S * .9)); });
           caja(lb, lb + e, top - lip, top - e, t0 * (1 + S * .2));
         }
       };
@@ -15306,7 +15310,7 @@ const HERR = {
       const zancas = (F, n, k0) => { if (!o.zancas || o.macizo) return; [-1, 1].forEach(sl => {
         const a = sl * (w + .03), p1 = en(F, -bocel, a, y0 + k0 * sube + sube - .12), p2 = en(F, n * h, a, y0 + (k0 + n) * sube - .12);
         if (k0 === 0) p1.setY(Math.max(y0 + .1, p1.y));
-        const zv = viga(p1, p2, .06, .26, matAct); zv.verts.forEach(vi => { const q = P(vi), arriba = q.y > (p1.y + (p2.y - p1.y) * Math.max(0, Math.min(1, q.clone().sub(p1).dot(F.D) / Math.max(.01, p2.clone().sub(p1).dot(F.D))))); pon(vi, (arriba ? 1 - S * .25 : 1 - S * .5) * oscurece(k0)); }); partes.push(zv); }); };
+        const zv = viga(p1, p2, .06, .26, matAct); zv.verts.forEach(vi => { const q = P(vi), arriba = q.y > (p1.y + (p2.y - p1.y) * Math.max(0, Math.min(1, q.clone().sub(p1).dot(F.D) / Math.max(.01, p2.clone().sub(p1).dot(F.D))))); pon(vi, (arriba ? 1 - S * .6 : 1 - S * .2) * oscurece(k0)); }); partes.push(zv); }); };
       const murete = (F, n, k0) => { if (!(o.murete > 0)) return; [-1, 1].forEach(sl => {
         const a1 = sl * w, a2 = sl * (w + .12), lA = -bocel, lB = n * h, ya = y0 + (k0 + 1) * sube + o.murete, yb = y0 + (k0 + n) * sube + o.murete, fondo = o.macizo ? y0 : y0 + k0 * sube - .3;
         const pts = [[lA, fondo], [lB, o.macizo ? y0 : y0 + (k0 + n) * sube - .3], [lB, yb], [lA, ya]];
@@ -15342,7 +15346,7 @@ const HERR = {
           const t0 = k * d, t1 = (k + 1) * d, top = y0 + (k + 1) * sube, bot = o.macizo ? y0 : top - o.grosor, tk = tono(k) * oscurece(k);
           const base = (ta, tb) => ri > .001 ? [enAng(ta, ri), enAng(ta, ro), enAng(tb, ro), enAng(tb, ri)] : [A.clone().setY(0), enAng(ta, ro), enAng(tb, ro)];
           const pinta = (r, delante) => { const n = r.verts.length / 2; r.verts.forEach((vi, j) => { const arriba = j >= n, q = j % n, atras = n === 4 ? q >= 2 : q === 2, exterior = n === 4 ? (q === 1 || q === 2) : q > 0;
-            let f = tk; if (!arriba) f *= 1 - S * (o.macizo ? .25 : .55); else if (atras) f *= 1 - S * .45; else if (delante && exterior) f *= 1 + S * .12; if (!exterior && ri > .001) f *= 1 - S * .25; pon(vi, f); }); };
+            let f = tk; if (!arriba) f *= 1 - S * (o.macizo ? .25 : .85); else if (atras) f *= 1 - S * .45; else if (delante && exterior) f *= 1 + S * .12; if (!exterior && ri > .001) f *= 1 - S * .25; pon(vi, f); }); };
           const zc = r => { const n = r.caras.length - 2; r.caras.forEach((fi, q) => zona.set(fi, q === 0 ? 'huella' : q === 1 ? 'debajo' : q === 2 ? 'frente' : (n === 4 ? q === 4 : q === 4) ? 'fondo' : 'lado')); };
           if (bocel > 0 && top - bg > bot + .005) { const cu = prisma(base(t0, t1), bot, top - bg, matAct); pinta(cu, false); zc(cu); partes.push(cu); const lo = prisma(base(t0 - db, t1), top - bg, top, matAct); pinta(lo, true); zc(lo); partes.push(lo); }
           else { const r = prisma(base(t0, t1), bot, top, matAct); pinta(r, true); zc(r); partes.push(r); }
@@ -16628,7 +16632,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.23.0';
+const VERSION = '1.23.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
