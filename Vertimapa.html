@@ -46,6 +46,7 @@ body.limpia #ayudaCtx{display:none}
 #pipBar select{flex:1;min-width:0;font-size:12px;padding:1px 3px}
 #pipBar button{padding:1px 6px}
 .rej button.sel{outline:1px solid var(--acc);color:#fff}
+.somb{display:grid;grid-template-columns:62px 1fr 1fr;gap:4px;align-items:center;margin-bottom:4px}.somb span{font-size:12px;opacity:.75}.somb button{margin:0!important;min-width:0}
 .rej.fila2 button{min-width:0;padding:4px 2px!important;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav{overflow-x:hidden}
 #pipCaja{height:240px;border:2px solid #ff963c;border-top:0;box-sizing:border-box}
@@ -176,8 +177,12 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="unir">Unir vértices <kbd>M</kbd></button>
   <button data-op="dividir">Dividir arista <kbd>J</kbd></button>
   <button data-op="subdividir">Subdividir <kbd>U</kbd></button>
-  <button data-op="suavizar" title="Suaviza la selección (como Smooth de Blender). Pulsa más veces para suavizar más. Alt+clic: opciones">Suavizar <kbd>⇧S</kbd></button>
+  <button data-op="suavizar" title="Redondea la FORMA moviendo los vértices (Smooth Vertices de Blender). Pulsa más veces para más. Alt+clic: opciones">Suavizar forma <kbd>⇧S</kbd></button>
   <button data-op="borrar">Borrar <kbd>Supr</kbd></button>
+  <h4>Sombreado</h4>
+  <div class="somb"><span>Caras</span><button data-op="carasSuave" title="Shade Smooth: las caras seleccionadas se ven redondeadas, sin mover nada">Suave</button><button data-op="carasPlano" title="Shade Flat: se ven con aristas marcadas">Plano</button></div>
+  <div class="somb"><span>Bordes</span><button data-op="bordesSuave" title="Quita el borde duro de las líneas seleccionadas">Suave</button><button data-op="bordesDuro" title="Mark Sharp: corta el sombreado suave en las líneas seleccionadas (salen en azul)">Duro</button></div>
+  <div class="somb"><span>Vértices</span><button data-op="vertsSuave" title="Quita el borde duro de todas las líneas que salen de los vértices seleccionados">Suave</button><button data-op="vertsDuro" title="Marca como duras todas las líneas que salen de los vértices seleccionados">Duro</button></div>
   <h4>Crear</h4>
   <button data-op="cubo">Cubo</button>
   <button data-op="plano">Suelo</button>
@@ -13211,6 +13216,12 @@ const aRej = p => giroRej ? p.clone().applyAxisAngle(EJE_Y, -giroRej) : p.clone(
 const deRej = q => giroRej ? q.clone().applyAxisAngle(EJE_Y, giroRej) : q.clone();
 const snapV = p => { const s = paso(), q = aRej(p); return deRej(new V3(redondea(q.x, s), redondea(q.y, s), redondea(q.z, s))); };
 const cara = (i, m, uv, g) => ({i, m, uv: {...UVD, ...(uv || {})}, g: g ?? grupoAct});
+// Cambia los índices de una cara (y sus bordes duros, f.d = ['a_b', ...]) con la función fn(vértice viejo) -> vértice nuevo
+function mapaCara(f, fn) {
+  const m = new Map(); f.i.forEach(i => { if (!m.has(i)) m.set(i, fn(i)); });
+  f.i = f.i.map(i => m.get(i));
+  if (f.d) { f.d = f.d.map(k => { const [a, b] = k.split('_').map(Number), x = m.has(a) ? m.get(a) : fn(a), y = m.has(b) ? m.get(b) : fn(b); return x == null || y == null || x < 0 || y < 0 || x === y ? null : (x < y ? x + '_' + y : y + '_' + x); }).filter(Boolean); if (!f.d.length) delete f.d; }
+}
 const GRUPO = n => ({name: n, visible: true, bloqueado: false, exportar: true, colision: true, soloColision: false});
 const grupoDe = f => M.grupos[f.g] || M.grupos[0];
 const caraVis = f => grupoDe(f).visible !== false;
@@ -13309,7 +13320,7 @@ function extruir(fis, dist) {
   const nuevo = new Map();
   fis.forEach(fi => M.f[fi].i.forEach(i => { if (!nuevo.has(i)) { const v = M.v[i].slice(); v[0] += n.x * dist; v[1] += n.y * dist; v[2] += n.z * dist; M.v.push(v); nuevo.set(i, M.v.length - 1); } }));
   fis.forEach(fi => { const f = M.f[fi].i; f.forEach((a, k) => { const b = f[(k + 1) % f.length]; if (ar.get(Math.min(a, b) + '_' + Math.max(a, b)) === 1) M.f.push(cara([a, b, nuevo.get(b), nuevo.get(a)], M.f[fi].m, undefined, M.f[fi].g)); }); });
-  fis.forEach(fi => { M.f[fi].i = M.f[fi].i.map(i => nuevo.get(i)); });
+  fis.forEach(fi => mapaCara(M.f[fi], i => nuevo.get(i)));
   return n;
 }
 function subdividir(fis) {
@@ -13319,9 +13330,11 @@ function subdividir(fis) {
     if (!sel.has(fi)) { resto.push(f); return; }
     const n = f.i.length, mids = f.i.map((a, k) => medio(a, f.i[(k + 1) % n]));
     const c = M.v.length; M.v.push(f.i.map(i => M.v[i]).reduce((s, v) => s.map((x, j) => x + v[j] / n), new Array(10).fill(0)));
-    for (let k = 0; k < n; k++) nuevas.push(cara([f.i[k], mids[k], c, mids[(k - 1 + n) % n]], f.m, f.uv, f.g));
+    const dur = new Set(); (f.d || []).forEach(k => { const [a, b] = k.split('_').map(Number), mm = medios.get(k); if (mm !== undefined) { dur.add(Math.min(a, mm) + '_' + Math.max(a, mm)); dur.add(Math.min(b, mm) + '_' + Math.max(b, mm)); } });
+    for (let k = 0; k < n; k++) { const nc = cara([f.i[k], mids[k], c, mids[(k - 1 + n) % n]], f.m, f.uv, f.g); if (f.s) nc.s = 1; const d = [...dur].filter(q => { const [a, b] = q.split('_').map(Number); return nc.i.includes(a) && nc.i.includes(b); }); if (d.length) nc.d = d; nuevas.push(nc); }
   });
-  resto.forEach(f => { const g = []; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; g.push(a); const key = Math.min(a, b) + '_' + Math.max(a, b); if (medios.has(key)) g.push(medios.get(key)); }); f.i = g; });
+  resto.forEach(f => { const g = []; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; g.push(a); const key = Math.min(a, b) + '_' + Math.max(a, b); if (medios.has(key)) g.push(medios.get(key)); }); f.i = g;
+    if (f.d) { const nd = []; f.d.forEach(k => { const mm = medios.get(k); if (mm === undefined) nd.push(k); else k.split('_').map(Number).forEach(a => nd.push(Math.min(a, mm) + '_' + Math.max(a, mm))); }); f.d = nd; } });
   M.f = resto.concat(nuevas);
   return nuevas.map((_, k) => resto.length + k);
 }
@@ -13337,7 +13350,7 @@ function limpiar(cand) {
   nf.forEach(f => f.i.forEach(i => usado[i] = 1));
   const mapa = new Int32Array(M.v.length), nv = [];
   M.v.forEach((v, i) => { if (cand.has(i) && !usado[i]) mapa[i] = -1; else { mapa[i] = nv.length; nv.push(v); } });
-  nf.forEach(f => f.i = f.i.map(i => mapa[i]));
+  nf.forEach(f => mapaCara(f, i => mapa[i]));
   M.v = nv; M.f = nf;
   return mapa;
 }
@@ -13345,7 +13358,7 @@ function borrarCaras(fis) { const q = new Set(fis), cand = new Set(); fis.forEac
 function borrarVerts(vis) { const q = new Set(vis); M.f = M.f.filter(f => !f.i.some(i => q.has(i))); limpiar(q); }
 function unir(vis) {
   const c = snapV(centroDe(vis)), d = vis[0], otros = new Set(vis.slice(1));
-  setP(d, c); M.f.forEach(f => f.i = f.i.map(i => otros.has(i) ? d : i));
+  setP(d, c); M.f.forEach(f => mapaCara(f, i => otros.has(i) ? d : i));
   return limpiar(otros)[d];
 }
 function dividir(a, b) {
@@ -13367,7 +13380,7 @@ function soldar(movidos) {
   const set = new Set(movidos), rep = new Map();
   movidos.forEach(i => { const j = vertEn(P(i), set); if (j >= 0) rep.set(i, j); });
   if (!rep.size) return 0;
-  M.f.forEach(f => f.i = f.i.map(i => rep.has(i) ? rep.get(i) : i));
+  M.f.forEach(f => mapaCara(f, i => rep.has(i) ? rep.get(i) : i));
   const mapa = limpiar(new Set(rep.keys()));
   selV = [...new Set(selV.map(i => rep.has(i) ? rep.get(i) : i).map(i => mapa[i]).filter(i => i >= 0))];
   selF = selF.filter(fi => fi < M.f.length);
@@ -13576,6 +13589,20 @@ function matVista(s) {
     transparent: xr, depthWrite: !xr
   });
 }
+// Sombreado suave: en caras marcadas como suaves, cada esquina usa la media de las normales de las caras suaves
+// que la rodean, sin cruzar los bordes duros (como Shade Smooth + Mark Sharp de Blender).
+function normalesSuaves(lista) {
+  if (!lista.some(fi => M.f[fi].s)) return null;
+  const duras = new Set(); M.f.forEach(f => f.d && f.d.forEach(k => duras.add(k)));
+  const padre = new Map(), key = (v, fi) => v + '|' + fi;
+  const raiz = x => { while (padre.get(x) !== x) { padre.set(x, padre.get(padre.get(x))); x = padre.get(x); } return x; };
+  const aristas = new Map();
+  lista.forEach(fi => { const f = M.f[fi]; if (!f.s) return; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; padre.set(key(a, fi), key(a, fi)); if (a === b) return; const ke = a < b ? a + '_' + b : b + '_' + a; if (duras.has(ke)) return; if (!aristas.has(ke)) aristas.set(ke, []); aristas.get(ke).push(fi); }); });
+  aristas.forEach((fs, ke) => { if (fs.length < 2) return; const vs = ke.split('_').map(Number); for (let j = 1; j < fs.length; j++) vs.forEach(v => { const r1 = raiz(key(v, fs[0])), r2 = raiz(key(v, fs[j])); if (r1 !== r2) padre.set(r1, r2); }); });
+  const nCara = new Map(), suma = new Map();
+  padre.forEach((_, k) => { const fi = +k.split('|')[1]; if (!nCara.has(fi)) nCara.set(fi, normalDe(M.f[fi].i)); const r = raiz(k); if (!suma.has(r)) suma.set(r, new V3()); suma.get(r).add(nCara.get(fi)); });
+  return (v, fi) => { const k = key(v, fi); if (!padre.has(k)) return null; const n = suma.get(raiz(k)); return n.lengthSq() > 1e-10 ? n.clone().normalize() : null; };
+}
 function geometria(exportar, filtro) {
   const grupos = new Map(), nm = M.mats.length;
   M.f.forEach((f, fi) => {
@@ -13586,6 +13613,7 @@ function geometria(exportar, filtro) {
     grupos.get(m).push(fi);
   });
   const pos = [], nor = [], uv = [], col = [], tri = [], g = new THREE.BufferGeometry(), tc = new THREE.Color();
+  const suaves = normalesSuaves([].concat(...grupos.values()));
   let ini = 0;
   [...grupos.keys()].sort((a, b) => a - b).forEach(m => {
     // El alfa del color de vértice es la mezcla A/B; en materiales sin textura B va a 1 (si no, Godot lo toma como transparencia).
@@ -13595,7 +13623,8 @@ function geometria(exportar, filtro) {
       for (let t = 1; t < f.i.length - 1; t++) {
         [0, t, t + 1].forEach(c => {
           const v = M.v[f.i[c]];
-          pos.push(v[0], v[1], v[2]); nor.push(n.x, n.y, n.z); uv.push(uvs[c][0], uvs[c][1]);
+          const ns = suaves && f.s ? (suaves(f.i[c], fi) || n) : n;
+          pos.push(v[0], v[1], v[2]); nor.push(ns.x, ns.y, ns.z); uv.push(uvs[c][0], uvs[c][1]);
           tc.setRGB(Math.min(1, v[3] * v[7]), Math.min(1, v[4] * v[8]), Math.min(1, v[5] * v[9]));
           if (exportar) tc.convertSRGBToLinear();
           col.push(tc.r, tc.g, tc.b, (conMezcla || !exportar) ? v[6] : 1);
@@ -13702,6 +13731,28 @@ function pickCara(x, y) { const h = rayo(x, y).intersectObject(malla, false)[0];
 function indicesSel() {
   if (modo === 'f') { const s = new Set(); selF.forEach(fi => M.f[fi] && M.f[fi].i.forEach(i => s.add(i))); return [...s]; }
   return [...new Set(selV)];
+}
+function sombCaras(on) {
+  const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona caras (o los vértices de las caras)');
+  op(() => fis.forEach(fi => { if (on) M.f[fi].s = 1; else delete M.f[fi].s; }));
+  const lv = $('#luzVista'); if (!lv.checked) { lv.checked = true; lv.dispatchEvent(new Event('change')); lv.dispatchEvent(new Event('input')); }
+  aviso((on ? 'Sombreado suave: ' : 'Sombreado plano: ') + fis.length + (fis.length === 1 ? ' cara' : ' caras'));
+}
+function sombBordes(duro, porVertice) {
+  let claves;
+  if (porVertice) { const s = new Set(indicesSel()); if (!s.size) return aviso('Selecciona vértices'); claves = k => k.split('_').some(v => s.has(+v)); }
+  else {
+    let lista = modo === 'b' ? selE : modo === 'f' ? (() => { const m = new Map(); selF.forEach(fi => { const f = M.f[fi]; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; if (a !== b) m.set(Math.min(a, b) + '_' + Math.max(a, b), 1); }); }); return [...m.keys()].map(k => k.split('_').map(Number)); })() : aristasEntre(selV);
+    const set = new Set(lista.map(([a, b]) => Math.min(a, b) + '_' + Math.max(a, b))); if (!set.size) return aviso('Selecciona líneas (modo Borde) o los dos vértices de cada línea');
+    claves = k => set.has(k);
+  }
+  let n = 0;
+  op(() => M.f.forEach(f => f.i.forEach((a, k) => {
+    const b = f.i[(k + 1) % f.i.length]; if (a === b) return; const key = Math.min(a, b) + '_' + Math.max(a, b); if (!claves(key)) return;
+    const d = new Set(f.d || []); const tenia = d.has(key); if (duro) d.add(key); else d.delete(key);
+    if (tenia !== duro) n++; if (d.size) f.d = [...d]; else delete f.d;
+  })));
+  aviso(duro ? 'Bordes duros marcados' : 'Bordes duros quitados');
 }
 function carasObjetivo() {
   if (modo === 'f') return selF.slice();
@@ -14314,7 +14365,7 @@ function seleccionCaja() {
 function separarCara(fi) {
   const f = M.f[fi], usados = new Map();
   M.f.forEach((g, gi) => { if (gi !== fi) g.i.forEach(i => usados.set(i, true)); });
-  f.i = f.i.map(i => { if (!usados.has(i)) return i; M.v.push(M.v[i].slice()); return M.v.length - 1; });
+  mapaCara(f, i => { if (!usados.has(i)) return i; M.v.push(M.v[i].slice()); return M.v.length - 1; });
 }
 function pintarVert(v, w, tipo, c) {
   if (tipo === 'm') v[6] += ((pincel.inv ? 0 : 1) - v[6]) * w;
@@ -14712,7 +14763,7 @@ const HERR = {
           const v = M.v[i].slice(); v[0] = p.x; v[1] = p.y; v[2] = p.z; M.v.push(v); const ni = M.v.length - 1;
           m.set(i, ni); nuevasV.push(ni); if (o.soldar) mapa.set(k, ni);
         });
-        c.caras.forEach(fi => { const f = JSON.parse(JSON.stringify(M.f[fi])); f.i = f.i.map(i => m.get(i)); if (invertir) f.i.reverse(); if (new Set(f.i).size >= 3) { M.f.push(f); nuevasF.push(M.f.length - 1); } });
+        c.caras.forEach(fi => { const f = JSON.parse(JSON.stringify(M.f[fi])); mapaCara(f, i => m.get(i)); if (invertir) f.i.reverse(); if (new Set(f.i).size >= 3) { M.f.push(f); nuevasF.push(M.f.length - 1); } });
       };
       const piv = () => o.pivote === 'ultimo' && c.ultimo ? c.ultimo.clone() : o.pivote === 'vista' ? c.vista.clone() : o.pivote === 'centro' ? c.bb.getCenter(new V3()) : null;
       const n = Math.max(1, Math.min(500, Math.round(o.copias)));
@@ -15100,6 +15151,9 @@ const ops = {
   tuberia() { abrirHerr('tuberia'); },
   repetir() { abrirHerr('repetir'); },
   puente() { abrirHerr('puente'); },
+  carasSuave() { sombCaras(true); }, carasPlano() { sombCaras(false); },
+  bordesSuave() { sombBordes(false, false); }, bordesDuro() { sombBordes(true, false); },
+  vertsSuave() { sombBordes(false, true); }, vertsDuro() { sombBordes(true, true); },
   suavizar(opciones) {
     if (opciones) return abrirHerr('suavizar');
     const T = HERR.suavizar, c = T.ctx(); if (typeof c === 'string') return aviso(c);
@@ -15375,7 +15429,8 @@ function dibujar() {
       const b = f.i[(k + 1) % f.i.length], pa = sp[a], pb = sp[b];
       if (!pa || !pb) return;
       const sel = marc || (modo === 'b' ? seK.has(claveE(a, b)) : (modo !== 'f' && sv.has(a) && sv.has(b))) || (mov && mov.has(a) && mov.has(b));
-      linea(pa, pb, sel ? '#ffc23d' : 'rgba(150,255,170,.42)', sel ? 2.2 : 1);
+      const duro = f.d && f.d.includes(a < b ? a + '_' + b : b + '_' + a);
+      linea(pa, pb, sel ? '#ffc23d' : duro ? '#29c9ff' : 'rgba(150,255,170,.42)', sel ? 2.2 : duro ? 2 : 1);
     });
   });
   if (modo === 'b') {
@@ -16179,7 +16234,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.18.2';
+const VERSION = '1.19.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

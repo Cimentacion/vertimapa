@@ -1,7 +1,7 @@
 {
-  "version": "1.18.2",
+  "version": "1.19.0",
   "archivo": "Vertimapa.html",
-  "sha256": "b90f90e0c590bcfb2333a8b42ab37aeef3ac66e4779f72515cfe6f6267e95406",
+  "sha256": "19177e04c77ddd5edd78ab1a7399c7643f13f19482f9596420caa8a2450a437f",
   "electron_min": "33.2.1",
-  "notas": "Con el pincel de selección (C), el botón central del ratón deselecciona, como en Blender."
+  "notas": "Sombreado como Blender: Caras Suave/Plano, Bordes Suave/Duro, Vértices Suave/Duro. Se exporta al GLB para Godot. El Suavizar de antes pasa a llamarse Suavizar forma."
 }
