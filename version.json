@@ -1,7 +1,7 @@
 {
-  "version": "1.29.0",
+  "version": "1.30.0",
   "archivo": "Vertimapa.html",
-  "sha256": "d0b0c1731fb79a7b4b35a5c220b14e77289097bac6673b904665d873a22e083a",
+  "sha256": "efe93d5623902bea7234d8b0956177b8a66a31b0f893484390b1ea782d1ce41e",
   "electron_min": "33.2.1",
-  "notas": "Árboles: copa mixta (núcleo macizo + tarjetas esponjosas), tronco único/bifurcado/varios, nudoso, estilos de rama (abiertas, arriba, caídas, retorcidas) y sombreado de tronco y ramas en colores de vértice."
+  "notas": "Árboles: forma de copa nueva (hojas a lo largo de las ramas, paraguas, ovalada o grupos redondos). Por defecto, hojas en las ramas: se acabaron las bolas."
 }

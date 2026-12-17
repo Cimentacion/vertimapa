@@ -14934,6 +14934,7 @@ const HERR = {
       {id: 'lados', txt: 'Lados del tronco', tipo: 'num', v: 6, paso: 1, min: 3, max: 16, solo: o => o.tipo !== 'arbusto'},
       {id: 'incl', txt: 'Inclinación (°)', tipo: 'num', v: 4, paso: 2, min: 0, max: 45, solo: o => o.tipo !== 'arbusto'},
       {id: 'curva', txt: 'Tronco sinuoso (0 a 1)', tipo: 'num', v: .5, paso: .1, min: 0, max: 1, solo: o => o.tipo !== 'arbusto'},
+      {id: 'formaC', txt: 'Forma de la copa', tipo: 'sel', v: 'ramas', ops: [['ramas', 'Hojas a lo largo de las ramas'], ['paraguas', 'Paraguas (ancha y plana)'], ['ovalada', 'Ovalada (alta)'], ['grupos', 'Grupos redondos']], solo: o => o.tipo === 'frondoso' && o.copa !== 'bolas'},
       {id: 'formaT', txt: 'Forma del tronco', tipo: 'sel', v: 'unico', ops: [['unico', 'Único'], ['bifurcado', 'Bifurcado (se parte en dos)'], ['multiple', 'Varios troncos desde la base']], solo: o => o.tipo === 'frondoso' || o.tipo === 'seco'},
       {id: 'nudoso', txt: 'Tronco nudoso (con bultos)', tipo: 'chk', v: true, solo: o => o.tipo !== 'arbusto'},
       {id: 'estiloR', txt: 'Estilo de las ramas', tipo: 'sel', v: 'abiertas', ops: [['abiertas', 'Abiertas (roble, acacia)'], ['arriba', 'Hacia arriba (álamo)'], ['caidas', 'Caídas (sauce llorón)'], ['retorcidas', 'Retorcidas']], solo: o => o.tipo === 'frondoso' || o.tipo === 'seco'},
@@ -14973,13 +14974,20 @@ const HERR = {
         if (off.y < -.25) f *= 1 - S * .3 * Math.min(1, -off.y);
         if (union && t < .25) f *= 1 - S * .35 * (1 - t / .25);
         col.set(vi, (col.has(vi) ? col.get(vi) : 1) * f); }); });
+      const ramasHoja = [];   // tramos de rama que llevan hojas (para la copa "a lo largo de las ramas")
+      const tarjetaRama = (p, dir, tam, m, g) => {
+        let u = dir.clone().normalize(); const n0 = new V3().crossVectors(u, Y); if (n0.lengthSq() < 1e-4) n0.set(1, 0, 0); n0.normalize().applyAxisAngle(u, (rnd() - .5) * 2.4);
+        const v = new V3().crossVectors(n0, u).normalize(), c = p.clone().addScaledVector(v, tam * (rnd() - .3) * .3);
+        const q = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([x, y]) => nuevoV(c.clone().addScaledVector(u, x * tam * 1.3).addScaledVector(v, y * tam)));
+        const fi = caraHacia(q, n0, m, g); M.f[fi].uv = {...UVD, fit: true}; return {verts: q, caras: [fi]};
+      };
       // tarjetas repartidas por la superficie de un grupo de hojas, cada una mirando hacia fuera
-      const tarjetasEsfera = (cen, r, m, g) => {
+      const tarjetasEsfera = (cen, r, m, g, esc = [1, 1, 1]) => {
         const n = Math.max(6, Math.min(16, Math.round(5 + r * 3))), vs = [], caras = [];
         for (let k = 0; k < n; k++) {
           const yy = 1 - (k + .5) / n * 1.7, rr = Math.sqrt(Math.max(0, 1 - yy * yy)), a = k * 2.39996 + rnd();
           const nrm = new V3(Math.cos(a) * rr, yy, Math.sin(a) * rr).add(new V3(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(.5)).normalize();
-          const p = cen.clone().addScaledVector(nrm, r * (.45 + rnd() * .25)), tam = r * (.75 + rnd() * .35);
+          const d0 = r * (.45 + rnd() * .25), p = cen.clone().add(new V3(nrm.x * d0 * esc[0], nrm.y * d0 * esc[1], nrm.z * d0 * esc[2])), tam = r * (.75 + rnd() * .35);
           let u = new V3().crossVectors(nrm, Math.abs(nrm.y) > .9 ? new V3(1, 0, 0) : Y).normalize(); const giro = rnd() * Math.PI; u.applyAxisAngle(nrm, giro); const v = new V3().crossVectors(u, nrm).normalize();
           const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => nuevoV(p.clone().addScaledVector(u, x * tam / 2).addScaledVector(v, y * tam / 2)));
           const fi = caraHacia(q, nrm, m, g); M.f[fi].uv = {...UVD, fit: true}; vs.push(...q); caras.push(fi);
@@ -15078,6 +15086,7 @@ const HERR = {
           }
           const r = tubo(rp, rr, Math.max(3, Math.round(o.lados / 2)), mT, gT); partes.push(r); ponTronco(r, o.tipo === 'frondoso' ? ycopa : undefined); sombrearTubo(r, rp, true);
           const fin = rp[m2];
+          if (o.tipo === 'frondoso') ramasHoja.push({rp, nivel});
           if (o.tipo === 'frondoso') {
             centros.push({c: fin.clone().add(new V3(0, o.tam * (estilo === 'caidas' ? -.05 : .12), 0)), r: o.tam * (.42 + rnd() * .18) * (nivel ? .8 : 1)});
             if (estilo === 'caidas') [2, 3, 4].forEach(i => centros.push({c: rp[i].clone().add(new V3(0, -o.tam * .25, 0)), r: o.tam * (.3 + rnd() * .12)}));   // cortina de hojas colgando
@@ -15125,10 +15134,23 @@ const HERR = {
         }
       }
       // copa con bolas o tarjetas en los centros
+      const fc = o.tipo === 'frondoso' ? (o.formaC || 'ramas') : 'grupos';
+      if (!opaco && fc === 'ramas') {   // hojas pegadas a ramas y ramillas, sin bolas
+        ramasHoja.forEach(({rp, nivel}, k) => {
+          for (let i = nivel ? 1 : 2; i < rp.length; i++) {
+            const dir = rp[Math.min(rp.length - 1, i + 1)].clone().sub(rp[Math.max(0, i - 1)]), nn = nivel ? 2 : 3;
+            for (let q = 0; q < nn; q++) { const t = rp[i - 1].clone().lerp(rp[i], (q + .5) / nn), r2 = tarjetaRama(t, dir.clone().applyAxisAngle(Y, (rnd() - .5) * .8).add(new V3(0, (rnd() - .4) * .6, 0)), o.tam * (.45 + rnd() * .25) * (nivel ? .85 : 1), mH, gF); partes.push(r2); r2.verts.forEach(vi => hojasV.push([vi, k, null, 0])); }
+          }
+          const fin = rp[rp.length - 1], tip = tarjetasEsfera(fin, o.tam * (nivel ? .3 : .38), mH, gF); partes.push(tip); tip.verts.forEach(vi => hojasV.push([vi, k, null, 0]));
+        });
+        if (mixta) centros.slice(0, Math.max(1, Math.round(centros.length * .35))).forEach((cc, k) => { const nu = icosa(cc.c, cc.r * .45, mNucleo, gF); partes.push(nu); nu.verts.forEach(vi => hojasV.push([vi, k, null, 0, true])); });
+        centros.length = 0;
+      }
+      const escC = fc === 'paraguas' ? [1.35, .45, 1.35] : fc === 'ovalada' ? [.8, 1.6, .8] : [1, 1, 1];
       centros.forEach((cc, k) => {
         if (opaco) { const r2 = icosa(cc.c, cc.r, mH, gF); partes.push(r2); r2.verts.forEach(vi => hojasV.push([vi, k, null, 0])); return; }
-        if (mixta) { const nu = icosa(cc.c, cc.r * .62, mNucleo, gF); partes.push(nu); nu.verts.forEach(vi => hojasV.push([vi, k, null, 0, true])); }
-        const r2 = tarjetasEsfera(cc.c, cc.r, mH, gF); partes.push(r2); r2.verts.forEach(vi => hojasV.push([vi, k, null, 0]));
+        if (mixta) { const nu = icosa(cc.c, cc.r * .62, mNucleo, gF); if (escC[1] !== 1) nu.verts.forEach(vi => { const v = M.v[vi]; v[0] = cc.c.x + (v[0] - cc.c.x) * escC[0]; v[1] = cc.c.y + (v[1] - cc.c.y) * escC[1]; v[2] = cc.c.z + (v[2] - cc.c.z) * escC[2]; }); partes.push(nu); nu.verts.forEach(vi => hojasV.push([vi, k, null, 0, true])); }
+        const r2 = tarjetasEsfera(cc.c, cc.r, mH, gF, escC); partes.push(r2); r2.verts.forEach(vi => hojasV.push([vi, k, null, 0]));
       });
       // colores de las hojas: oscuro dentro y abajo, claro arriba y del lado del sol, con un tono por grupo
       if (hojasV.length) {
@@ -17090,7 +17112,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.29.0';
+const VERSION = '1.30.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
