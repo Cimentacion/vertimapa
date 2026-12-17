@@ -1,7 +1,7 @@
 {
-  "version": "1.42.1",
+  "version": "1.42.2",
   "archivo": "Vertimapa.html",
-  "sha256": "4e49d2c58f90601b5c8ad872fae435b171e942d1d8208d99a275ab03c2df347f",
+  "sha256": "bb0646c9e92434b0c024d29a8f1859c29ddcbc8726aaeb7b5415ae1b53ecf2da",
   "electron_min": "33.2.1",
-  "notas": "Balaustrada: los balaustres ya no se amontonan (separación mínima según su grosor)."
+  "notas": "Texturas nuevas para las barandillas: piedra caliza, hierro forjado, acero cepillado, metal pintado y madera de tablón."
 }
