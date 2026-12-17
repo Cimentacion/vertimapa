@@ -1,7 +1,7 @@
 {
-  "version": "1.33.0",
+  "version": "1.33.1",
   "archivo": "Vertimapa.html",
-  "sha256": "5b58f28d865fde118c5e5d33669a5f9fae5ad5e8459d336e669b2d987304fad3",
+  "sha256": "1e4947310c5f1c94c8ecf0b05eaea62f29c6c5e7d20e6c978e092372cf55d76f",
   "electron_min": "33.2.1",
-  "notas": "Hojas nuevas del generador de árboles: ramitas con más resolución, recorte limpio y tonos igualados."
+  "notas": "Árboles: vertex colors de la copa mucho más marcados (oscuro abajo y dentro), ramitas sin tallos rojos ni filo blanco."
 }
