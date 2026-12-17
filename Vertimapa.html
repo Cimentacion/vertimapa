@@ -210,6 +210,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="columna" title="Columna redonda o poligonal, entera o parcial">Columna</button>
   <button data-op="escalera" title="Escalera recta o curva, con su rampa invisible para Godot">Escalera</button>
   <button data-op="barandilla" title="Barandilla por un recorrido de puntos">Barandilla</button>
+  <button data-op="tendido" title="Tendido eléctrico de papel entre postes">Tendido eléctrico</button>
   <button data-op="tuberia" title="Tubería por un recorrido de puntos">Tubería</button>
   <button data-op="repetir" title="Repite lo seleccionado en fila, en círculo o en espejo">Repetir / espejo</button>
   <button data-op="arbol" title="Árbol, pino, palmera, árbol seco o arbusto, con colores de vértice y texturas propias">Árbol</button>
@@ -14812,6 +14813,25 @@ function viga(a, b, ancho, alto, m, g) {
   return {verts: [...A, ...B], caras};
 }
 function juntar(rs) { return {verts: rs.flatMap(r => r.verts), caras: rs.flatMap(r => r.caras)}; }
+// cilindro de a a b, con n lados y tapas
+function cil(a, b, r, n, m, g, tapas = true) {
+  const d = b.clone().sub(a); if (d.lengthSq() < 1e-9) return {verts: [], caras: []}; d.normalize();
+  const u = new V3().crossVectors(d, Math.abs(d.y) > .9 ? new V3(1, 0, 0) : Y).normalize(), w = new V3().crossVectors(d, u).normalize();
+  const anillo = c => [...Array(n).keys()].map(j => { const t = j / n * Math.PI * 2; return nuevoV(c.clone().addScaledVector(u, Math.cos(t) * r).addScaledVector(w, Math.sin(t) * r)); });
+  const A = anillo(a), B = anillo(b), caras = [];
+  for (let j = 0; j < n; j++) { const k = (j + 1) % n, fuera = P(A[j]).add(P(A[k])).multiplyScalar(.5).sub(a); caras.push(caraHacia([A[j], A[k], B[k], B[j]], fuera, m, g)); }
+  if (tapas) { caras.push(caraHacia(A.slice(), d.clone().negate(), m, g)); caras.push(caraHacia(B.slice(), d.clone(), m, g)); }
+  return {verts: [...A, ...B], caras};
+}
+// pieza de torno: perfil [[altura, radio], ...] girado alrededor del eje Y desde la base
+function torno(base, perfil, n, m, g) {
+  const an = perfil.map(([h, r]) => [...Array(n).keys()].map(j => { const t = j / n * Math.PI * 2 + Math.PI / n; return nuevoV(base.clone().add(new V3(Math.cos(t) * Math.max(r, .0005), h, Math.sin(t) * Math.max(r, .0005)))); }));
+  const caras = [];
+  for (let i = 0; i < an.length - 1; i++) for (let j = 0; j < n; j++) { const k = (j + 1) % n, c = base.clone().add(new V3(0, (perfil[i][0] + perfil[i + 1][0]) / 2, 0)), fuera = P(an[i][j]).add(P(an[i + 1][k])).multiplyScalar(.5).sub(c); fuera.y *= .2; caras.push(caraHacia([an[i][j], an[i][k], an[i + 1][k], an[i + 1][j]], fuera, m, g)); }
+  if (perfil[0][1] > .001) caras.push(caraHacia(an[0].slice(), new V3(0, -1, 0), m, g));
+  if (perfil[perfil.length - 1][1] > .001) caras.push(caraHacia(an[an.length - 1].slice(), Y.clone(), m, g));
+  return {verts: an.flat(), caras};
+}
 // Recorrido: puntos marcados en Dibujar, o vértices seleccionados en orden
 function rutaSel() {
   if (modo === 'd' && dib.pts.length >= 2) { const r = dib.pts.map(q => q.p.clone()); dib.pts = []; return r; }
@@ -14873,6 +14893,14 @@ const texChumbera = () => lienzo(64, 64, (x, r, w, h) => {
   for (let i = 0; i < 26; i++) { const cx = Math.floor(r() * w), cy = Math.floor(r() * h); x.fillStyle = '#c9c39a'; x.fillRect(cx, cy, 2, 2); x.fillStyle = '#e8e2c0'; x.fillRect(cx, cy, 1, 1); }
 });
 const texTuna = () => lienzo(16, 16, (x, r, w, h) => { x.fillStyle = '#b0304a'; x.fillRect(0, 0, w, h); x.fillStyle = '#d8604a'; x.fillRect(3, 3, 8, 6); x.fillStyle = '#e8d090'; for (let i = 0; i < 6; i++) x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1, 1); });
+// cable: línea oscura en el centro de una tira transparente (así no parpadea de lejos, como en PS2)
+const texCable = () => lienzo(32, 16, (x, r, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#16181a'; x.fillRect(0, 6, w, 4); x.fillStyle = '#3a3d40'; x.fillRect(0, 6, w, 1); });
+const texTorreta = () => lienzo(128, 512, (x, r, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = '#6d7276'; x.lineCap = 'square';
+  const half = y => (w / 2 - 6) * (1 - y / h * .82);   // y medido desde abajo
+  x.lineWidth = 7; [-1, 1].forEach(sg => { x.beginPath(); x.moveTo(w / 2 + sg * half(0), h); x.lineTo(w / 2 + sg * half(h), 0); x.stroke(); });
+  x.lineWidth = 4; const paso = 40;
+  for (let y = 0; y < h - 8; y += paso) { const a = half(y), b = half(y + paso); x.beginPath(); x.moveTo(w / 2 - a, h - y); x.lineTo(w / 2 + b, h - y - paso); x.moveTo(w / 2 + a, h - y); x.lineTo(w / 2 - b, h - y - paso); x.moveTo(w / 2 - b, h - y - paso); x.lineTo(w / 2 + b, h - y - paso); x.stroke(); } });
+const texHormigon = () => lienzo(32, 32, (x, r, w, h) => { x.fillStyle = '#9a978f'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { const c = 130 + Math.floor(r() * 50); x.fillStyle = `rgb(${c},${c - 2},${c - 8})`; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 2), 1); } });
 const texCorteza = () => lienzo(32, 64, (x, r, w, h) => {
   x.fillStyle = '#5a4030'; x.fillRect(0, 0, w, h);
   for (let i = 0; i < 26; i++) { const cx = Math.floor(r() * w), c = ['#3e2b1f', '#6f523c', '#4a3527', '#7b5d44'][Math.floor(r() * 4)]; x.fillStyle = c; let y = Math.floor(r() * h); const l = 8 + Math.floor(r() * 30); for (let k = 0; k < l; k++) { x.fillRect((cx + Math.round(Math.sin((y + k) * .3) * .8) + w) % w, (y + k) % h, 1 + (r() < .3 ? 1 : 0), 1); } }
@@ -15565,31 +15593,182 @@ const HERR = {
   barandilla: {
     titulo: 'Barandilla',
     campos: [
+      {id: 'estilo', txt: 'Tipo', tipo: 'sel', v: 'basica', ops: [['basica', 'Básica (postes y travesaños)'], ['metal', 'Tubo de metal'], ['barrotes', 'De barrotes'], ['cables', 'Postes con cables'], ['pared', 'Agarradera de pared'], ['ornamentada', 'Balaustrada ornamentada'], ['forja', 'Forja con lanzas'], ['madera', 'Madera con aspas']]},
       {id: 'altura', txt: 'Altura (m)', tipo: 'num', v: 1, paso: .05, min: .1},
       {id: 'postes', txt: 'Postes cada (m)', tipo: 'num', v: 1.5, paso: .25, min: .1},
-      {id: 'gPoste', txt: 'Grosor postes (m)', tipo: 'num', v: .08, paso: .01, min: .01},
+      {id: 'gPoste', txt: 'Grosor postes (m)', tipo: 'num', v: .08, paso: .01, min: .01, solo: o => o.estilo !== 'pared'},
       {id: 'gPasa', txt: 'Grosor pasamanos (m)', tipo: 'num', v: .07, paso: .01, min: .01},
-      {id: 'trav', txt: 'Travesaños', tipo: 'num', v: 1, paso: 1, min: 0, max: 8},
-      {id: 'barrotes', txt: 'Barrotes cada (m, 0 = sin)', tipo: 'num', v: 0, paso: .05, min: 0},
-      {id: 'gBarrote', txt: 'Grosor barrotes (m)', tipo: 'num', v: .025, paso: .005, min: .005, solo: o => o.barrotes > 0},
+      {id: 'pasaAncho', txt: 'Pasamanos más ancho que el poste (×)', tipo: 'num', v: 1.3, paso: .1, min: 1, max: 4, solo: o => o.estilo === 'basica' || o.estilo === 'madera' || o.estilo === 'forja'},
+      {id: 'trav', txt: 'Travesaños', tipo: 'num', v: 1, paso: 1, min: 0, max: 8, solo: o => ['basica', 'metal', 'cables'].includes(o.estilo)},
+      {id: 'barrotes', txt: 'Barrotes cada (m, 0 = sin)', tipo: 'num', v: .12, paso: .02, min: 0, solo: o => ['basica', 'barrotes', 'ornamentada', 'forja'].includes(o.estilo)},
+      {id: 'gBarrote', txt: 'Grosor barrotes (m)', tipo: 'num', v: .025, paso: .005, min: .005, solo: o => ['basica', 'barrotes', 'forja'].includes(o.estilo) && o.barrotes > 0},
+      {id: 'adorno', txt: 'Adornos de forja', tipo: 'sel', v: 'aros', ops: [['no', 'Sin adornos'], ['aros', 'Aros entre barrotes'], ['bolas', 'Bolas en los postes']], solo: o => o.estilo === 'forja'},
+      {id: 'lado', txt: 'La pared está a la', tipo: 'sel', v: 'izq', ops: [['izq', 'Izquierda del recorrido'], ['der', 'Derecha del recorrido']], solo: o => o.estilo === 'pared'},
+      {id: 'sepPared', txt: 'Separación de la pared (m)', tipo: 'num', v: .07, paso: .01, min: .02, solo: o => o.estilo === 'pared'},
       {id: 'cerrar', txt: 'Cerrar el recorrido', tipo: 'chk', v: false},
+      {id: 'colores', txt: 'Vertex colors (sombras)', tipo: 'chk', v: true},
+      {id: 'fuerza', txt: 'Fuerza de la sombra', tipo: 'num', v: .6, paso: .05, min: 0, max: 1, solo: o => o.colores},
     ],
-    nota: 'Recorrido: vértices seleccionados en orden (Mayús+clic) o puntos marcados en Dibujar.',
+    nota: 'Recorrido: vértices seleccionados en orden (Mayús+clic) o puntos marcados en Dibujar. Con "Agarradera de pared" marca el recorrido pegado a la pared, a ras de suelo: la barra se pone a la altura indicada.',
     ctx() { const r = rutaSel(); return typeof r === 'string' ? r : {ruta: r}; },
     crear(o, c) {
       const r = c.ruta.slice(); if (o.cerrar && r.length > 2) r.push(r[0].clone());
-      const up = Y.clone().multiplyScalar(o.altura), partes = [], postes = [];
-      for (let k = 0; k < r.length - 1; k++) {
-        const a = r[k], b = r[k + 1], L = a.distanceTo(b); if (L < 1e-4) continue;
-        const n = Math.max(1, Math.round(L / o.postes));
-        for (let j = 0; j < n; j++) postes.push(a.clone().lerp(b, j / n));
-        partes.push(viga(a.clone().add(up), b.clone().add(up), o.gPasa, o.gPasa, matAct));
-        for (let t = 1; t <= o.trav; t++) { const h = Y.clone().multiplyScalar(o.altura * t / (o.trav + 1)); partes.push(viga(a.clone().add(h), b.clone().add(h), o.gPasa * .7, o.gPasa * .7, matAct)); }
-        if (o.barrotes > 0) { const nb = Math.max(1, Math.round(L / o.barrotes)); for (let j = 1; j < nb; j++) { const p = a.clone().lerp(b, j / nb); partes.push(viga(p, p.clone().add(up), o.gBarrote, o.gBarrote, matAct)); } }
-      }
+      const H = o.altura, m = matAct, partes = [], es = o.estilo || 'basica', gP = o.gPoste, gR = o.gPasa, sb = Math.max(0, o.barrotes || 0);
+      const add = (pz, tipo, extra) => { pz.tipo = tipo; if (extra) Object.assign(pz, extra); partes.push(pz); return pz; };
+      const sobre = (p, h) => p.clone().add(new V3(0, h, 0));
+      // puntos de los postes, repartidos tramo a tramo
+      const postes = [];
+      for (let k = 0; k < r.length - 1; k++) { const a = r[k], b = r[k + 1], L = a.distanceTo(b); if (L < 1e-4) continue; const n = Math.max(1, Math.round(L / o.postes)); for (let j = 0; j < n; j++) postes.push(a.clone().lerp(b, j / n)); }
       if (!o.cerrar) postes.push(r[r.length - 1].clone());
-      postes.forEach(p => partes.push(viga(p, p.clone().add(up).add(Y.clone().multiplyScalar(o.gPasa / 2)), o.gPoste, o.gPoste, matAct)));
-      return juntar(partes);
+      const tramos = []; for (let k = 0; k < r.length - 1; k++) if (r[k].distanceTo(r[k + 1]) > 1e-4) tramos.push([r[k], r[k + 1]]);
+      const enPoste = (p, margen) => postes.some(q => Math.hypot(q.x - p.x, q.z - p.z) < margen);
+      // a lo largo del tramo, cada "cada" metros, sin pisar los postes
+      const repartir = (a, b, cada, margen, fn) => { const L = a.distanceTo(b), n = Math.max(1, Math.round(L / cada)); for (let j = 1; j < n; j++) { const p = a.clone().lerp(b, j / n); if (!enPoste(p, margen)) fn(p, j); } };
+      if (es === 'basica') {
+        tramos.forEach(([a, b]) => {
+          add(viga(sobre(a, H), sobre(b, H), gR * o.pasaAncho, gR, m), 'h');
+          for (let t = 1; t <= o.trav; t++) { const h = H * t / (o.trav + 1); add(viga(sobre(a, h), sobre(b, h), gR * .7, gR * .7, m), 'h'); }
+          if (sb > 0) repartir(a, b, sb, gP, p => add(viga(p, sobre(p, H), o.gBarrote, o.gBarrote, m), 'v'));
+        });
+        postes.forEach(p => add(viga(p, sobre(p, H + gR / 2), gP, gP, m), 'v'));
+      } else if (es === 'metal' || es === 'cables') {
+        const rr = gR / 2, rp = gP / 2;
+        tramos.forEach(([a, b]) => {
+          add(cil(sobre(a, H), sobre(b, H), rr, 8, m), 'h');
+          for (let t = 1; t <= o.trav; t++) { const h = H * t / (o.trav + 1); add(cil(sobre(a, h), sobre(b, h), es === 'cables' ? .006 : rr * .75, es === 'cables' ? 3 : 8, m), 'h'); }
+        });
+        postes.forEach(p => { add(cil(p, sobre(p, H), rp, 8, m), 'v'); add(cil(p, sobre(p, .012), rp * 1.9, 8, m), 'b'); add(torno(sobre(p, H), [[0, rr * 1.15], [rr * .8, rr * 1.1], [rr * 1.4, rr * .5], [rr * 1.6, 0]], 8, m), 'h'); });
+      } else if (es === 'barrotes') {
+        const yb = .1, rp = gP / 2;
+        tramos.forEach(([a, b]) => {
+          add(viga(sobre(a, H), sobre(b, H), gR * 1.3, gR * .6, m), 'h'); add(viga(sobre(a, yb), sobre(b, yb), gR, gR * .5, m), 'h');
+          repartir(a, b, sb || .12, gP, p => add(cil(sobre(p, yb), sobre(p, H), o.gBarrote / 2, 4, m, undefined, false), 'v'));
+        });
+        postes.forEach(p => add(viga(p, sobre(p, H + gR * .3), gP, gP, m), 'v'));
+      } else if (es === 'pared') {
+        const rr = gR / 2, sig = o.lado === 'der' ? -1 : 1, sep = o.sepPared + rr;
+        // la barra va separada de la pared; los soportes salen de la pared y suben hasta la barra
+        const desp = (a, b) => { const d = b.clone().sub(a).setY(0).normalize(), l = new V3(-d.z, 0, d.x).multiplyScalar(sig); return l; };   // hacia la pared
+        const barra = r.map((p, k) => { const a = r[Math.max(0, k - 1)], b = r[Math.min(r.length - 1, k + 1)], l = desp(a, b); return sobre(p, H).addScaledVector(l, -sep); });
+        for (let k = 0; k < barra.length - 1; k++) add(cil(barra[k], barra[k + 1], rr, 8, m, undefined, false), 'h');
+        // los extremos vuelven a la pared (sin gancho donde engancharse la ropa)
+        [[0, 1], [barra.length - 1, barra.length - 2]].forEach(([i, j]) => { if (o.cerrar) return; const l = desp(r[Math.min(i, j)], r[Math.max(i, j)]), d = barra[i].clone().sub(barra[j]).normalize(), codo = barra[i].clone().addScaledVector(d, sep * .8);
+          add(cil(barra[i], codo, rr, 8, m), 'h'); add(cil(codo, codo.clone().addScaledVector(l, sep * .95), rr, 8, m), 'h'); add(viga(codo.clone().addScaledVector(l, sep), codo.clone().addScaledVector(l, sep + .01), .07, .07, m), 'b'); });
+        postes.forEach((p, k) => { const t = Math.min(tramos.length - 1, Math.max(0, tramos.findIndex(([a, b]) => { const ab = b.clone().sub(a), ap = p.clone().sub(a), u = ap.dot(ab) / ab.lengthSq(); return u >= -.01 && u <= 1.01 && ap.clone().sub(ab.clone().multiplyScalar(u)).length() < .01; })));
+          const [a, b] = tramos[t] || tramos[0], l = desp(a, b), pr = sobre(p, H).addScaledVector(l, -sep), baja = pr.clone().add(new V3(0, -rr * 3, 0)), pared = baja.clone().addScaledVector(l, sep);
+          add(cil(pr, baja, rr * .5, 6, m), 'v'); add(cil(baja, pared, rr * .5, 6, m), 'h'); add(viga(pared, pared.clone().addScaledVector(l, .012), .065, .065, m), 'b'); });
+      } else if (es === 'ornamentada') {
+        const zH = .16, cH = .12, wB = Math.max(.2, gP * 3), Hb = H - zH - cH, rB = Hb * .16;
+        const perfil = [[0, .55], [.06, .55], [.09, .38], [.22, .34], [.42, .62], [.58, .72], [.7, .46], [.78, .28], [.86, .36], [.9, .5], [.95, .5], [1, .42]].map(([h, rr]) => [h * Hb, rr * rB]);
+        tramos.forEach(([a, b]) => {
+          add(viga(a, b, wB, .02, m), 'b'); add(viga(sobre(a, zH / 2), sobre(b, zH / 2), wB * .92, zH, m), 'h');   // zócalo
+          add(viga(sobre(a, H - cH / 2), sobre(b, H - cH / 2), wB * 1.12, cH, m), 'h'); add(viga(sobre(a, H + .015), sobre(b, H + .015), wB * .8, .03, m), 'h');   // albardilla
+          repartir(a, b, sb || Math.max(.18, rB * 2.6), wB * .9, p => add(torno(sobre(p, zH), perfil, 8, m), 'v'));
+        });
+        postes.forEach(p => { add(viga(p, sobre(p, H + .03), wB * 1.15, wB * 1.15, m), 'v'); add(viga(sobre(p, H + .03), sobre(p, H + .1), wB * 1.3, wB * 1.3, m), 'h'); add(torno(sobre(p, H + .1), [[0, wB * .3], [.05, wB * .35], [.12, wB * .45], [.2, wB * .3], [.24, 0]], 8, m), 'h'); });
+      } else if (es === 'forja') {
+        const yb = .12, gb = o.gBarrote, sobreH = .14;
+        tramos.forEach(([a, b]) => {
+          add(viga(sobre(a, H), sobre(b, H), gR * o.pasaAncho, gR * .45, m), 'h'); add(viga(sobre(a, yb), sobre(b, yb), gR, gR * .45, m), 'h');
+          let alt = 0;
+          repartir(a, b, sb || .12, gP, (p, j) => {
+            add(viga(sobre(p, yb), sobre(p, H + sobreH), gb, gb, m), 'v');
+            add(torno(sobre(p, H + sobreH), [[0, gb * 1.4], [gb * 2, gb * 1.6], [gb * 5, 0]], 4, m), 'h');   // punta de lanza
+            if (o.adorno === 'aros' && (alt++ % 2 === 0)) { const d = b.clone().sub(a).normalize(), c0 = sobre(p, H - .09).addScaledVector(d, (sb || .12) / 2), rA = Math.min(.045, (sb || .12) * .42), n = 8;
+              for (let q = 0; q < n; q++) { const t1 = q / n * Math.PI * 2, t2 = (q + 1) / n * Math.PI * 2, p1 = c0.clone().addScaledVector(d, Math.cos(t1) * rA).add(new V3(0, Math.sin(t1) * rA, 0)), p2 = c0.clone().addScaledVector(d, Math.cos(t2) * rA).add(new V3(0, Math.sin(t2) * rA, 0)); add(viga(p1, p2, gb * .6, gb * .6, m), 'h'); } }
+          });
+        });
+        postes.forEach(p => { add(viga(p, sobre(p, H + sobreH * .6), gP, gP, m), 'v'); if (o.adorno !== 'no') add(torno(sobre(p, H + sobreH * .6), [[0, gP * .3], [gP * .25, gP * .7], [gP * .75, gP * .7], [gP, 0]], 8, m), 'h'); });
+      } else if (es === 'madera') {
+        const gPm = Math.max(gP, .1);
+        tramos.forEach(([a, b]) => {
+          add(viga(sobre(a, H), sobre(b, H), gR * o.pasaAncho * 1.3, gR, m), 'h'); add(viga(sobre(a, .15), sobre(b, .15), gR, gR, m), 'h');
+          // aspas entre cada par de postes del tramo
+          const L = a.distanceTo(b), n = Math.max(1, Math.round(L / o.postes));
+          for (let j = 0; j < n; j++) { const p0 = a.clone().lerp(b, j / n), p1 = a.clone().lerp(b, (j + 1) / n), d = p1.clone().sub(p0).normalize(), q0 = p0.clone().addScaledVector(d, gPm / 2), q1 = p1.clone().addScaledVector(d, -gPm / 2);
+            add(viga(sobre(q0, .15 + gR / 2), sobre(q1, H - gR / 2), gR * .8, gR * .8, m), 'd'); add(viga(sobre(q0, H - gR / 2), sobre(q1, .15 + gR / 2), gR * .8, gR * .8, m), 'd'); }
+        });
+        postes.forEach(p => { add(viga(p, sobre(p, H + .08), gPm, gPm, m), 'v'); add(torno(sobre(p, H + .08), [[0, gPm * .72], [gPm * .5, 0]], 4, m), 'h'); });
+      }
+      const res = juntar(partes);
+      // vertex colors: oscuro abajo y claro arriba, la cara de abajo de las barras horizontales más oscura,
+      // y sombra de contacto donde un barrote o poste toca el suelo o el pasamanos
+      if (o.colores) {
+        const S = o.fuerza, cerca = p => { let best = Infinity, yb = 0; tramos.forEach(([a, b]) => { const ab = b.clone().sub(a).setY(0), ap = p.clone().sub(a).setY(0), L2 = ab.lengthSq() || 1, u = Math.max(0, Math.min(1, ap.dot(ab) / L2)), q = a.clone().lerp(b, u), dd = Math.hypot(q.x - p.x, q.z - p.z); if (dd < best) { best = dd; yb = q.y; } }); return yb; };
+        partes.forEach(pz => {
+          if (!pz.verts.length) return;
+          let cy = 0; pz.verts.forEach(vi => cy += M.v[vi][1]); cy /= pz.verts.length;
+          pz.verts.forEach(vi => { const v = M.v[vi], p = P(vi), y0 = cerca(p), t = Math.max(0, Math.min(1, (v[1] - y0) / H));
+            let f = (1 - S * .55) + S * .55 * Math.pow(t, .7);
+            if (pz.tipo === 'h' || pz.tipo === 'd') f *= v[1] < cy - 1e-4 ? 1 - S * .45 : 1 + S * .12;   // panza de las barras
+            if (pz.tipo === 'v') { const hb = v[1] - y0; if (hb < .06) f *= 1 - S * .35; if (H - hb < gR * 1.5 && H - hb > -gR) f *= 1 - S * .3; }
+            if (pz.tipo === 'b') f *= 1 - S * .4;
+            v[3] = v[4] = v[5] = Math.max(.08, Math.min(1.2, f)); });
+        });
+      }
+      return res;
+    }
+  },
+  tendido: {
+    titulo: 'Tendido eléctrico',
+    campos: [
+      {id: 'postes', txt: 'Postes', tipo: 'sel', v: 'madera', ops: [['madera', 'Poste de madera con cruceta'], ['hormigon', 'Poste de hormigón'], ['torre', 'Torreta metálica (2D en cruz)'], ['no', 'Sin postes (de punto a punto)']]},
+      {id: 'altura', txt: 'Altura de los postes (m)', tipo: 'num', v: 8, paso: .5, min: 1, solo: o => o.postes !== 'no'},
+      {id: 'cables', txt: 'Cables', tipo: 'num', v: 3, paso: 1, min: 1, max: 8},
+      {id: 'sep', txt: 'Separación entre cables (m)', tipo: 'num', v: .6, paso: .05, min: .05},
+      {id: 'comba', txt: 'Comba en el centro (m)', tipo: 'num', v: .7, paso: .05, min: 0},
+      {id: 'tramos', txt: 'Trozos por vano', tipo: 'num', v: 8, paso: 1, min: 2, max: 30},
+      {id: 'forma', txt: 'Cómo es el cable', tipo: 'sel', v: 'cruz', ops: [['cruz', 'Papel en cruz (se ve desde todos lados)'], ['plano', 'Papel vertical (1 tira)'], ['horiz', 'Papel horizontal (visto desde abajo)']]},
+      {id: 'grosor', txt: 'Ancho de la tira (m)', tipo: 'num', v: .08, paso: .01, min: .01},
+      {id: 'telefono', txt: 'Cable de teléfono más bajo', tipo: 'chk', v: true, solo: o => o.postes !== 'no'},
+      {id: 'colores', txt: 'Vertex colors (sombras)', tipo: 'chk', v: true},
+    ],
+    nota: 'Marca los pies de los postes en orden (Mayús+clic en vértices, o puntos en Dibujar). Sin postes, marca directamente los puntos donde se enganchan los cables (fachadas, farolas...). Los cables son tiras planas con textura recortada, como en PS2.',
+    ctx() { const r = rutaSel(); if (typeof r === 'string') return r; const fw = new V3(); cam.getWorldDirection(fw); return {ruta: r}; },
+    crear(o, c) {
+      const r = c.ruta.filter((p, k, a) => k === 0 || p.distanceTo(a[k - 1]) > .05); if (r.length < 2) return 'Hacen falta al menos dos puntos';
+      const mC = matTex('Cable tendido', texCable, true), m = o.postes === 'madera' ? matTex('Poste madera', texCorteza, false) : o.postes === 'hormigon' ? matTex('Hormigón', texHormigon, false) : matAct, partes = [], H = o.postes === 'no' ? 0 : o.altura, n = Math.max(1, Math.round(o.cables)), w = o.grosor, colV = new Map();
+      // dirección de cada poste: media de los vanos que llegan y salen
+      const dirEn = k => { const a = r[Math.max(0, k - 1)], b = r[Math.min(r.length - 1, k + 1)]; return b.clone().sub(a).setY(0).normalize(); };
+      const enganches = r.map((p, k) => { const d = dirEn(k), l = new V3(-d.z, 0, d.x); return [...Array(n).keys()].map(j => p.clone().add(new V3(0, H, 0)).addScaledVector(l, (j - (n - 1) / 2) * o.sep)); });
+      // postes
+      if (o.postes !== 'no') r.forEach((p, k) => {
+        const d = dirEn(k), l = new V3(-d.z, 0, d.x), top = p.clone().add(new V3(0, H, 0)), ancho = (n - 1) * o.sep + .4;
+        if (o.postes === 'madera') {
+          const pz = cil(p, top.clone().add(new V3(0, .25, 0)), .13, 6, m); partes.push(pz); pz.verts.forEach(vi => colV.set(vi, .45 + .55 * (M.v[vi][1] - p.y) / (H + .25)));
+          if (n > 1) { const cz = viga(top.clone().addScaledVector(l, -ancho / 2).add(new V3(0, -.08, 0)), top.clone().addScaledVector(l, ancho / 2).add(new V3(0, -.08, 0)), .1, .12, m); partes.push(cz); cz.verts.forEach(vi => colV.set(vi, M.v[vi][1] < top.y - .08 ? .55 : .9)); }
+        } else if (o.postes === 'hormigon') {
+          const b1 = viga(p, top.clone().add(new V3(0, .3, 0)), .26, .26, m); partes.push(b1); b1.verts.forEach(vi => { const t = (M.v[vi][1] - p.y) / H; colV.set(vi, .5 + .45 * t); if (t > .5) { const q = M.v[vi], dd = new V3(q[0] - p.x, 0, q[2] - p.z); dd.multiplyScalar(.55); q[0] = p.x + dd.x; q[2] = p.z + dd.z; } });
+          if (n > 1) { const cz = viga(top.clone().addScaledVector(l, -ancho / 2), top.clone().addScaledVector(l, ancho / 2), .12, .14, m); partes.push(cz); cz.verts.forEach(vi => colV.set(vi, M.v[vi][1] < top.y ? .5 : .85)); }
+        } else {   // torreta en papel: dos planos en cruz con textura de celosía
+          const mT = matTex('Torreta celosía', texTorreta, true), alto = H + .6, base = Math.max(1.2, ancho * .7);
+          [d, l].forEach(ax => { const q = [p.clone().addScaledVector(ax, -base / 2), p.clone().addScaledVector(ax, base / 2), top.clone().add(new V3(0, .6, 0)).addScaledVector(ax, .3), top.clone().add(new V3(0, .6, 0)).addScaledVector(ax, -.3)].map(nuevoV);
+            const fi = caraHacia(q, new V3().crossVectors(ax, Y), mT, undefined), uvq = new Map([[q[0], [0, 0]], [q[1], [1, 0]], [q[2], [1, 1]], [q[3], [0, 1]]]); M.f[fi].uv = {q: M.f[fi].i.map(vi => uvq.get(vi))}; partes.push({verts: q, caras: [fi]}); q.forEach((vi, j) => colV.set(vi, j < 2 ? .5 : 1)); });
+          if (n > 1) { const cz = viga(top.clone().addScaledVector(l, -ancho / 2), top.clone().addScaledVector(l, ancho / 2), .08, .08, m); partes.push(cz); }
+        }
+        // aisladores
+        if (o.postes !== 'torre') enganches[k].forEach(q => { const ai = cil(q.clone().add(new V3(0, -.08, 0)), q.clone().add(new V3(0, .06, 0)), .035, 5, m); partes.push(ai); ai.verts.forEach(vi => colV.set(vi, .8)); });
+      });
+      // tira de papel de a a b con comba, U a lo largo (se repite), V cruzando la línea
+      const tira = (a, b, comba) => {
+        const L = a.distanceTo(b), nt = Math.max(2, Math.round(o.tramos)), pts = [];
+        for (let i = 0; i <= nt; i++) { const t = i / nt; pts.push(a.clone().lerp(b, t).add(new V3(0, -comba * 4 * t * (1 - t), 0))); }
+        const d0 = b.clone().sub(a).setY(0).normalize(), lado = new V3(-d0.z, 0, d0.x), ejes = o.forma === 'cruz' ? [Y.clone(), lado] : o.forma === 'horiz' ? [lado] : [Y.clone()];
+        ejes.forEach(ax => { let acum = 0; const fila = pts.map((p, i) => { if (i) acum += p.distanceTo(pts[i - 1]); return [nuevoV(p.clone().addScaledVector(ax, -w / 2)), nuevoV(p.clone().addScaledVector(ax, w / 2)), acum / Math.max(.5, w * 12)]; });
+          const vs = [], cs = [];
+          for (let i = 0; i < nt; i++) { const q = [fila[i][0], fila[i + 1][0], fila[i + 1][1], fila[i][1]], uvq = new Map([[q[0], [fila[i][2], 0]], [q[1], [fila[i + 1][2], 0]], [q[2], [fila[i + 1][2], 1]], [q[3], [fila[i][2], 1]]]);
+            const nrm = new V3().crossVectors(P(q[1]).sub(P(q[0])), P(q[3]).sub(P(q[0]))), fi = caraHacia(q, nrm, mC, undefined); M.f[fi].uv = {q: M.f[fi].i.map(vi => uvq.get(vi))}; cs.push(fi); }
+          fila.forEach(([x, y]) => { vs.push(x, y); colV.set(x, .9); colV.set(y, .9); });
+          partes.push({verts: vs, caras: cs}); });
+      };
+      for (let k = 0; k < r.length - 1; k++) {
+        const L = r[k].distanceTo(r[k + 1]), cb = o.comba * Math.min(1.6, L / 25 + .4);
+        for (let j = 0; j < n; j++) tira(enganches[k][j], enganches[k + 1][j], cb);
+        if (o.telefono && o.postes !== 'no') tira(r[k].clone().add(new V3(0, H * .72, 0)), r[k + 1].clone().add(new V3(0, H * .72, 0)), cb * 1.25);
+      }
+      const res = juntar(partes);
+      if (o.colores) colV.forEach((f, vi) => { const v = M.v[vi]; v[3] = v[4] = v[5] = Math.max(.1, Math.min(1.2, f)); });
+      return res;
     }
   },
   tuberia: {
@@ -16087,6 +16266,7 @@ const ops = {
   arco() { abrirRedondo('arco'); },
   escalera() { abrirHerr('escalera'); },
   barandilla() { abrirHerr('barandilla'); },
+  tendido() { abrirHerr('tendido'); },
   tuberia() { abrirHerr('tuberia'); },
   repetir() { abrirHerr('repetir'); },
   puente() { abrirHerr('puente'); },
@@ -17435,7 +17615,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.39.0';
+const VERSION = '1.40.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

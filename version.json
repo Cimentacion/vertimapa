@@ -1,7 +1,7 @@
 {
-  "version": "1.39.0",
+  "version": "1.40.0",
   "archivo": "Vertimapa.html",
-  "sha256": "d670eb2c3b65ef2eabede3a17a03127e1c0e91572f4c3fa970dcd08df7ba1ce6",
+  "sha256": "ea59a1398867d088b2efd15b95b92d8dc0dc609d778ae817ebc18515aa260fed",
   "electron_min": "33.2.1",
-  "notas": "UV: proyección única para suelos enteros (desde arriba, de frente, de lado), franjas y trozos de una textura (bordillos, zócalos, atlas) y recorte de un trozo convertido en textura repetible con bordes fundidos."
+  "notas": "Barandillas con 8 tipos (básica, tubo de metal, barrotes, cables, agarradera de pared, balaustrada, forja con lanzas, madera con aspas) y vertex colors. Nueva herramienta: tendido eléctrico de papel con postes de madera, hormigón o torreta."
 }
