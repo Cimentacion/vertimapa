@@ -15892,7 +15892,13 @@ function dibujarRejillaPuntos() {
     ctx.fillStyle = '#fff'; ctx.fillText(t, hp.x + 15, hp.y + 21);
   }
 }
+function rotularLuces() {
+  const haySel = indicesSel().length > 0, o = $('#lOscuro'), g = $('#lGenTodas');
+  const to = haySel ? 'Oscurecer selección a' : 'Oscurecer todo a', tg = haySel ? 'Generar luces (selección)' : 'Generar luces';
+  if (o && o.textContent !== to) o.textContent = to; if (g && g.textContent !== tg) g.textContent = tg;
+}
 function estadoTxt() {
+  rotularLuces();
   const nombres = {v: 'Vértice', f: 'Cara', d: 'Dibujar', p: 'Pincel', b: 'Borde'};
   let t = `${nombres[modo]} · rejilla ${+paso().toFixed(4)} m · ${M.v.length} vértices, ${M.f.length} caras`;
   if (modo === 'v' || modo === 'f' || modo === 'b') {
@@ -16787,7 +16793,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.25.1';
+const VERSION = '1.25.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

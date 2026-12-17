@@ -1,7 +1,7 @@
 {
-  "version": "1.25.1",
+  "version": "1.25.2",
   "archivo": "Vertimapa.html",
-  "sha256": "3536e8d146fec3ab57d4fa684dbe73df7f921c12c035791664d65be6b0310812",
+  "sha256": "0b2c5e7d5cc40e3a5c4114dcbded81dd8fa36d9ca76d25c6d05f36a28de49803",
   "electron_min": "33.2.1",
-  "notas": "Generar luces calcula desde cero (base oscura + luces + sombras), así lo tapado queda oscuro aunque no hayas oscurecido antes. Generar en una sola luz sigue sumando."
+  "notas": "Los botones de luz dicen \"selección\" cuando solo van a actuar sobre lo seleccionado."
 }
