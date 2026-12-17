@@ -1,7 +1,7 @@
 {
-  "version": "1.28.0",
+  "version": "1.29.0",
   "archivo": "Vertimapa.html",
-  "sha256": "e2c69b2ef06187bec295031e995339d1aae3ba147b1696a5a7760e429b9e1e9b",
+  "sha256": "d0b0c1731fb79a7b4b35a5c220b14e77289097bac6673b904665d873a22e083a",
   "electron_min": "33.2.1",
-  "notas": "Árboles: raíces que se meten en el suelo, tronco sinuoso con pie ensanchado, ramas curvas con ramillas y más copa; colores de vértice con tono cálido al sol y frío en sombra."
+  "notas": "Árboles: copa mixta (núcleo macizo + tarjetas esponjosas), tronco único/bifurcado/varios, nudoso, estilos de rama (abiertas, arriba, caídas, retorcidas) y sombreado de tronco y ramas en colores de vértice."
 }
