@@ -1,7 +1,7 @@
 {
-  "version": "1.42.2",
+  "version": "1.43.0",
   "archivo": "Vertimapa.html",
-  "sha256": "bb0646c9e92434b0c024d29a8f1859c29ddcbc8726aaeb7b5415ae1b53ecf2da",
+  "sha256": "c9b50af83f9bbaaae00aeecfa40ee6e2a3b3efcaed7588aace9a3060544d048b",
   "electron_min": "33.2.1",
-  "notas": "Texturas nuevas para las barandillas: piedra caliza, hierro forjado, acero cepillado, metal pintado y madera de tablón."
+  "notas": "Rayos de luz 2D estilo PS2 desde ventanas (herramienta nueva) y materiales de luz aditiva, que Godot importa como aditivos sin sombreado (actualiza vertimapa_import.gd)."
 }

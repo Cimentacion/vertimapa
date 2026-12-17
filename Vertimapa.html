@@ -211,6 +211,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="escalera" title="Escalera recta o curva, con su rampa invisible para Godot">Escalera</button>
   <button data-op="barandilla" title="Barandilla por un recorrido de puntos">Barandilla</button>
   <button data-op="tendido" title="Tendido eléctrico de papel entre postes">Tendido eléctrico</button>
+  <button data-op="rayos" title="Rayos de luz 2D desde una ventana (luz aditiva)">Rayos de luz</button>
   <button data-op="tuberia" title="Tubería por un recorrido de puntos">Tubería</button>
   <button data-op="repetir" title="Repite lo seleccionado en fila, en círculo o en espejo">Repetir / espejo</button>
   <button data-op="arbol" title="Árbol, pino, palmera, árbol seco o arbusto, con colores de vértice y texturas propias">Árbol</button>
@@ -278,6 +279,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       </div>
       <div class="fila">Recorte alfa (rejas, plantas) <input id="mAlfa" type="checkbox"></div>
       <div class="fila">Doble cara <input id="mDoble" type="checkbox"></div>
+      <div class="fila" title="Suma luz en vez de tapar: para rayos de luz 2D, halos de farolas, brillos. Lo negro no se ve. En Godot queda como material aditivo sin sombreado.">Luz aditiva (rayos, halos) <input id="mAdit" type="checkbox"></div>
       <div class="fila" title="Pinta estas caras con el shader de agua del survival horror (agua_ps2), con sus colores, ondas, espuma en los bordes y transparencia según la profundidad. Solo es la vista previa: en Godot el agua la pone el sistema de inundación">Agua del juego (vista previa) <input id="mAgua" type="checkbox"></div>
       <div class="fila" style="margin-bottom:6px" title="Un plano de agua sin fin a la altura que digas, con el agua animada del juego. Es solo para ver: no se exporta (en Godot el agua la pone el sistema de inundación)"><label style="display:flex;align-items:center;gap:6px"><input id="marOn" type="checkbox"> Agua infinita a</label><span><input id="marY" type="number" step="0.25" value="0" style="width:64px"> m</span></div>
       <div class="botones"><button id="mAguaNueva" title="Material ya preparado con el agua animada del survival horror. Si tienes caras seleccionadas, se la pone">+ Agua del juego</button><button id="mNuevo">+ Color liso</button><button id="mBorrar">Borrar material</button></div>
@@ -13069,6 +13071,7 @@ extends EditorScenePostImport
 ## - Materiales con varias texturas (VMMEZ_*) pasan a un ShaderMaterial que pone encima de A
 ##   las capas B, C y D según lo pintado en cada vértice (B en el alfa del color de vértice,
 ##   C y D en UV2), o con una máscara (patrón o imagen) que se repite con la textura.
+## - Materiales de luz aditiva (VMADD_*): rayos 2D y halos, aditivos y sin sombreado.
 ## - Marcadores: VMSPAWN_* -> Marker3D (grupo vm_spawn), VMPUNTO_* -> Marker3D,
 ##   VMCAM_* + VMZONA_* -> Area3D (con res://scripts/zona_camara.gd si existe) con su Camera3D "Camara".
 ## Uso: selecciona el .glb > pestaña Importar > Import Script > este archivo > Reimportar.
@@ -13216,6 +13219,14 @@ func _arreglar(n: Node, texturas_b: Dictionary) -> void:
 				bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 				bm.roughness = 1.0
 				bm.metallic_specular = 0.0
+				if nombre.begins_with("VMADD_"):
+					# luz aditiva (rayos 2D, halos): suma, sin sombreado, sin escribir profundidad y por las dos caras
+					bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+					bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+					bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+					bm.disable_receive_shadows = true
 	for c in n.get_children():
 		_arreglar(c, texturas_b)
 
@@ -13742,12 +13753,12 @@ function matVista(s) {
   if (s.agua) return matAgua();
   const c = new THREE.Color(s.color), xr = $('#xray').checked;
   return new THREE.ShaderMaterial({
-    vertexShader: VS, fragmentShader: FS, side: (s.doble || $('#espaldas').checked) ? THREE.DoubleSide : THREE.FrontSide,
+    vertexShader: VS, fragmentShader: FS, side: (s.doble || s.aditivo || $('#espaldas').checked) ? THREE.DoubleSide : THREE.FrontSide,
     uniforms: {tA: {value: s.tex ? textura(s.tex) : blanco}, tB: {value: s.tex2 ? textura(s.tex2) : blanco}, hasA: {value: s.tex ? 1 : 0}, hasB: {value: s.tex2 ? 1 : 0}, tC: {value: s.tex3 ? textura(s.tex3) : blanco}, tD: {value: s.tex4 ? textura(s.tex4) : blanco}, hasC: {value: s.tex3 ? 1 : 0}, hasD: {value: s.tex4 ? 1 : 0},
       ...unifMascaras(s),
       col: {value: new V3(c.r, c.g, c.b)}, luz: {value: $('#luzVista').checked ? 1 : 0}, opac: {value: xr ? .45 : 1}, corte: {value: s.alfa ? 1 : 0}, doble: {value: s.doble ? 1 : 0},
       niebla: {value: $('#vNiebla').checked ? 1 : 0}, nCol: {value: new THREE.Color($('#vNieblaCol').value)}, nDist: {value: +$('#vNieblaDist').value || 40}},
-    transparent: xr, depthWrite: !xr
+    transparent: xr || !!s.aditivo, depthWrite: !xr && !s.aditivo, blending: s.aditivo ? THREE.AdditiveBlending : THREE.NormalBlending
   });
 }
 // Sombreado suave: en caras marcadas como suaves, cada esquina usa la media de las normales de las caras suaves
@@ -14906,6 +14917,10 @@ const texHierro = () => lienzo(32, 32, (x, r, w, h) => { x.fillStyle = '#2d2f31'
 const texPintado = () => lienzo(32, 32, (x, r, w, h) => { x.fillStyle = '#3e6a52'; x.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { const c = r(); x.fillStyle = c < .7 ? 'rgba(90,140,110,.35)' : 'rgba(30,50,40,.4)'; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 2, 1); } for (let i = 0; i < 6; i++) { x.fillStyle = '#8d8f8c'; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 3), 1); } });
 const texPiedraClara = () => lienzo(64, 64, (x, r, w, h) => { x.fillStyle = '#cdc3ab'; x.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { const c = 175 + Math.floor(r() * 50); x.fillStyle = `rgb(${c},${c - 8},${c - 26})`; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 3), 1 + Math.floor(r() * 2)); } for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(110,100,80,.45)'; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1, 1); } });
 const texMaderaTablon = () => lienzo(32, 64, (x, r, w, h) => { x.fillStyle = '#7a5434'; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i++) { const c = r(); x.fillStyle = c < .3 ? 'rgba(60,38,20,.55)' : c < .6 ? 'rgba(150,108,70,.35)' : 'rgba(110,76,46,.3)'; x.fillRect(i, 0, 1, h); } for (let i = 0; i < 4; i++) { const yy = Math.floor(r() * h); x.fillStyle = 'rgba(50,30,15,.6)'; x.beginPath(); x.ellipse(Math.floor(r() * w), yy, 2, 3, 0, 0, 7); x.fill(); } });
+// rayo de luz: claro en el centro y negro a los lados (con luz aditiva lo negro no se ve), con algunas vetas
+const texRayo = () => lienzo(64, 64, (x, r, w, h) => { const id = x.createImageData(w, h), vet = [...Array(w)].map(() => .75 + r() * .25);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = (i + .5) / w - .5, g = Math.exp(-u * u / .045) * vet[i] * (.85 + .15 * Math.sin(j / h * Math.PI * 2)), o = (j * w + i) * 4, c = Math.round(255 * Math.min(1, g)); id.data[o] = c; id.data[o + 1] = c; id.data[o + 2] = c; id.data[o + 3] = 255; }
+  x.putImageData(id, 0, 0); });
 const texCorteza = () => lienzo(32, 64, (x, r, w, h) => {
   x.fillStyle = '#5a4030'; x.fillRect(0, 0, w, h);
   for (let i = 0; i < 26; i++) { const cx = Math.floor(r() * w), c = ['#3e2b1f', '#6f523c', '#4a3527', '#7b5d44'][Math.floor(r() * 4)]; x.fillStyle = c; let y = Math.floor(r() * h); const l = 8 + Math.floor(r() * 30); for (let k = 0; k < l; k++) { x.fillRect((cx + Math.round(Math.sin((y + k) * .3) * .8) + w) % w, (y + k) % h, 1 + (r() < .3 ? 1 : 0), 1); } }
@@ -15745,6 +15760,48 @@ const HERR = {
       return res;
     }
   },
+  rayos: {
+    titulo: 'Rayos de luz (2D, estilo PS2)',
+    campos: [
+      {id: 'n', txt: 'Rayos', tipo: 'num', v: 9, paso: 1, min: 1, max: 60},
+      {id: 'largo', txt: 'Largo (m)', tipo: 'num', v: 4.5, paso: .25, min: .2},
+      {id: 'caida', txt: 'Bajan hacia el suelo (°)', tipo: 'num', v: 35, paso: 5, min: -80, max: 85},
+      {id: 'giro', txt: 'Giran a un lado (°)', tipo: 'num', v: 15, paso: 5, min: -80, max: 80},
+      {id: 'ancho', txt: 'Ancho de cada rayo (m)', tipo: 'num', v: .35, paso: .05, min: .02},
+      {id: 'abre', txt: 'Se abren al alejarse (×)', tipo: 'num', v: 1.8, paso: .1, min: 1, max: 6},
+      {id: 'cruz', txt: 'En cruz (se ven de lado)', tipo: 'chk', v: true},
+      {id: 'color', txt: 'Color', tipo: 'sel', v: '#fff0d6', ops: [['#fff0d6', 'Blanco cálido'], ['#ffd9a0', 'Sol de tarde'], ['#dce6ff', 'Luz fría de día'], ['#b9c8ff', 'Luna azul'], ['#ffb46b', 'Farola naranja'], ['#9ff0c8', 'Verde enfermizo']]},
+      {id: 'fuerza', txt: 'Intensidad', tipo: 'num', v: .45, paso: .05, min: .05, max: 2},
+      {id: 'polvo', txt: 'Variar cada rayo (0 a 1)', tipo: 'num', v: .5, paso: .1, min: 0, max: 1},
+      {id: 'semilla', txt: 'Variante', tipo: 'num', v: 1, paso: 1, min: 1},
+    ],
+    nota: 'Selecciona en Cara el cristal de una ventana (o varias caras de un hueco) y los rayos salen desde ahí hacia dentro, desvaneciéndose con vertex colors. Usan un material de luz aditiva: lo negro no se ve, y en Godot se importa como aditivo sin sombreado. "Generar luces" no los oscurece.',
+    ctx() { if (modo !== 'f' || !selF.length) return 'Selecciona en Cara el cristal de la ventana de donde sale la luz'; const vs = [...new Set(selF.flatMap(fi => M.f[fi].i))]; const n = new V3(); selF.forEach(fi => n.add(normalDe(M.f[fi].i))); if (n.lengthSq() < 1e-8) return 'Esas caras no tienen un lado claro'; return {pts: vs.map(P), n: n.normalize()}; },
+    crear(o, c) {
+      const n = c.n, U = Math.abs(n.y) > .9 ? new V3(1, 0, 0) : new V3().crossVectors(Y, n).normalize(), V = new V3().crossVectors(n, U).normalize();
+      let cen = new V3(); c.pts.forEach(p => cen.add(p)); cen.divideScalar(c.pts.length);
+      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity; c.pts.forEach(p => { const d = p.clone().sub(cen); u0 = Math.min(u0, d.dot(U)); u1 = Math.max(u1, d.dot(U)); v0 = Math.min(v0, d.dot(V)); v1 = Math.max(v1, d.dot(V)); });
+      // dirección: la normal de la ventana, bajando "caida" grados y girando "giro" grados
+      const D = n.clone().applyAxisAngle(U, (o.caida || 0) * Math.PI / 180 * Math.sign(V.y || 1)).applyAxisAngle(Y, (o.giro || 0) * Math.PI / 180).normalize();
+      const m = matTex('Rayos de luz', texRayo, false); M.mats[m].aditivo = true; M.mats[m].doble = true;
+      const col = new THREE.Color(o.color); let sem = Math.round(o.semilla) * 7919 + 17; const az = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
+      const partes = [], N = Math.max(1, Math.round(o.n));
+      for (let k = 0; k < N; k++) {
+        const t = (k + .5) / N, pu = u0 + (u1 - u0) * (t + (az() - .5) * .6 / N), pv = v0 + (v1 - v0) * (.15 + .75 * az());
+        const p0 = cen.clone().addScaledVector(U, pu).addScaledVector(V, pv).addScaledVector(n, .02), L = o.largo * (1 - o.polvo * .45 * az()), w = o.ancho * (1 - o.polvo * .5 * az()), k0 = o.fuerza * (1 - o.polvo * .6 * az());
+        const p1 = p0.clone().addScaledVector(D, L), lados = o.cruz ? [U, new V3().crossVectors(D, U).normalize()] : [U];
+        lados.forEach(ax => {
+          const a0 = p0.clone().addScaledVector(ax, -w / 2), a1 = p0.clone().addScaledVector(ax, w / 2), b1 = p1.clone().addScaledVector(ax, w * o.abre / 2), b0 = p1.clone().addScaledVector(ax, -w * o.abre / 2);
+          const qv = [a0, a1, b1, b0].map(nuevoV), uvq = new Map([[qv[0], [0, 1]], [qv[1], [1, 1]], [qv[2], [1, 0]], [qv[3], [0, 0]]]);
+          const fi = caraHacia(qv, new V3().crossVectors(ax, D), m, undefined); M.f[fi].uv = {q: M.f[fi].i.map(vi => uvq.get(vi))};
+          // fuerte junto a la ventana y se apaga al alejarse
+          qv.forEach((vi, j) => { const f = j < 2 ? k0 : 0, v = M.v[vi]; v[3] = col.r * f; v[4] = col.g * f; v[5] = col.b * f; v[7] = v[8] = v[9] = 1; });
+          partes.push({verts: qv, caras: [fi]});
+        });
+      }
+      return juntar(partes);
+    }
+  },
   tendido: {
     titulo: 'Tendido eléctrico',
     campos: [
@@ -16319,6 +16376,7 @@ const ops = {
   escalera() { abrirHerr('escalera'); },
   barandilla() { abrirHerr('barandilla'); },
   tendido() { abrirHerr('tendido'); },
+  rayos() { abrirHerr('rayos'); },
   tuberia() { abrirHerr('tuberia'); },
   repetir() { abrirHerr('repetir'); },
   puente() { abrirHerr('puente'); },
@@ -16876,7 +16934,7 @@ function pintarLib() {
     lib.append(t);
   });
   const s = M.mats[matAct]; if (!s) return;
-  $('#mNom').value = s.name; $('#mCol').value = s.color; $('#mAlfa').checked = !!s.alfa; $('#mDoble').checked = !!s.doble; $('#mAgua').checked = !!s.agua;
+  $('#mNom').value = s.name; $('#mCol').value = s.color; $('#mAlfa').checked = !!s.alfa; $('#mDoble').checked = !!s.doble; $('#mAdit').checked = !!s.aditivo; $('#mAgua').checked = !!s.agua;
   [['#mA', s.tex], ['#mB', s.tex2], ['#mC', s.tex3], ['#mD', s.tex4]].forEach(([id, u]) => { const b = $(id); b.classList.toggle('lleno', !!u); b.style.backgroundImage = u ? `url("${u}")` : ''; });
   pintarMascaras();
 }
@@ -16969,6 +17027,7 @@ $('#mCol').oninput = () => { M.mats[matAct].color = $('#mCol').value; reconstrui
 $('#mCol').onchange = () => { pintarLib(); autoguardar(); };
 $('#mAlfa').onchange = () => { M.mats[matAct].alfa = $('#mAlfa').checked; reconstruir(); autoguardar(); };
 $('#mDoble').onchange = () => { M.mats[matAct].doble = $('#mDoble').checked; reconstruir(); autoguardar(); };
+$('#mAdit').onchange = () => { const s = M.mats[matAct]; s.aditivo = $('#mAdit').checked; if (s.aditivo) s.doble = true; reconstruir(); autoguardar(); };
 $('#mAgua').onchange = () => { M.mats[matAct].agua = $('#mAgua').checked; reconstruir(); autoguardar(); };
 function marAPanel() {
   $('#marOn').checked = !!M.mar.on; $('#marY').value = M.mar.y;
@@ -17140,11 +17199,11 @@ async function generarLuces(lista, desdeCero) {
     if (modo === 'f' && selF.length) selF = fis;
   }
   if ($('#lDuras').checked) { const cerca = (modo === 'f' && selF.length ? selF : M.f.map((f, fi) => fi)).filter(fi => M.f[fi] && M.f[fi].i.some(i => lista.some(lp => Math.hypot(M.v[i][0] - lp.p[0], M.v[i][1] - lp.p[1], M.v[i][2] - lp.p[2]) < lp.radio + 1))); separarEsquinas(cerca); }
-  const sel = indicesSel(), solo = sel.length ? new Set(sel) : null;
+  const sel = indicesSel(), solo = sel.length ? new Set(sel) : null, aditivos = new Set(); M.f.forEach(f => { if (M.mats[f.m] && M.mats[f.m].aditivo) f.i.forEach(k => aditivos.add(k)); });
   const ns = normalesVert(), S = mallaSombras(), nV = M.v.length; let tocados = 0;
   const bl = Math.max(0, Math.min(1, +$('#lBase').value || 0)), btc = new THREE.Color($('#lBaseCol').value), bmx = Math.max(btc.r, btc.g, btc.b) || 1, base = [bl * btc.r / bmx, bl * btc.g / bmx, bl * btc.b / bmx];
   for (let i = 0; i < nV; i++) {
-    if (solo && !solo.has(i)) continue;
+    if ((solo && !solo.has(i)) || aditivos.has(i)) continue;
     if (i % 600 === 0) { aviso(`Generando luces… ${Math.round(i / nV * 100)}%`); await new Promise(r => setTimeout(r, 0)); }
     const v = M.v[i], p = new V3(v[0], v[1], v[2]), n = ns[i], o = p.clone().addScaledVector(n, 0.02);
     let r = v[7], g = v[8], b = v[9], cambia = !!desdeCero;
@@ -17667,7 +17726,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.42.2';
+const VERSION = '1.43.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -17709,7 +17768,8 @@ function matExport(s, i, soloB) {
   const t = soloB ? s[{B: 'tex2', C: 'tex3', D: 'tex4'}[soloB]] : s.tex; if (t) m.map = textura(t);
   if (s.alfa && !soloB) m.alphaTest = 0.5;
   if (s.doble && !soloB) m.side = THREE.DoubleSide;
-  m.name = soloB ? `VMTEX${soloB}_${i}` : (multiTex(s) ? `VMMEZ_${i}_${sano(s.name)}` : `VM_${i}_${sano(s.name)}`);
+  if (s.aditivo && !soloB) { m.transparent = true; m.side = THREE.DoubleSide; }
+  m.name = soloB ? `VMTEX${soloB}_${i}` : (multiTex(s) ? `VMMEZ_${i}_${sano(s.name)}` : s.aditivo ? `VMADD_${i}_${sano(s.name)}` : `VM_${i}_${sano(s.name)}`);
   return m;
 }
 function glbBlob() {
@@ -17811,7 +17871,7 @@ cargarBiblio();
 bdLee('historial').then(o => { if (cargarHistorial(o)) aviso(`Puedes deshacer ${hist.length} pasos de la última vez`); });
 marcarGuardado(localStorage.getItem ? 'Autoguardado en el navegador' : 'Autoguardado activo');
 window.vertimapa = {get matAct() { return matAct; }, set matAct(x) { matAct = x; }, pantalla: (x, y, z) => pantalla(new V3(x, y, z)), get selE() { return selE; }, get selF() { return selF; }, get circ() { return circ; }, get rel() { return rel; }, get M() { return M; }, get hist() { return hist; }, planoDesdeRaton, get planoAuto() { return planoAuto; }, proyectoJSON, pj, juego, ops, glbBlob, setModo, hornear, sel: (v, f) => { selV = v || []; selF = f || []; refrescarUV(); pedir(); },
-  cargarTex: (i, cual, url) => { M.mats[i][cual] = url; pintarLib(); reconstruir(); }, grab, raton: (x, y) => { raton = {x, y}; }, pant: (x, y, z) => pantalla(new V3(x, y, z)), nuevaMarca, entrarPaseo, salirPaseo, paseo, mueve, pintarCapas, camara: (x, y, z, d, yaw, pitch) => { orb.t.set(x, y, z); orb.d = d; orb.yaw = yaw; orb.pitch = pitch; colocarCam(); pedir(); }};
+  cargarTex: (i, cual, url) => { M.mats[i][cual] = url; pintarLib(); reconstruir(); }, grab, raton: (x, y) => { raton = {x, y}; }, pant: (x, y, z) => pantalla(new V3(x, y, z)), nuevaMarca, entrarPaseo, salirPaseo, paseo, mueve, pintarCapas, camara: (x, y, z, d, yaw, pitch) => { orb.t.set(x, y, z); orb.d = d; orb.yaw = yaw; orb.pitch = pitch; colocarCam(); pedir(); }, fov: x => { cam.fov = x; cam.updateProjectionMatrix(); pedir(); }};
 }
 </script>
 </body>
