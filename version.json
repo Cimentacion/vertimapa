@@ -1,7 +1,7 @@
 {
-  "version": "1.24.1",
+  "version": "1.24.2",
   "archivo": "Vertimapa.html",
-  "sha256": "fb81b21816b814f3d0819dacc6b72707290578692ec32368848dbd398a6b0150",
+  "sha256": "f91195a1e48b71923aaa4e768cd7098a0f3e37cf5b89ad307d48b27520fbf297",
   "electron_min": "33.2.1",
-  "notas": "Luces: al generar divide las caras dentro del radio para que las columnas y objetos dejen su sombra en el suelo (Detalle de las sombras); la luz llega más lejos. Postes del pasamanos con la sombra pegada a la unión."
+  "notas": "Luces: tono de sombra elegible al oscurecer; esquinas duras para que las caras de espaldas a la luz queden oscuras."
 }

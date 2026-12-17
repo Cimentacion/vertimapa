@@ -313,8 +313,9 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <h3 style="margin-top:12px">Luces puntuales (lámparas, antorchas, farolas)</h3>
       <div id="luces"></div>
       <div class="botones"><button id="lAdd" title="Pone una luz encima de lo seleccionado">+ Luz en la selección</button><button id="lAddMira" title="Pone una luz donde apunta el centro de la vista, un poco separada de la superficie">+ Luz donde miro</button></div>
-      <div class="botones" style="margin-top:4px"><button id="lGenTodas" title="Suma todas las luces (y resta las de contraluz) a los colores de luz de los vértices, sin rehacer el sol ni el ambiente. Con algo seleccionado, solo a la selección">Generar luces</button><button id="lOscuro" title="Pone la luz de todos los vértices (o de la selección) a un nivel oscuro, para que solo se vea lo que alumbran las lámparas">Oscurecer todo a</button><input id="lBase" type="number" step="0.05" min="0" max="1" value="0.3" style="width:56px" title="Nivel de oscuridad (0 negro, 1 sin cambio)"></div>
+      <div class="botones" style="margin-top:4px"><button id="lGenTodas" title="Suma todas las luces (y resta las de contraluz) a los colores de luz de los vértices, sin rehacer el sol ni el ambiente. Con algo seleccionado, solo a la selección">Generar luces</button><button id="lOscuro" title="Pone la luz de todos los vértices (o de la selección) a un nivel oscuro, para que solo se vea lo que alumbran las lámparas">Oscurecer todo a</button><input id="lBase" type="number" step="0.05" min="0" max="1" value="0.3" style="width:56px" title="Nivel de oscuridad (0 negro, 1 sin cambio)"><input id="lBaseCol" type="color" value="#8f9bb8" title="Tono de la sombra: la oscuridad tira hacia este color (gris = neutro)" style="width:36px;height:28px"></div>
       <div class="fila" title="Al generar, divide las caras que caen dentro del radio de las luces en trozos de este tamaño, para que las sombras de columnas y objetos se dibujen en el suelo y las paredes. 0 = no dividir">Detalle de las sombras (m) <input id="lDetalle" type="number" step="0.25" min="0" value="0.5" style="width:64px"></div>
+      <div class="fila" title="Separa los vértices en las esquinas (donde dos caras forman más de 40°), para que una cara de espaldas a la luz quede oscura aunque la de al lado esté iluminada. Ojo: luego esas esquinas se mueven por separado">Esquinas duras (columnas, cajas) <input id="lDuras" type="checkbox" checked></div>
       <p class="nota" style="margin:4px 0 0">Arrastra las luces en la vista (Mayús: arriba y abajo). Con ☾ la luz es de contraluz: oscurece en vez de iluminar.</p>
       <div class="botones" style="margin-top:10px"><button id="lHornear" class="on">Hornear luz</button><button id="lBorrar">Quitar luz</button></div>
       <p class="nota">La luz se guarda por vértice, como en PS2. Para sombras con detalle usa Subdividir (U) en suelos grandes. Se exporta a Godot dentro de los vertex colors.</p>
@@ -16226,6 +16227,7 @@ async function generarLuces(lista) {
     for (const e of [0, 2, 1]) for (let x = Math.ceil(lo[e] / det) * det; x < hi[e] && cortes < 600; x += det) { const antesN = M.f.length; fis = cortarEje(fis, e, Math.round(x * 1000) / 1000); cortes++; if (M.f.length - antesN > 4000) break; }
     if (modo === 'f' && selF.length) selF = fis;
   }
+  if ($('#lDuras').checked) { const cerca = (modo === 'f' && selF.length ? selF : M.f.map((f, fi) => fi)).filter(fi => M.f[fi] && M.f[fi].i.some(i => lista.some(lp => Math.hypot(M.v[i][0] - lp.p[0], M.v[i][1] - lp.p[1], M.v[i][2] - lp.p[2]) < lp.radio + 1))); separarEsquinas(cerca); }
   const sel = indicesSel(), solo = sel.length ? new Set(sel) : null;
   const ns = normalesVert(), S = mallaSombras(), nV = M.v.length; let tocados = 0;
   for (let i = 0; i < nV; i++) {
@@ -16244,7 +16246,25 @@ async function generarLuces(lista) {
   aviso(tocados ? `Luces generadas en ${tocados} vértices` : 'Ningún vértice dentro del radio de esas luces (súbele el radio o acércala)');
 }
 $('#lGenTodas').onclick = () => generarLuces();
-$('#lOscuro').onclick = () => { const b = Math.max(0, Math.min(1, +$('#lBase').value || 0)), sel = indicesSel(), idx = sel.length ? sel : M.v.map((_, i) => i); op(() => idx.forEach(i => { M.v[i][7] = M.v[i][8] = M.v[i][9] = b; })); aviso('Luz de base puesta a ' + b + (sel.length ? ' en la selección' : '')); };
+$('#lOscuro').onclick = () => {
+  const b = Math.max(0, Math.min(1, +$('#lBase').value || 0)), tc = new THREE.Color($('#lBaseCol').value), mx = Math.max(tc.r, tc.g, tc.b) || 1, sel = indicesSel(), idx = sel.length ? sel : M.v.map((_, i) => i);
+  const t = [tc.r / mx, tc.g / mx, tc.b / mx];   // el tono mantiene el nivel: el canal más fuerte vale b
+  op(() => idx.forEach(i => { M.v[i][7] = b * t[0]; M.v[i][8] = b * t[1]; M.v[i][9] = b * t[2]; })); aviso('Luz de base puesta a ' + b + (sel.length ? ' en la selección' : ''));
+};
+// Separa los vértices compartidos por caras que forman un ángulo grande (esquinas), para que cada cara tenga su propio color de luz
+function separarEsquinas(fis, grados = 40) {
+  const cosL = Math.cos(grados * Math.PI / 180), porV = new Map(), ns = new Map();
+  fis.forEach(fi => { const f = M.f[fi]; if (!f) return; ns.set(fi, normalDe(f.i)); new Set(f.i).forEach(i => { if (!porV.has(i)) porV.set(i, []); porV.get(i).push(fi); }); });
+  // también cuentan las caras que no están en la lista pero tocan esos vértices (para no dejar grietas de color)
+  let n = 0;
+  porV.forEach((caras, i) => {
+    if (caras.length < 2) return;
+    const grupos = [];
+    caras.forEach(fi => { const nf = ns.get(fi); const g = grupos.find(g => g.n.dot(nf) > cosL); if (g) { g.c.push(fi); g.n.add(nf).normalize(); } else grupos.push({n: nf.clone(), c: [fi]}); });
+    for (let k = 1; k < grupos.length; k++) { M.v.push(M.v[i].slice()); const ni = M.v.length - 1; grupos[k].c.forEach(fi => mapaCara(M.f[fi], j => j === i ? ni : j)); n++; }
+  });
+  return n;
+}
 $('#lAddMira').onclick = () => {
   const h = rayo(W / 2, H / 2).intersectObject(malla, false)[0];
   let c; if (h) { const n = h.face ? h.face.normal.clone() : new V3(0, 1, 0); if (n.dot(cam.position.clone().sub(h.point)) < 0) n.negate(); c = h.point.clone().addScaledVector(n, .6); } else c = orb.t.clone().setY(orb.t.y + 1.5);
@@ -16726,7 +16746,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.24.1';
+const VERSION = '1.24.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
