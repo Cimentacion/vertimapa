@@ -13899,7 +13899,8 @@ function cortarEje(fis, e, y) {
     cortadas.push([fi, arriba, abajo]);
   });
   cortadas.forEach(([fi, arriba, abajo]) => { const f = M.f[fi], g = JSON.parse(JSON.stringify(f)); f.i = arriba; g.i = abajo; M.f.push(g); nuevas.push(M.f.length - 1); });
-  if (medios.size) M.f.forEach((f, fi) => { if (sel.has(fi) || nuevas.includes(fi)) return; const g = []; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; g.push(a); const key = Math.min(a, b) + '_' + Math.max(a, b); if (medios.has(key)) g.push(medios.get(key)); }); f.i = g; });
+  const partidas = new Set(cortadas.map(c => c[0])), nuevasS = new Set(nuevas);
+  if (medios.size) M.f.forEach((f, fi) => { if (partidas.has(fi) || nuevasS.has(fi)) return; const g = []; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; g.push(a); const key = Math.min(a, b) + '_' + Math.max(a, b); if (medios.has(key)) g.push(medios.get(key)); }); f.i = g; });
   return fis.concat(nuevas);
 }
 // Si las caras seleccionadas son de una escalera, añade las de la misma zona (todas las huellas, todos los frentes...)
@@ -16999,7 +17000,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.26.1';
+const VERSION = '1.26.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
