@@ -1,7 +1,7 @@
 {
-  "version": "1.26.2",
+  "version": "1.27.0",
   "archivo": "Vertimapa.html",
-  "sha256": "d1b30c831038f93fccf6c3627cd9c144974fbbc9d3e5e009ae49ead7f3758b44",
+  "sha256": "0c0abd5753d2a568acac0d0b2341831f8fe37734c0b45acb1d718a3c01987cb7",
   "electron_min": "33.2.1",
-  "notas": "Generador de árboles (frondoso, pino, palmera, seco, arbusto) con copa de bolas o tarjetas, colores de vértice, sombra en el suelo y texturas propias. Ctrl+Z también deshace la selección. Arreglo de grietas al cortar caras."
+  "notas": "Árboles con texturas de un pack CC0 (hojas de rubberduck, cortezas de Poly Haven): copas, otoño, arbusto, pino, fronda y tres cortezas. Opción de hojas de otoño."
 }
