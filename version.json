@@ -1,7 +1,7 @@
 {
-  "version": "1.38.0",
+  "version": "1.39.0",
   "archivo": "Vertimapa.html",
-  "sha256": "7ce1c46300262ac53397b8173ef6fae7ebd83d0aa510de3727bf84d1378c96c3",
+  "sha256": "d670eb2c3b65ef2eabede3a17a03127e1c0e91572f4c3fa970dcd08df7ba1ce6",
   "electron_min": "33.2.1",
-  "notas": "15 tipos de arbusto: nuevos con bayas, hoja roja, verde claro, hierba alta, plumero de la pampa, lavanda, palmito y chumbera. Escala grande, gigante y descomunal."
+  "notas": "UV: proyección única para suelos enteros (desde arriba, de frente, de lado), franjas y trozos de una textura (bordillos, zócalos, atlas) y recorte de un trozo convertido en textura repetible con bordes fundidos."
 }

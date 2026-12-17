@@ -60,6 +60,7 @@ body.limpia #ayudaCtx{display:none}
 nav{overflow-x:hidden}
 #pipCaja{height:240px;border:2px solid #ff963c;border-top:0;box-sizing:border-box}
 #panelHerr{position:absolute;right:10px;top:10px;width:270px;max-height:calc(100% - 20px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none;font-size:13px;box-shadow:0 6px 24px #0008;z-index:5}
+#recDlg{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:50}#recDlg.ver{display:flex}#recDlg .caja{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;width:min(560px,96vw);max-height:96vh;overflow:auto;font-size:13px;box-shadow:0 10px 40px #000c}#recDlg h3{margin:0 0 8px;font-size:15px}#recCan{display:block;margin:6px auto;background:repeating-conic-gradient(#333 0 25%,#444 0 50%) 0 0/16px 16px;cursor:crosshair;touch-action:none;max-width:100%}#recDlg .fila{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}#recDlg input[type=number]{width:64px}#recDlg .nota{opacity:.75;margin:4px 0}
 #panelHerr.ver{display:block}#panelHerr h3{margin:0 0 8px;font-size:14px}#panelHerr .fila{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}#panelHerr input[type=number]{width:70px}#panelHerr select{max-width:140px}#panelHerr .nota{margin:6px 0;opacity:.75;font-size:12px}#panelHerr .botones{display:flex;gap:6px;margin-top:8px}#panelHerr .botones button{flex:1}
 #panelRed{position:absolute;right:10px;top:10px;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none;font-size:13px;box-shadow:0 6px 24px #0008;z-index:5}
 #panelRed.ver{display:block}
@@ -150,6 +151,15 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <span id="auto"><i></i><span id="autoTxt">Autoguardado activo</span></span>
 </header>
 
+<div id="recDlg"><div class="caja">
+  <h3 id="recTit">Elegir trozo de la textura</h3>
+  <p class="nota" id="recNota"></p>
+  <canvas id="recCan" width="384" height="384"></canvas>
+  <div class="fila"><label>X <input id="rec_x" type="number" step="0.0625" min="0" max="1"></label><label>Y <input id="rec_y" type="number" step="0.0625" min="0" max="1"></label><label>Ancho <input id="rec_w" type="number" step="0.0625" min="0.01" max="1"></label><label>Alto <input id="rec_h" type="number" step="0.0625" min="0.01" max="1"></label></div>
+  <div class="fila"><label><input id="rec_snap" type="checkbox" checked> Ajustar a rejilla de</label><select id="rec_div"><option>2</option><option>4</option><option selected>8</option><option>16</option><option>32</option></select></div>
+  <div class="fila" id="recFundeF"><label><input id="rec_fun" type="checkbox" checked> Fundir los bordes para que se repita sin cortes</label><label>Fundido % <input id="rec_pct" type="number" min="2" max="45" step="1" value="20"></label></div>
+  <div class="botones"><button id="recOk">Aplicar</button><button id="recNo">Cancelar</button></div>
+</div></div>
 <nav id="herr">
   <h4>Modo</h4>
   <div class="modos">
@@ -282,9 +292,12 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
         <label>Desplaz. V<input id="uv_ov" type="number" step="0.0625" value="0"></label>
         <label>Rotación °<input id="uv_r" type="number" step="15" value="0"></label>
         <label>Modo<select id="uv_fit"><option value="0">Mundo (continua)</option><option value="1">Ajustar a la cara</option></select></label>
+        <label>Proyección<select id="uv_p"><option value="">Según cada cara</option><option value="y">Desde arriba (suelos)</option><option value="z">De frente</option><option value="x">De lado</option></select></label>
+        <label>Parte de la textura<select id="uv_reg"><option value="">Toda</option><option value="h">Franja horizontal</option><option value="v">Franja vertical</option><option value="t">Trozo (sin repetir)</option></select></label>
       </div>
+      <div class="botones" style="margin-top:6px"><button id="uvElegir">Elegir trozo en la textura…</button><button id="uvRecortar">Recortar y hacer repetible…</button></div>
       <div class="botones" style="margin-top:8px"><button id="uvRot">↻ 90°</button><button id="uvFU">Voltear U</button><button id="uvFV">Voltear V</button><button id="uvReset">Reset</button><button id="uvCopiar">Copiar</button><button id="uvPegar">Pegar</button></div>
-      <p class="nota">Alt+clic en una cara copia su textura y ajuste.</p>
+      <p class="nota">Alt+clic en una cara copia su textura y ajuste. <b>Suelo unificado:</b> selecciona todo el suelo, Proyección «Desde arriba» y sube la escala. <b>Bordillo:</b> selecciona sus caras, «Franja horizontal» y elige la franja.</p>
     </section>
   </div>
 
@@ -13510,7 +13523,9 @@ function desempaquetar(pk, destino) {
 function ejesCara(n) { const U = Math.abs(n.y) > 0.99 ? new V3(1, 0, 0) : new V3(0, 1, 0).cross(n).normalize(); return [U, n.clone().cross(U).normalize()]; }
 function uvsCara(f, n) {
   if (f.uv && f.uv.q && f.uv.q.length === f.i.length) return f.uv.q.map(x => [x[0], x[1]]);   // UV fija por esquina (troncos)
-  const p = {...UVD, ...f.uv}, [U, Vv] = ejesCara(n);
+  const p = {...UVD, ...f.uv};
+  if (p.reg && (p.reg.m === 'h' || p.reg.m === 'v' || p.reg.m === 't')) return uvsRegion(f, n, p);
+  const [U, Vv] = p.p === 'y' ? [new V3(1, 0, 0), new V3(0, 0, -1)] : p.p === 'z' ? [new V3(1, 0, 0), new V3(0, 1, 0)] : p.p === 'x' ? [new V3(0, 0, -1), new V3(0, 1, 0)] : ejesCara(n);
   let uv = f.i.map(k => { const v = M.v[k]; return [v[0] * U.x + v[1] * U.y + v[2] * U.z, v[0] * Vv.x + v[1] * Vv.y + v[2] * Vv.z]; });
   let cx = 0, cy = 0;
   if (p.fit) {
@@ -13520,6 +13535,26 @@ function uvsCara(f, n) {
   } else uv = uv.map(([u, v]) => [u / M.mpt, v / M.mpt]);
   const r = (p.r || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
   return uv.map(([u, v]) => { u -= cx; v -= cy; return [(u * cs - v * sn) / (p.su || 1) + (p.at ? cx / (p.su || 1) : cx) + p.ou, (u * sn + v * cs) / (p.sv || 1) + (p.at ? cy / (p.sv || 1) : cy) + p.ov]; });
+}
+
+// Una parte de la textura en las caras: franja (se repite a lo largo, el ancho de la franja ocupa la cara) o trozo (sin repetir).
+// El eje "a lo largo" es la arista más larga de la cara, orientada siempre igual, así un bordillo sigue continuo de cara a cara.
+function uvsRegion(f, n, p) {
+  const g = p.reg, P2 = k => new V3(M.v[k][0], M.v[k][1], M.v[k][2]);
+  let d = null, mx = -1;
+  f.i.forEach((k, j) => { const e = P2(f.i[(j + 1) % f.i.length]).sub(P2(k)), l = e.lengthSq(); if (l > mx) { mx = l; d = e; } });
+  d.normalize(); if (p.r && Math.round(p.r / 90) % 2) d = new V3().crossVectors(n, d).normalize();
+  const ref = Math.abs(d.x) > .5 ? d.x : Math.abs(d.z) > .5 ? d.z : d.y; if (ref < 0) d.negate();
+  const e = new V3().crossVectors(n, d).normalize(); if ((Math.abs(e.y) > .5 ? e.y : Math.abs(e.x) > .5 ? e.x : e.z) < 0) e.negate();
+  const st = f.i.map(k => { const q = P2(k); return [q.dot(d), q.dot(e)]; });
+  let a = Infinity, b = Infinity, c = -Infinity, dd = -Infinity; st.forEach(([x, y]) => { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); dd = Math.max(dd, y); });
+  const su = p.su || 1, sv = p.sv || 1;
+  return st.map(([x, y]) => {
+    let tn = (y - b) / ((dd - b) || 1), sn = (x - a) / ((c - a) || 1); if (sv < 0) tn = 1 - tn; if (su < 0 && g.m === 't') sn = 1 - sn;
+    if (g.m === 'h') return [x / M.mpt / su + p.ou, g.y + tn * g.h];        // franja horizontal: U se repite a lo largo
+    if (g.m === 'v') return [g.x + tn * g.w, x / M.mpt / su + p.ov];        // franja vertical: V se repite a lo largo
+    return [g.x + sn * g.w, g.y + tn * g.h];                                 // trozo: la cara entera muestra ese trozo
+  });
 }
 
 // ================================================================ three
@@ -16472,7 +16507,7 @@ function refrescarUV() {
   if (!fis.length || !M.f[fis[0]]) return;
   const u = {...UVD, ...M.f[fis[0]].uv};
   UVK.forEach(k => { const el = $('#uv_' + k); if (document.activeElement !== el) el.value = +(+u[k]).toFixed(4); });
-  $('#uv_fit').value = u.fit ? '1' : '0';
+  $('#uv_fit').value = u.fit ? '1' : '0'; $('#uv_p').value = u.p || ''; $('#uv_reg').value = u.reg && u.reg.m || '';
   $('#uvN').textContent = fis.length > 1 ? `(${fis.length} caras)` : '';
 }
 function uvSel(fn) { selF.forEach(fi => { M.f[fi].uv = {...UVD, ...M.f[fi].uv}; fn(M.f[fi].uv); }); }
@@ -16483,6 +16518,76 @@ UVK.forEach(k => {
 });
 $('#uv_fit').onchange = () => op(() => uvSel(u => { u.fit = $('#uv_fit').value === '1'; u.ou = 0; u.ov = 0; }));
 $('#uvRot').onclick = () => op(() => uvSel(u => u.r = ((u.r || 0) + 90) % 360));
+// proyección única para toda la selección: el suelo entero queda continuo aunque tenga cuestas
+$('#uv_p').onchange = () => { const v = $('#uv_p').value, u0 = {...UVD, ...M.f[selF[0]].uv}; op(() => uvSel(u => { if (v) { u.p = v; u.fit = false; u.su = u0.su; u.sv = u0.sv; u.ou = u0.ou; u.ov = u0.ov; u.r = u0.r; } else delete u.p; })); aviso(v ? 'Proyección única: la textura sigue continua por todas las caras' : 'Proyección según cada cara'); };
+$('#uv_reg').onchange = () => { const m = $('#uv_reg').value; if (!m) { op(() => uvSel(u => { delete u.reg; })); return; }
+  const r0 = M.f[selF[0]].uv && M.f[selF[0]].uv.reg, base = r0 ? {...r0} : m === 'h' ? {x: 0, y: .75, w: 1, h: .25} : m === 'v' ? {x: 0, y: 0, w: .25, h: 1} : {x: 0, y: 0, w: .5, h: .5};
+  base.m = m; if (m === 'h') { base.x = 0; base.w = 1; } if (m === 'v') { base.y = 0; base.h = 1; }
+  op(() => uvSel(u => { u.reg = {...base}; u.ou = 0; u.ov = 0; })); abrirRecorte('elegir'); };
+// ---- diálogo para elegir un trozo de la textura (o recortarlo y hornearlo como textura repetible)
+const rec = {modo: 'elegir', img: null, r: {x: 0, y: 0, w: .5, h: .5}, arr: null, mat: -1};
+function abrirRecorte(modo) {
+  if (!selF.length) return aviso('Selecciona caras primero');
+  const f = M.f[selF[0]], mat = M.mats[f.m]; if (!mat || !mat.tex) return aviso('Esas caras no tienen textura');
+  rec.modo = modo; rec.mat = f.m; const reg = f.uv && f.uv.reg;
+  rec.fm = reg ? reg.m : 't'; rec.r = modo === 'elegir' && reg ? {x: reg.x, y: reg.y, w: reg.w, h: reg.h} : {x: 0, y: 0, w: .5, h: .5};
+  $('#recTit').textContent = modo === 'elegir' ? 'Elegir trozo de la textura' : 'Recortar y hacer repetible';
+  $('#recNota').textContent = modo === 'elegir' ? (rec.fm === 'h' ? 'Arrastra para marcar la franja: se repite a lo largo de las caras (ideal para bordillos y zócalos).' : rec.fm === 'v' ? 'Arrastra para marcar la columna: se repite hacia arriba de las caras.' : 'Arrastra para marcar el trozo: cada cara lo muestra entero, sin repetir.')
+    : 'Arrastra para marcar el trozo. Se crea un material nuevo solo con ese trozo, con los bordes fundidos para que se repita sin que se note el corte. Sirve tal cual en Godot.';
+  $('#recFundeF').style.display = modo === 'recortar' ? '' : 'none';
+  const img = new Image(); img.onload = () => { rec.img = img; const c = $('#recCan'), k = Math.min(384 / img.width, 384 / img.height, 4); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); pintarRec(); }; img.src = mat.tex;
+  $('#recDlg').classList.add('ver'); ponCamposRec();
+}
+function ponCamposRec() { ['x', 'y', 'w', 'h'].forEach(k => { const el = $('#rec_' + k); if (document.activeElement !== el) el.value = +rec.r[k].toFixed(4); }); }
+function pintarRec() {
+  const c = $('#recCan'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); if (rec.img) x.drawImage(rec.img, 0, 0, c.width, c.height);
+  const dv = +$('#rec_div').value; if ($('#rec_snap').checked) { x.strokeStyle = '#ffffff22'; x.lineWidth = 1; for (let i = 1; i < dv; i++) { const a = Math.round(i / dv * c.width) + .5, b = Math.round(i / dv * c.height) + .5; x.beginPath(); x.moveTo(a, 0); x.lineTo(a, c.height); x.moveTo(0, b); x.lineTo(c.width, b); x.stroke(); } }
+  // en la textura la V va de abajo arriba: la Y del trozo se cuenta desde abajo
+  const r = rec.r, X = r.x * c.width, Y = (1 - r.y - r.h) * c.height, Wd = r.w * c.width, Ht = r.h * c.height;
+  x.fillStyle = '#0008'; x.fillRect(0, 0, c.width, Y); x.fillRect(0, Y + Ht, c.width, c.height - Y - Ht); x.fillRect(0, Y, X, Ht); x.fillRect(X + Wd, Y, c.width - X - Wd, Ht);
+  x.strokeStyle = '#3a78ff'; x.lineWidth = 2; x.strokeRect(X + 1, Y + 1, Wd - 2, Ht - 2);
+}
+function ajustaRec() {
+  const r = rec.r, dv = +$('#rec_div').value, sn = v => $('#rec_snap').checked ? Math.round(v * dv) / dv : v;
+  if (rec.modo === 'elegir' && rec.fm === 'h') { r.x = 0; r.w = 1; } if (rec.modo === 'elegir' && rec.fm === 'v') { r.y = 0; r.h = 1; }
+  ['x', 'y', 'w', 'h'].forEach(k => { r[k] = Math.max(0, Math.min(1, sn(r[k]))); }); r.w = Math.max(dv && $('#rec_snap').checked ? 1 / dv : .01, Math.min(1 - r.x, r.w)); r.h = Math.max($('#rec_snap').checked ? 1 / dv : .01, Math.min(1 - r.y, r.h));
+}
+(() => {
+  const c = $('#recCan'), pt = e => { const b = c.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)), Math.max(0, Math.min(1, 1 - (e.clientY - b.top) / b.height))]; };
+  c.addEventListener('pointerdown', e => { rec.arr = pt(e); c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!rec.arr) return; const [a, b] = rec.arr, [x2, y2] = pt(e); rec.r = {x: Math.min(a, x2), y: Math.min(b, y2), w: Math.abs(x2 - a), h: Math.abs(y2 - b)}; ajustaRec(); ponCamposRec(); pintarRec(); });
+  c.addEventListener('pointerup', () => { rec.arr = null; });
+  ['x', 'y', 'w', 'h'].forEach(k => $('#rec_' + k).addEventListener('input', () => { const v = +$('#rec_' + k).value; if (isFinite(v)) { rec.r[k] = v; pintarRec(); } }));
+  ['rec_snap', 'rec_div'].forEach(id => $('#' + id).addEventListener('change', () => { ajustaRec(); ponCamposRec(); pintarRec(); }));
+})();
+$('#recNo').onclick = () => $('#recDlg').classList.remove('ver');
+$('#uvElegir').onclick = () => { if (!selF.length) return; const r0 = M.f[selF[0]].uv && M.f[selF[0]].uv.reg; if (!r0) { $('#uv_reg').value = 't'; $('#uv_reg').onchange(); } else abrirRecorte('elegir'); };
+$('#uvRecortar').onclick = () => abrirRecorte('recortar');
+$('#recOk').onclick = () => {
+  ajustaRec(); const r = {...rec.r}; $('#recDlg').classList.remove('ver');
+  if (rec.modo === 'elegir') { op(() => uvSel(u => { u.reg = {...(u.reg || {m: rec.fm}), x: r.x, y: r.y, w: r.w, h: r.h}; })); return aviso('Trozo aplicado'); }
+  const url = hornearRecorte(rec.img, r, $('#rec_fun').checked ? +$('#rec_pct').value / 100 : 0), base = M.mats[rec.mat];
+  op(() => { M.mats.push({...JSON.parse(JSON.stringify(base)), name: base.name + ' · recorte', tex: url}); const mi = M.mats.length - 1; selF.forEach(fi => { M.f[fi].m = mi; const u = {...UVD, ...M.f[fi].uv}; delete u.reg; u.fit = false; M.f[fi].uv = u; }); });
+  pintarLib(); aviso('Material nuevo con el recorte repetible');
+};
+// recorta el trozo de la imagen y lo vuelve repetible: el final de cada fila se funde con lo que hay justo antes del principio
+function hornearRecorte(img, r, fun) {
+  const W0 = img.width, H0 = img.height, cs = document.createElement('canvas'); cs.width = W0; cs.height = H0; const cx = cs.getContext('2d'); cx.drawImage(img, 0, 0);
+  const src = cx.getImageData(0, 0, W0, H0).data, x0 = Math.round(r.x * W0), w = Math.max(1, Math.round(r.w * W0)), h = Math.max(1, Math.round(r.h * H0)), y0 = Math.round((1 - r.y - r.h) * H0);
+  const px = (x, y) => { x = ((x % W0) + W0) % W0; y = ((y % H0) + H0) % H0; const i = (y * W0 + x) * 4; return [src[i], src[i + 1], src[i + 2], src[i + 3]]; };
+  let a = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a.set(px(x0 + x, y0 + y), (y * w + x) * 4);
+  if (fun > 0) {
+    const bw = Math.max(1, Math.round(w * fun)), bh = Math.max(1, Math.round(h * fun)), b = new Float32Array(a);
+    for (let y = 0; y < h; y++) for (let x = 0; x < bw; x++) { const t = (x + .5) / bw, q = px(x0 + w + x, y0 + y), o = (y * w + x) * 4;   // derecha → izquierda
+      for (let c = 0; c < 4; c++) b[o + c] = q[c] * (1 - t) + a[o + c] * t; }
+    // la pasada vertical usa el resultado horizontal (lo de debajo se toma ya fundido)
+    const ex = (x, y) => { const i = (y * w + x) * 4; return [b[i], b[i + 1], b[i + 2], b[i + 3]]; }, bajo = (x, yy) => { const yb = y0 + h + yy; if (x < bw) { const t = (x + .5) / bw, q = px(x0 + w + x, yb), s2 = px(x0 + x, yb); return q.map((v, c) => v * (1 - t) + s2[c] * t); } return px(x0 + x, yb); };
+    a = new Float32Array(b);
+    for (let y = 0; y < bh; y++) for (let x = 0; x < w; x++) { const t = (y + .5) / bh, q = bajo(x, y), o = (y * w + x) * 4; for (let c = 0; c < 4; c++) a[o + c] = q[c] * (1 - t) + b[o + c] * t; }
+  }
+  const out = document.createElement('canvas'); out.width = w; out.height = h; const oc = out.getContext('2d'), id = oc.createImageData(w, h); for (let i = 0; i < a.length; i++) id.data[i] = a[i]; oc.putImageData(id, 0, 0);
+  return out.toDataURL('image/png');
+}
 $('#uvFU').onclick = () => op(() => uvSel(u => u.su = -(u.su || 1)));
 $('#uvFV').onclick = () => op(() => uvSel(u => u.sv = -(u.sv || 1)));
 $('#uvReset').onclick = () => op(() => uvSel(u => Object.assign(u, UVD)));
@@ -17330,7 +17435,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.38.0';
+const VERSION = '1.39.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
