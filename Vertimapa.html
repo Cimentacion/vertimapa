@@ -15685,6 +15685,7 @@ const HERR = {
       {id: 'sepPared', txt: 'Separación de la pared (m)', tipo: 'num', v: .07, paso: .01, min: .02, solo: o => o.estilo === 'pared'},
       {id: 'carretera', txt: 'La carretera está a la', tipo: 'sel', v: 'izq', ops: [['izq', 'Izquierda del recorrido'], ['der', 'Derecha del recorrido']], solo: o => o.estilo === 'quitamiedos'},
       {id: 'extremo', txt: 'Extremos', tipo: 'sel', v: 'enterrado', ops: [['enterrado', 'Enterrados en rampa'], ['curvo', 'Cola de pez (curvados)'], ['recto', 'Rectos']], solo: o => o.estilo === 'quitamiedos'},
+      {id: 'altoBi', txt: 'Alto de la bionda (m, 0.31 normal)', tipo: 'num', v: .31, paso: .02, min: .1, max: 2, solo: o => o.estilo === 'quitamiedos'},
       {id: 'captafaros', txt: 'Captafaros en cada poste', tipo: 'chk', v: true, solo: o => o.estilo === 'quitamiedos'},
       {id: 'oxido', txt: 'Óxido y suciedad (0 a 1)', tipo: 'num', v: .35, paso: .05, min: 0, max: 1, solo: o => o.estilo === 'quitamiedos'},
       {id: 'cerrar', txt: 'Cerrar el recorrido', tipo: 'chk', v: false},
@@ -15795,7 +15796,7 @@ const HERR = {
         postes.forEach(p => { add(viga(pie(p), sobre(p, H + .08), gPm, gPm, m), 'v'); add(torno(sobre(p, H + .08), [[0, gPm * .72], [gPm * .5, 0]], 4, m), 'h'); });
       }
       if (es === 'quitamiedos') {
-        const sig = o.carretera === 'der' ? -1 : 1, Htop = Math.abs(o.altura - 1) < 1e-6 ? .75 : o.altura, Hc = Htop - .155;
+        const sig = o.carretera === 'der' ? -1 : 1, Htop = Math.abs(o.altura - 1) < 1e-6 ? .75 : o.altura, hB = Math.max(.1, +o.altoBi || .31), eB = hB / .31, Hc = Htop - hB / 2;
         const lat = k => { const a = r[Math.max(0, k - 1)], b = r[Math.min(r.length - 1, k + 1)], d = b.clone().sub(a).setY(0).normalize(); return new V3(-d.z, 0, d.x).multiplyScalar(sig); };   // hacia la carretera
         let rail = r.map((p, k) => sobre(p, Hc).addScaledVector(lat(k), .2));
         if (!o.cerrar && rail.length > 1) {
@@ -15808,13 +15809,13 @@ const HERR = {
         }
         if (o.extremo === 'enterrado' && !o.cerrar && rail.length > 3) { rail[1].y = rail[2].y - .05; rail[rail.length - 2].y = rail[rail.length - 3].y - .05; }
         // perfil en W (de abajo arriba, la cara de fuera mira a la carretera) con 6 mm de chapa
-        const W = [[0, -.155], [.025, -.13], [.08, -.075], [.086, -.055], [.03, 0], [.086, .055], [.08, .075], [.025, .13], [0, .155]];
+        const W = [[0, -.155], [.025, -.13], [.08, -.075], [.086, -.055], [.03, 0], [.086, .055], [.08, .075], [.025, .13], [0, .155]].map(([x, y]) => [x * Math.min(eB, 1.6), y * eB]);
         const luzW = [.42, .62, 1, 1.12, .38, 1.18, 1.12, .8, .55], nW = W.length, perfil = [...W.map(([x, y]) => [x * sig, y]), ...W.slice().reverse().map(([x, y]) => [(x - .006) * sig, y])];
         const bi = tuboPoli(rail, {perfil}, m, undefined, cerr); bi.luzP = [...luzW, ...luzW.slice().reverse().map(v => v * .45)]; bi.nP = perfil.length; add(bi, 'w');
         postes.forEach((p, k) => {
           let kk = 0, dd = Infinity; r.forEach((q, j) => { const t = q.distanceTo(p); if (t < dd) { dd = t; kk = j; } }); const l = lat(kk);
-          add(viga(pie(p).addScaledVector(l, -.04), sobre(p, Hc + .1).addScaledVector(l, -.04), .1, .06, m), 'v');
-          add(viga(sobre(p, Hc).addScaledVector(l, .0), sobre(p, Hc).addScaledVector(l, .19), .07, .19, m), 'sep');
+          add(viga(pie(p).addScaledVector(l, -.04), sobre(p, Hc + .1 * eB).addScaledVector(l, -.04), .1, .06, m), 'v');
+          add(viga(sobre(p, Hc).addScaledVector(l, .0), sobre(p, Hc).addScaledVector(l, .19), .07, .19 * eB, m), 'sep');
           if (o.captafaros) { const mc = matTex('Captafaros', () => lienzo(8, 8, (x, r2, w, h) => { x.fillStyle = '#ffcc1a'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff3a0'; x.fillRect(2, 2, 3, 3); }), false); add(viga(sobre(p, Hc + .07).addScaledVector(l, .21), sobre(p, Hc + .07).addScaledVector(l, .23), .07, .05, mc), 'cf'); }
         });
       }
@@ -17823,7 +17824,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.46.0';
+const VERSION = '1.46.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

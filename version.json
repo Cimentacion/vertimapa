@@ -1,7 +1,7 @@
 {
-  "version": "1.46.0",
+  "version": "1.46.1",
   "archivo": "Vertimapa.html",
-  "sha256": "8076b42d9c3d6fc4227155d4350d17cfbfd55958542d6716257b3dbd208c6f83",
+  "sha256": "bb3cf9493efa82fd4f3bd4922e98db6432fccf4f47b59c336b1c6391c8c771f4",
   "electron_min": "33.2.1",
-  "notas": "Barandilla nueva: quitamiedos de carretera (bionda en W, postes, separadores, captafaros, extremos enterrados o en cola de pez, óxido) con vertex colors y textura de acero galvanizado."
+  "notas": "Quitamiedos: nueva opción \"Alto de la bionda\" para ensancharla verticalmente."
 }
