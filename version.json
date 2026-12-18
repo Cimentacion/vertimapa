@@ -1,7 +1,7 @@
 {
-  "version": "1.45.1",
+  "version": "1.46.0",
   "archivo": "Vertimapa.html",
-  "sha256": "51ae4c0d815a22704b64ddd3215f3dc1c78d8dd9e210f9ef3b22220cc0533211",
+  "sha256": "8076b42d9c3d6fc4227155d4350d17cfbfd55958542d6716257b3dbd208c6f83",
   "electron_min": "33.2.1",
-  "notas": "El plano de dibujo ya no se queda a alturas viejas: con la escena vacía, al hacer Nuevo o al abrir un proyecto vuelve al suelo en 0."
+  "notas": "Barandilla nueva: quitamiedos de carretera (bionda en W, postes, separadores, captafaros, extremos enterrados o en cola de pez, óxido) con vertex colors y textura de acero galvanizado."
 }
