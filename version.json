@@ -1,7 +1,7 @@
 {
-  "version": "1.44.0",
+  "version": "1.44.1",
   "archivo": "Vertimapa.html",
-  "sha256": "a7ce143faae705d2ffca1974ee46b170cf48225ed6b3e0e1f46fbfc2c2d7596d",
+  "sha256": "af98a5125b020bb312d7dc7b158884cfa84bbcea014278829bb25ee54d0761ec",
   "electron_min": "33.2.1",
-  "notas": "Barandillas: pasamanos, travesaños, zócalos y albardillas de una sola pieza con codos en inglete (sin tapas ni cortes en esquinas y cambios de pendiente)."
+  "notas": "Nuevo empieza de cero de verdad: también borra luces, materiales, capas, marcadores y agua (Ctrl+Z lo recupera todo)."
 }

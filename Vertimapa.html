@@ -14196,9 +14196,9 @@ function deshacer() { if (grab.on) return cancelarGrab();
   if (selH.pila.length && ts > tg) return deshacerSel();
   if (!hist.length) { if (selH.pila.length) return deshacerSel(); return aviso('Nada que deshacer'); }
   selH.tGeo.pop(); selH.ultimo = 'geo';
-  const P = hist.pop(); fut.push(inverso(P)); aplicarParche(P); tras(); guardarHistorialPronto(); }
+  const P = hist.pop(), I = inverso(P); if (P.ex) I.ex = {a: P.ex.d, d: P.ex.a}; fut.push(I); aplicarParche(P); if (P.ex) ponerExtras(P.ex.a); tras(); guardarHistorialPronto(); }
 function rehacer() { if (selH.ultimo === 'sel' && selH.fut.length) { const f = selH.fut.pop(); selH.pila.push({f: firmaSel(), t: performance.now()}); ponerSel(f); aviso('Selección rehecha'); return; }
-  if (!fut.length) return aviso('Nada que rehacer'); const P = fut.pop(); hist.push(inverso(P)); selH.tGeo.push(performance.now()); selH.ultimo = 'geo'; aplicarParche(P); tras(); guardarHistorialPronto(); }
+  if (!fut.length) return aviso('Nada que rehacer'); const P = fut.pop(), I = inverso(P); if (P.ex) I.ex = {a: P.ex.d, d: P.ex.a}; hist.push(I); selH.tGeo.push(performance.now()); selH.ultimo = 'geo'; aplicarParche(P); if (P.ex) ponerExtras(P.ex.a); tras(); guardarHistorialPronto(); }
 // --- historial guardado: en el navegador (IndexedDB) para el autoguardado, y dentro del .json al Guardar
 function huella() { const s = estado(); let h = 2166136261; for (let k = 0; k < s.length; k += 7) h = Math.imul(h ^ s.charCodeAt(k), 16777619); return (h >>> 0).toString(36) + ':' + s.length; }
 function bd() { return new Promise((ok, mal) => { const r = indexedDB.open('vertimapa', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); }); }
@@ -17749,7 +17749,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.44.0';
+const VERSION = '1.44.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -17876,9 +17876,18 @@ function importarOBJ(txt) {
 let confirmarNuevo = false;
 $('#bNuevo').onclick = () => {
   if (M.f.length && !confirmarNuevo) { confirmarNuevo = true; aviso('Pulsa Nuevo otra vez para empezar de cero (puedes deshacer)'); setTimeout(() => confirmarNuevo = false, 2500); return; }
-  confirmarNuevo = false; const antes = estado();
-  M.v = []; M.f = []; selV = []; selF = []; hJSON = null; hGLB = null; addPlano(new V3(), 16, 16, 0); confirmar(antes);
+  confirmarNuevo = false; const antes = estado(), ex0 = extrasDe();
+  // empezar de cero de verdad: también luces, materiales, capas, marcadores y agua
+  M.v = []; M.f = []; M.marcas = []; M.mats = MATS_INI(); M.luz = JSON.parse(JSON.stringify(LUZD));
+  M.grupos = [{name: 'General', visible: true, bloqueado: false, exportar: true, colision: true}]; if (M.mar) M.mar = {...M.mar, on: false};
+  matAct = 0; grupoAct = 0; selV = []; selF = []; selE = []; hJSON = null; hGLB = null;
+  addPlano(new V3(), 16, 16, 0); confirmar(antes);
+  if (hist.length) hist[hist.length - 1].ex = {a: ex0, d: extrasDe()};
+  aplicarAjustes(); reconstruir(); aviso('Proyecto nuevo (Ctrl+Z recupera el anterior entero)');
 };
+// lo que el historial normal no guarda (luces, materiales, capas, agua): solo para deshacer "Nuevo"
+function extrasDe() { return JSON.stringify({mats: M.mats, luz: M.luz, grupos: M.grupos, mar: M.mar, mpt: M.mpt}); }
+function ponerExtras(t) { const e = JSON.parse(t); M.mats = e.mats; M.luz = e.luz; M.grupos = e.grupos; if (e.mar !== undefined) M.mar = e.mar; if (e.mpt) M.mpt = e.mpt; matAct = Math.min(matAct, M.mats.length - 1); aplicarAjustes(); }
 $('#bAbrir').onclick = abrir; $('#bGuardar').onclick = guardarProyecto;
 $('#bGLB').onclick = () => exportarGLB(false); $('#bGLBcomo').onclick = () => exportarGLB(true);
 function aplicarAjustes() { marAPanel(); aplicarGiroRej(); $('#snap').value = M.snap; $('#mpt').value = M.mpt; grupoAct = Math.min(grupoAct, M.grupos.length - 1); ponerRejilla(); pintarLib(); luzAPanel(); pintarCapas(); pintarMarcas(); $('#planoOff').step = paso(); }
