@@ -1,7 +1,7 @@
 {
-  "version": "1.50.0",
+  "version": "1.51.0",
   "archivo": "Vertimapa.html",
-  "sha256": "3ac125f0f9182656ce5d96b482d154a0641254050e4dfdffef47198a4a5ffb2a",
+  "sha256": "336283885a2a2dfac9e733c76e1c3e8606c21f6a1d14115e72e9303405f97bc7",
   "electron_min": "33.2.1",
-  "notas": "Carretera con daños: bordes rotos (mordidos y con trozos que faltan), baches hundidos y oscuros, grietas y parches de asfalto, con su variante aleatoria."
+  "notas": "Cielo: suciedad por shader sobre todo el mapa (manchas y grano en el suelo, chorreones en paredes) y charcos que reflejan el color del cielo, con tamaño de manchas regulable."
 }
