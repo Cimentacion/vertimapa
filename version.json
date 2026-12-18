@@ -1,7 +1,7 @@
 {
-  "version": "1.47.1",
+  "version": "1.47.2",
   "archivo": "Vertimapa.html",
-  "sha256": "9c1df5b9b1a6a27d7723394be00d0cd8b84bfe95e9f100315e2df9f45761f5c8",
+  "sha256": "29b2d372dfa21b6cfd1af03a0ca740b2a8e793b5fca94b698293df789eeef19a",
   "electron_min": "33.2.1",
-  "notas": "Arreglado: quitar el personaje mientras pruebas congelaba el editor para siempre. Ahora sale de Probar, y si algo falla en un fotograma el editor sigue funcionando."
+  "notas": "El personaje tiene sombra de mancha en el suelo (estilo PS2), en el editor y al Probar; se pega a rampas y se aclara al caer."
 }
