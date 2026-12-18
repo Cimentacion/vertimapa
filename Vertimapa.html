@@ -199,6 +199,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="dividir">Dividir arista <kbd>J</kbd></button>
   <button data-op="subdividir">Subdividir <kbd>U</kbd></button>
   <button data-op="cuadricular" title="Parte las caras de 4 lados seleccionadas en cuadros del tamaño de «Cuadros de» (para luz y vertex colors)">Cuadricular <kbd>⇧U</kbd></button>
+  <button data-op="editarObj" title="Vuelve a abrir la configuración de un arco, columna, barandilla, escalera, árbol, tubería, tendido o rayos ya colocado: selecciona una de sus caras o vértices">Editar objeto <kbd>⇧B</kbd></button>
   <button data-op="suavizar" title="Redondea la FORMA moviendo los vértices (Smooth Vertices de Blender). Pulsa más veces para más. Alt+clic: opciones">Suavizar forma <kbd>⇧S</kbd></button>
   <button data-op="borrar">Borrar <kbd>Supr</kbd></button>
   <h4>Sombreado</h4>
@@ -13357,6 +13358,7 @@ function migrar(o) {
   o.grupos = (o.grupos && o.grupos.length ? o.grupos : [GRUPO('General')]).map(g => ({...GRUPO('Capa'), ...g}));
   o.f.forEach(f => { f.g = (f.g >= 0 && f.g < o.grupos.length) ? f.g : 0; });
   o.marcas = o.marcas || [];
+  o.objs = o.objs && typeof o.objs === 'object' ? o.objs : {};
   o.mar = {on: false, y: 0, ...(o.mar || {})};
   return o;
 }
@@ -14672,7 +14674,9 @@ function pintarEn(x, y) {
 }
 
 // ================================================================ arcos y columnas
-const red = {abierto: false, base: null, selBase: null, centro: null, otros: []};
+const red = {abierto: false, base: null, selBase: null, centro: null, otros: [], id: null, ed: null, der: null, arr: null, fw: null};
+const CAMPOS_RED = ['redTipo', 'redEje', 'redPct', 'redRadio', 'redAuto', 'redGrosor', 'redFondo', 'redLados', 'redGiro', 'redCuadro', 'redTapas', 'redAncla', 'redLado'];
+const leerRed = () => Object.fromEntries(CAMPOS_RED.map(k => { const el = $('#' + k); return [k, el.type === 'checkbox' ? el.checked : el.value]; }));
 function ejeRed(e) {
   if (e === 'x') return [new V3(1, 0, 0), new V3(0, 1, 0)];
   if (e === 'y') return [new V3(0, 1, 0), new V3(1, 0, 0)];
@@ -14695,28 +14699,39 @@ function centroRed() {
   if (selV.length || selF.length) return {c: centroSel(), otros: [], txt: 'Se engancha al centro de la selección.'};
   return {c: snapV(orb.t.clone()), otros: [], txt: 'Se engancha al centro de la vista. Selecciona un vértice para elegir el punto.'};
 }
-function abrirRedondo(tipo) {
-  if (red.abierto) cerrarRedondo(false);
-  const k = centroRed();
+function abrirRedondo(tipo, ed) {
+  if (!ed && red.abierto) cerrarRedondo(false);
+  const k = ed ? {c: ed.ctx.centro, otros: ed.ctx.otros || [], txt: 'Editando el objeto ya colocado.'} : centroRed();
   if (modo === 'd' || modo === 'p') setModo('v'); red.centro = k.c; red.otros = k.otros;
   red.base = estado(); red.selBase = {v: selV.slice(), f: selF.slice()}; red.abierto = true;
+  red.ed = ed || null; red.id = ed ? ed.id : nuevoIdObj();
+  // la orientación de la cámara al crearlo se guarda, para que al editar salga igual
+  if (ed) { red.der = ed.ctx.der; red.arr = ed.ctx.arr; red.fw = ed.ctx.fw; }
+  else { red.der = new V3().setFromMatrixColumn(cam.matrixWorld, 0); red.arr = new V3().setFromMatrixColumn(cam.matrixWorld, 1); red.fw = new V3(); cam.getWorldDirection(red.fw); }
   $('#redTipo').value = tipo; $('#redCentro').textContent = k.txt;
-  // el arco mira a la cámara; la columna, de pie
-  const fw = new V3(); cam.getWorldDirection(fw);
-  $('#redEje').value = tipo === 'columna' ? 'y' : (Math.abs(fw.x) > Math.abs(fw.z) ? 'x' : 'z');
-  if (tipo === 'columna' && $('#redPct').value === '50') $('#redPct').value = 100;
-  if (tipo === 'arco' && $('#redPct').value === '100') $('#redPct').value = 50;
+  if (ed) CAMPOS_RED.forEach(c => { const el = $('#' + c); if (ed.ob.o[c] === undefined) return; if (el.type === 'checkbox') el.checked = ed.ob.o[c]; else el.value = ed.ob.o[c]; });
+  else {
+    // el arco mira a la cámara; la columna, de pie
+    const fw = red.fw;
+    $('#redEje').value = tipo === 'columna' ? 'y' : (Math.abs(fw.x) > Math.abs(fw.z) ? 'x' : 'z');
+    if (tipo === 'columna' && $('#redPct').value === '50') $('#redPct').value = 100;
+    if (tipo === 'arco' && $('#redPct').value === '100') $('#redPct').value = 50;
+  }
+  $('#redOk').textContent = ed ? 'Aplicar' : 'Crear';
   $('#panelRed').classList.add('ver'); previaRedondo();
 }
 function cerrarRedondo(crear) {
   if (!red.abierto) return;
   red.abierto = false; $('#panelRed').classList.remove('ver');
-  if (crear) confirmar(red.base);
+  const ed = red.ed; red.ed = null;
+  if (ed) { matAct = ed.matAntes; grupoAct = ed.grupoAntes; }
+  if (crear) { guardarObj(red.id, 'redondo', leerRed(), {centro: red.centro, otros: red.otros, der: red.der, arr: red.arr, fw: red.fw}); confirmar(ed ? ed.orig : red.base); }
+  else if (ed) { cargarEstado(ed.orig); selV = []; selF = []; tras(); }
   else { cargarEstado(red.base); selV = red.selBase.v; selF = red.selBase.f; tras(); }
 }
 // Ejes de pantalla dentro del plano perpendicular al eje: X2 = derecha, Y2 = arriba
 function marcoRed(A) {
-  const der = new V3().setFromMatrixColumn(cam.matrixWorld, 0), arr = new V3().setFromMatrixColumn(cam.matrixWorld, 1);
+  const der = (red.der || new V3().setFromMatrixColumn(cam.matrixWorld, 0)).clone(), arr = (red.arr || new V3().setFromMatrixColumn(cam.matrixWorld, 1)).clone();
   let X2 = der.clone().addScaledVector(A, -der.dot(A));
   if (X2.lengthSq() < 1e-4) X2 = arr.clone().addScaledVector(A, -arr.dot(A)).cross(A);
   X2.normalize(); let Y2 = new V3().crossVectors(A, X2).normalize();
@@ -14748,7 +14763,7 @@ function previaRedondo() {
     radio, grosor, fondo: Math.max(.05, +$('#redFondo').value || .5), eje: $('#redEje').value,
     giro: (+$('#redGiro').value || 0) * Math.PI / 180, cuadro: $('#redCuadro').checked, tapas: $('#redTapas').checked, m: matAct});
   // colocar: el punto de enganche de la pieza va al vértice
-  const vs = r.verts.map(P), fw = new V3(); cam.getWorldDirection(fw);
+  const vs = r.verts.map(P), fw = red.fw ? red.fw.clone() : new V3(); if (!red.fw) cam.getWorldDirection(fw);
   const sA = fw.dot(A) >= 0 ? 1 : -1;   // +A se aleja de la cámara
   const rango = eje => { let a = Infinity, b = -Infinity; vs.forEach(p => { const d = p.dot(eje); a = Math.min(a, d); b = Math.max(b, d); }); return [a, b]; };
   const [x0, x1] = rango(X2), [y0, y1] = rango(Y2), [a0, a1] = rango(A);
@@ -14761,6 +14776,7 @@ function previaRedondo() {
     mov.y = red.centro.y - a0; if (ancla === 'c') { mov.x = red.centro.x; mov.z = red.centro.z; }
   }
   r.verts.forEach(i => { M.v[i][0] += mov.x; M.v[i][1] += mov.y; M.v[i][2] += mov.z; });
+  r.caras.forEach(fi => M.f[fi].ob = red.id);
   seleccionarResultado(r.verts, r.caras); reconstruir(); pedir();
 }
 function crearRedondo(o) {
@@ -16357,22 +16373,62 @@ const HERR = {
   }
 };
 
-const herr = {abierto: false, tipo: null, base: null, selBase: null, ctx: null, grupos: 0};
+const herr = {abierto: false, tipo: null, base: null, selBase: null, ctx: null, grupos: 0, id: null, ed: null};
+// ---- objetos editables: cada cara creada por una herramienta lleva f.ob = id, y M.objs[id] guarda cómo se hizo
+const EDITABLES = new Set(['arbol', 'barandilla', 'rayos', 'tendido', 'tuberia', 'escalera']);
+const nuevoIdObj = () => 'o' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+const serCtx = c => JSON.parse(JSON.stringify(c));
+function revCtx(x) {
+  if (Array.isArray(x)) return x.map(revCtx);
+  if (x && typeof x === 'object') { const k = Object.keys(x); if (k.length === 3 && 'x' in x && 'y' in x && 'z' in x) return new V3(x.x, x.y, x.z); const o = {}; k.forEach(j => o[j] = revCtx(x[j])); return o; }
+  return x;
+}
+const PUNTOS_CTX = ['a', 'ruta', 'pts', 'centro', 'otros'];   // lo que se mueve con el objeto (las direcciones no)
+function moverCtx(c, d) { PUNTOS_CTX.forEach(k => { if (!c[k]) return; if (Array.isArray(c[k])) c[k].forEach(p => p.add(d)); else c[k].add(d); }); }
+function carasObj(id) { return M.f.map((f, fi) => f.ob === id ? fi : -1).filter(fi => fi >= 0); }
+function centroCaras(fis) { const vs = new Set(fis.flatMap(fi => M.f[fi].i)), c = new V3(); vs.forEach(i => c.add(P(i))); return vs.size ? c.multiplyScalar(1 / vs.size) : c; }
+function marcarObj(f0, id) { for (let fi = f0; fi < M.f.length; fi++) M.f[fi].ob = id; }
+function guardarObj(id, tipo, o, ctx) { if (!M.objs) M.objs = {}; M.objs[id] = {tipo, o: {...o}, ctx: serCtx(ctx), mat: matAct, g: grupoAct, cen: centroCaras(carasObj(id)).toArray()}; }
+function objDeSel() {
+  let fi = -1;
+  if (modo === 'f' && selF.length) fi = selF.find(k => M.f[k] && M.f[k].ob) ?? -1;
+  else if (selV.length) { const s = new Set(selV); fi = M.f.findIndex(f => f.ob && f.i.some(i => s.has(i))); }
+  return fi >= 0 ? M.f[fi].ob : null;
+}
+// Abre el objeto para editarlo: se quita del mapa y se vuelve a crear con la configuración guardada
+function editarObjeto() {
+  if (herr.abierto) cerrarHerr(false);
+  if (red.abierto) cerrarRedondo(false);
+  const id = objDeSel();
+  if (!id) return aviso('Selecciona una cara (o un vértice) de un arco, barandilla, escalera, árbol... hecho con las herramientas');
+  const ob = M.objs && M.objs[id];
+  if (!ob) return aviso('Ese objeto se hizo con una versión anterior y no guardó su configuración');
+  const orig = estado(), fis = carasObj(id), ctx = revCtx(ob.ctx);
+  if (ob.cen) { const d = centroCaras(fis).sub(new V3(...ob.cen)); if (d.lengthSq() > 1e-8) moverCtx(ctx, d); }   // si lo moviste, se edita donde está ahora
+  borrarCaras(fis); selV = []; selF = [];
+  if (ctx.nf !== undefined) ctx.nf = M.f.length;
+  const ed = {id, orig, matAntes: matAct, grupoAntes: grupoAct};
+  if (ob.mat !== undefined && ob.mat < M.mats.length) matAct = ob.mat;
+  if (ob.g !== undefined && ob.g < M.grupos.length) grupoAct = ob.g;
+  if (ob.tipo === 'redondo') abrirRedondo(ob.o.redTipo, {...ed, ob, ctx});
+  else abrirHerr(ob.tipo, {...ed, o: ob.o, ctx});
+}
 function valoresHerr(t) { try { return {...Object.fromEntries(HERR[t].campos.map(c => [c.id, c.v])), ...JSON.parse(localStorage.getItem('vertimapa_herr_' + t) || '{}')}; } catch (e) { return Object.fromEntries(HERR[t].campos.map(c => [c.id, c.v])); } }
 function leerHerr() {
   const o = {};
   HERR[herr.tipo].campos.forEach(c => { const el = $('#h_' + c.id); o[c.id] = c.tipo === 'chk' ? el.checked : c.tipo === 'num' ? (+el.value || 0) : el.value; });
   return o;
 }
-function abrirHerr(tipo) {
-  if (herr.abierto) cerrarHerr(false);
-  if (red.abierto) cerrarRedondo(false);
+function abrirHerr(tipo, ed) {
+  if (!ed && herr.abierto) cerrarHerr(false);
+  if (!ed && red.abierto) cerrarRedondo(false);
   if (grab.on) confirmarGrab();
-  const T = HERR[tipo], ctx = T.ctx(); if (typeof ctx === 'string') return aviso(ctx);
+  const T = HERR[tipo], ctx = ed ? ed.ctx : T.ctx(); if (typeof ctx === 'string') return aviso(ctx);
   herr.tipo = tipo; herr.ctx = ctx; herr.base = estado(); herr.selBase = {v: selV.slice(), f: selF.slice()}; herr.grupos = M.grupos.length; herr.abierto = true;
+  herr.ed = ed || null; herr.id = ed ? ed.id : EDITABLES.has(tipo) ? nuevoIdObj() : null;
   if (modo === 'd' || modo === 'p') setModo('v');
-  const pn = $('#panelHerr'), vals = valoresHerr(tipo); pn.textContent = '';
-  const h = document.createElement('h3'); h.textContent = T.titulo; pn.append(h);
+  const pn = $('#panelHerr'), vals = ed ? {...Object.fromEntries(T.campos.map(c => [c.id, c.v])), ...ed.o} : valoresHerr(tipo); pn.textContent = '';
+  const h = document.createElement('h3'); h.textContent = (ed ? 'Editar: ' : '') + T.titulo; pn.append(h);
   T.campos.forEach(c => {
     const fila = document.createElement('div'); fila.className = 'fila'; fila.dataset.campo = c.id;
     const l = document.createElement('span'); l.textContent = c.txt; fila.append(l);
@@ -16383,7 +16439,7 @@ function abrirHerr(tipo) {
   });
   const nota = document.createElement('p'); nota.className = 'nota'; nota.textContent = T.nota; pn.append(nota);
   const bs = document.createElement('div'); bs.className = 'botones';
-  const ok = document.createElement('button'); ok.textContent = 'Crear'; ok.onclick = () => cerrarHerr(true);
+  const ok = document.createElement('button'); ok.textContent = ed ? 'Aplicar' : 'Crear'; ok.onclick = () => cerrarHerr(true);
   const no = document.createElement('button'); no.textContent = 'Cancelar'; no.onclick = () => cerrarHerr(false);
   bs.append(ok, no); pn.append(bs); pn.classList.add('ver');
   previaHerr();
@@ -16392,9 +16448,11 @@ function previaHerr() {
   if (!herr.abierto) return;
   const T = HERR[herr.tipo], o = leerHerr();
   T.campos.forEach(c => { const f = $('#panelHerr [data-campo="' + c.id + '"]'); if (f) f.style.display = !c.solo || c.solo(o) ? '' : 'none'; });
-  try { localStorage.setItem('vertimapa_herr_' + herr.tipo, JSON.stringify(o)); } catch (e) {}
+  if (!herr.ed) try { localStorage.setItem('vertimapa_herr_' + herr.tipo, JSON.stringify(o)); } catch (e) {}
   cargarEstado(herr.base);
+  const f0 = M.f.length;
   let r; try { r = T.crear(o, herr.ctx); } catch (e) { console.error(e); r = 'No se pudo crear: ' + e.message; }
+  if (typeof r !== 'string' && herr.id) marcarObj(f0, herr.id);
   if (typeof r === 'string') { aviso(r); selV = herr.selBase.v.slice(); selF = herr.selBase.f.slice(); }
   else seleccionarResultado(r.verts, r.caras);
   reconstruir(); pedir();
@@ -16402,7 +16460,10 @@ function previaHerr() {
 function cerrarHerr(crear) {
   if (!herr.abierto) return;
   herr.abierto = false; $('#panelHerr').classList.remove('ver');
-  if (crear) { confirmar(herr.base); aviso(HERR[herr.tipo].titulo + ' lista'); }
+  const ed = herr.ed; herr.ed = null;
+  if (ed) { matAct = ed.matAntes; grupoAct = ed.grupoAntes; }
+  if (crear) { if (herr.id) guardarObj(herr.id, herr.tipo, leerHerr(), herr.ctx); confirmar(ed ? ed.orig : herr.base); aviso(HERR[herr.tipo].titulo + (ed ? ' cambiada' : ' lista')); }
+  else if (ed) { cargarEstado(ed.orig); selV = []; selF = []; tras(); }
   else {
     cargarEstado(herr.base); selV = herr.selBase.v; selF = herr.selBase.f;
     if (M.grupos.length > herr.grupos) { M.grupos.length = herr.grupos; grupoAct = Math.min(grupoAct, M.grupos.length - 1); pintarCapas(); }
@@ -16520,6 +16581,7 @@ const ops = {
     const a = selV[0], b = selV[1];
     op(() => { const n = dividir(a, b); if (n < 0) { aviso('Esos vértices no forman arista'); return false; } selV = [n]; });
   },
+  editarObj() { editarObjeto(); },
   cuadricular() { const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona caras'); let n = 0; op(() => { const r = cuadricular(fis, tamCuad()); n = r.length; if (modo === 'f') selF = r; }); aviso(`Cuadriculado en cuadros de ${tamCuad()} m: ${n} caras`); },
   subdividir() { const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona caras'); op(() => { const nuevas = subdividir(fis); if (modo === 'f') selF = nuevas; else selDeCaras(nuevas); }); },
   girar(sentido = 1) {
@@ -16671,7 +16733,7 @@ addEventListener('keydown', e => {
   }
   const mapa = {
     '1': () => setModo('v'), '2': () => setModo('f'), '3': () => setModo('d'), '4': () => setModo('p'), '5': () => setModo('b'), c: () => alternarCirculo(),
-    o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: () => e.shiftKey ? ops.cuadricular() : ops.subdividir(), b: ops.arco, ',': () => pasarCamara(-1), '.': () => pasarCamara(1), j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
+    o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: () => e.shiftKey ? ops.cuadricular() : ops.subdividir(), b: () => e.shiftKey ? ops.editarObj() : ops.arco(), ',': () => pasarCamara(-1), '.': () => pasarCamara(1), j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
     r: () => ops.girar(e.shiftKey ? -1 : 1), '[': () => modo === 'p' ? tamPincel(1 / 1.25) : ops.chico(), ']': () => modo === 'p' ? tamPincel(1.25) : ops.grande(),
     delete: ops.borrar, backspace: ops.borrar, ' ': centrar,
     escape: () => { luzFoco = false; selV = []; selF = []; selE = []; refrescarUV(); pedir(); },
@@ -17824,7 +17886,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.46.1';
+const VERSION = '1.47.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -17932,7 +17994,7 @@ async function leerArchivo(f, h) {
     const o = JSON.parse(txt);
     if (!Array.isArray(o.v) || !Array.isArray(o.f)) throw new Error('no es un proyecto de Vertimapa');
     hist.length = 0; fut.length = 0;
-    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar, giroRej: o.giroRej});
+    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar, giroRej: o.giroRej, objs: o.objs});
     hJSON = h; selV = []; selF = []; matAct = 0; reiniciarPlano(); aplicarAjustes(); reconstruir(); centrar(); autoguardar();
     const conHist = cargarHistorial(o.historial); guardarHistorialPronto();
     aviso('Abierto: ' + f.name + (conHist ? ` · ${hist.length} pasos para deshacer` : ''));

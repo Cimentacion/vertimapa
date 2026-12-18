@@ -1,7 +1,7 @@
 {
-  "version": "1.46.1",
+  "version": "1.47.0",
   "archivo": "Vertimapa.html",
-  "sha256": "bb3cf9493efa82fd4f3bd4922e98db6432fccf4f47b59c336b1c6391c8c771f4",
+  "sha256": "780e4a1daddbb15964388f424161237c13e29b05fde2a691d447c01485891370",
   "electron_min": "33.2.1",
-  "notas": "Quitamiedos: nueva opción \"Alto de la bionda\" para ensancharla verticalmente."
+  "notas": "Nuevo botón \"Editar objeto\" (Shift+B): selecciona una cara de un arco, columna, barandilla, escalera, árbol, tubería, tendido o rayos ya colocado y vuelve a abrir su configuración para cambiarla."
 }
