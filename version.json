@@ -1,7 +1,7 @@
 {
-  "version": "1.47.0",
+  "version": "1.47.1",
   "archivo": "Vertimapa.html",
-  "sha256": "780e4a1daddbb15964388f424161237c13e29b05fde2a691d447c01485891370",
+  "sha256": "9c1df5b9b1a6a27d7723394be00d0cd8b84bfe95e9f100315e2df9f45761f5c8",
   "electron_min": "33.2.1",
-  "notas": "Nuevo botón \"Editar objeto\" (Shift+B): selecciona una cara de un arco, columna, barandilla, escalera, árbol, tubería, tendido o rayos ya colocado y vuelve a abrir su configuración para cambiarla."
+  "notas": "Arreglado: quitar el personaje mientras pruebas congelaba el editor para siempre. Ahora sale de Probar, y si algo falla en un fotograma el editor sigue funcionando."
 }

@@ -13874,9 +13874,16 @@ function pasarAgua(t) {   // el agua se mueve: se redibuja a unos 30 fotogramas 
   if (ahora - agua.ult > 1 / 30) { agua.ult = ahora; agua.mat.uniforms.uTime.value = ahora; agua.mat.uniforms.uT.value = Math.floor(ahora * 14) / 14; sucio = true; }
 }
 let tPrev = performance.now();
+// El bucle nunca se para: si algo falla en un fotograma se avisa y se sigue (antes un error lo congelaba todo)
 function bucle(t) {
+  try { pasoBucle(t); }
+  catch (e) { console.error(e); if (juego.on) { try { salirJuego(); } catch (e2) {} aviso('Algo falló al probar y se ha salido de Probar'); } sucio = true; }
+  requestAnimationFrame(bucle);
+}
+function pasoBucle(t) {
   const dt = Math.min(.05, ((t || performance.now()) - tPrev) / 1000); tPrev = t || performance.now();
-  if (juego.on) { actualizarJuego(dt); pasarAgua(t); renderJuego(); requestAnimationFrame(bucle); return; }
+  if (juego.on && !pj.obj) salirJuego();
+  if (juego.on) { actualizarJuego(dt); pasarAgua(t); renderJuego(); return; }
   if (paseo.on) actualizarPaseo(dt);
   else if (mueve.size) {
     const fwd = new V3(); cam.getWorldDirection(fwd);
@@ -13905,7 +13912,6 @@ function bucle(t) {
       renderPip(); ctx.clearRect(0, 0, W, H);
     } else { ren.render(escena, cam); renderPip(); dibujar(); }
   }
-  requestAnimationFrame(bucle);
 }
 function redimensionar() {
   W = vista.clientWidth; H = vista.clientHeight;
@@ -17678,7 +17684,7 @@ function animPersonaje(e) {
   nueva.reset().play(); if (vieja) nueva.crossFadeFrom(vieja, .15, false);
 }
 function ponerPersonaje(estado, alCargar) {
-  if (pj.obj) { escena.remove(pj.obj); pj.obj = null; $('#bPersonaje').classList.remove('on'); guardarPersonaje(); pedir(); return; }
+  if (pj.obj) { if (juego.on) salirJuego(); escena.remove(pj.obj); pj.obj = null; $('#bPersonaje').classList.remove('on'); guardarPersonaje(); pedir(); return; }
   if (pj.cargando) return; pj.cargando = true;
   const b64 = $('#glbPersonaje').textContent.trim(), bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
   new THREE.GLTFLoader().parse(bin, '', g => {
@@ -17886,7 +17892,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.47.0';
+const VERSION = '1.47.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
