@@ -14920,8 +14920,13 @@ function tuboPoli(pts0, dim, m, g, cerrado) {
     return ofs.map(([x, y]) => { const o = sd.clone().multiplyScalar(x).addScaledVector(up, y), q = p.clone().add(o).addScaledVector(d, -o.dot(t) / at), vi = nuevoV(q); if (y < -1e-6) bajo.add(vi); return vi; });
   });
   const caras = [], nO = ofs.length;
+  let areaP = 0; ofs.forEach((q, j) => { const r = ofs[(j + 1) % ofs.length]; areaP += q[0] * r[1] - r[0] * q[1]; }); const signoP = areaP >= 0 ? 1 : -1;
   for (let k = 0; k < nSeg; k++) { const A = anillos[k], B = anillos[(k + 1) % N], c0 = pts[k].clone().add(pts[(k + 1) % N]).multiplyScalar(.5);
-    for (let j = 0; j < nO; j++) { const j2 = (j + 1) % nO, fuera = P(A[j]).add(P(B[j2])).multiplyScalar(.5).sub(c0); caras.push(caraHacia([A[j], A[j2], B[j2], B[j]], fuera, m, g)); } }
+    const [sdK, upK] = marco(dirs[k]);
+    for (let j = 0; j < nO; j++) { const j2 = (j + 1) % nO; let fuera;
+      if (dim.perfil) { const ex = ofs[j2][0] - ofs[j][0], ey = ofs[j2][1] - ofs[j][1]; fuera = sdK.clone().multiplyScalar(ey * signoP).addScaledVector(upK, -ex * signoP); }   // perfiles no convexos: la normal sale del propio perfil
+      else fuera = P(A[j]).add(P(B[j2])).multiplyScalar(.5).sub(c0);
+      caras.push(caraHacia([A[j], A[j2], B[j2], B[j]], fuera, m, g)); } }
   if (!cerrado) { caras.push(caraHacia(anillos[0].slice(), dirs[0].clone().negate(), m, g)); caras.push(caraHacia(anillos[N - 1].slice(), dirs[nSeg - 1].clone(), m, g)); }
   return {verts: anillos.flat(), caras, bajo};
 }
@@ -18037,7 +18042,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.48.0';
+const VERSION = '1.48.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
