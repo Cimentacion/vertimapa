@@ -170,6 +170,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <button id="m_b" title="Selecciona líneas (aristas). Mayús+clic añade. F rellena entre dos líneas y la ruleta subdivide" style="grid-column:span 2;height:30px;flex-direction:row!important;align-items:center!important;justify-content:space-between">Borde (líneas) <kbd>5</kbd></button>
   </div>
   <div class="rej fila2" style="margin-top:4px" title="Cómo dibuja el modo Dibujar (C cambia)"><button id="dPuntos" class="on" style="flex:1" title="Clic en cada esquina e Intro">Puntos</button><button id="dRect" style="flex:1" title="Clic en una esquina y en la opuesta">Rect.</button><button id="dCasillas" style="flex:1" title="Pinta casillas de la rejilla: clic o arrastra. Ctrl borra">Casillas</button></div>
+  <div class="fila2" style="margin-top:4px;display:flex;align-items:center;gap:4px;font-size:12px" title="Los paneles que dibujas (y el suelo de Nuevo) salen ya partidos en cuadros de este tamaño, para que la luz y los vertex colors tengan vértices donde pintar"><label style="display:flex;align-items:center;gap:4px;flex:1"><input id="dCuad" type="checkbox" checked> Cuadros de</label><input id="dCuadTam" type="number" value="1" step="0.25" min="0.1" style="width:52px"> m</div>
   <div class="rej fila2" style="margin-top:4px" title="Plano en el que se dibuja. Auto lo elige según dónde pones el ratón"><button id="pAuto" class="on" style="flex:1.4" title="Elige solo el plano: sigue el borde o la cara que tienes al lado">Auto</button><button id="pY" style="flex:1" title="Suelo (Y)">Y</button><button id="pZ" style="flex:1" title="Pared frontal (Z)">Z</button><button id="pX" style="flex:1" title="Pared lateral (X)">X</button></div>
   <h4>Rejilla</h4>
   <div class="rej"><input id="snap" style="min-width:0;width:100%;flex:1" type="number" min="0" step="0.25" value="1" title="Tamaño de casilla en metros"><button id="bMedia" title="Media casilla (o mantén Mayús al mover)">½</button><button id="bCuarto" title="Cuarto de casilla">¼</button><button id="bGiro45" style="padding:0 6px" title="Girar la rejilla 45° para trabajar en diagonal (otra vez para volver)">45°</button></div>
@@ -197,6 +198,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="unir">Unir vértices <kbd>M</kbd></button>
   <button data-op="dividir">Dividir arista <kbd>J</kbd></button>
   <button data-op="subdividir">Subdividir <kbd>U</kbd></button>
+  <button data-op="cuadricular" title="Parte las caras de 4 lados seleccionadas en cuadros del tamaño de «Cuadros de» (para luz y vertex colors)">Cuadricular <kbd>⇧U</kbd></button>
   <button data-op="suavizar" title="Redondea la FORMA moviendo los vértices (Smooth Vertices de Blender). Pulsa más veces para más. Alt+clic: opciones">Suavizar forma <kbd>⇧S</kbd></button>
   <button data-op="borrar">Borrar <kbd>Supr</kbd></button>
   <h4>Sombreado</h4>
@@ -13443,6 +13445,39 @@ function extruir(fis, dist) {
   fis.forEach(fi => mapaCara(M.f[fi], i => nuevo.get(i)));
   return n;
 }
+function cuadricular(fis, tam) {
+  const hechas = new Set(), aristas = new Map(), nuevas = [], lerp = (a, b, t) => a.map((x, j) => x + ((b[j] === undefined ? x : b[j]) - x) * t);
+  const kA = (a, b) => Math.min(a, b) + '_' + Math.max(a, b);
+  fis.slice().forEach(fi => {
+    const f = M.f[fi]; if (!f || f.i.length !== 4 || (f.uv && f.uv.q)) { nuevas.push(fi); return; }
+    const [A, B, C, D] = f.i, d = (a, b) => P(a).distanceTo(P(b));
+    const nu = Math.max(1, Math.ceil(Math.max(d(A, B), d(D, C)) / tam - 1e-6)), nv = Math.max(1, Math.ceil(Math.max(d(A, D), d(B, C)) / tam - 1e-6));
+    if (nu === 1 && nv === 1) { nuevas.push(fi); return; }
+    const g = [];
+    for (let i = 0; i <= nu; i++) { g.push([]); for (let j = 0; j <= nv; j++) {
+      const u = i / nu, v = j / nv;
+      if (i === 0 && j === 0) g[i].push(A); else if (i === nu && j === 0) g[i].push(B); else if (i === nu && j === nv) g[i].push(C); else if (i === 0 && j === nv) g[i].push(D);
+      else { M.v.push(lerp(lerp(M.v[A], M.v[B], u), lerp(M.v[D], M.v[C], u), v)); g[i].push(M.v.length - 1); } } }
+    // vértices nuevos en los cuatro bordes, para meterlos en las caras vecinas
+    const borde = (a, b, lista) => { const k = kA(a, b); if (!aristas.has(k)) aristas.set(k, a < b ? lista : lista.slice().reverse()); };
+    borde(A, B, g.slice(1, nu).map(c => c[0])); borde(D, C, g.slice(1, nu).map(c => c[nv])); borde(A, D, g[0].slice(1, nv)); borde(B, C, g[nu].slice(1, nv));
+    const base = {m: f.m, uv: f.uv, g: f.g}, extra = {}; ['s', 'esc', 'z'].forEach(k => { if (f[k] !== undefined) extra[k] = f[k]; });
+    let primera = true;
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const nf = {...cara([g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]], base.m, base.uv, base.g), ...extra};
+      if (primera) { M.f[fi] = nf; nuevas.push(fi); primera = false; } else { M.f.push(nf); nuevas.push(M.f.length - 1); }
+    }
+    hechas.add(fi);
+  });
+  // las caras de alrededor reciben los vértices nuevos de los bordes compartidos (así no quedan grietas)
+  const nuevasSet = new Set(nuevas);
+  M.f.forEach((f, fi) => { if (nuevasSet.has(fi)) return; const out = []; let cambia = false;
+    f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length], l = aristas.get(kA(a, b)); out.push(a); if (l && l.length) { cambia = true; out.push(...(a < b ? l : l.slice().reverse())); } });
+    if (cambia) f.i = out; });
+  return nuevas;
+}
+const tamCuad = () => Math.max(.05, +($('#dCuadTam') && $('#dCuadTam').value) || 1);
+const cuadAuto = () => !!($('#dCuad') && $('#dCuad').checked);
 function subdividir(fis) {
   const sel = new Set(fis), medios = new Map(), nuevas = [], resto = [];
   const medio = (a, b) => { const k = Math.min(a, b) + '_' + Math.max(a, b); if (!medios.has(k)) { M.v.push(M.v[a].map((x, j) => (x + M.v[b][j]) / 2)); medios.set(k, M.v.length - 1); } return medios.get(k); };
@@ -14459,7 +14494,8 @@ function cerrarDib() {
   const pts = dib.pts.slice(); dib.pts = [];
   op(() => {
     const idx = pts.map(q => { if (q.vi >= 0 && q.vi < M.v.length) return q.vi; const e = vertEn(q.p); return e >= 0 ? e : nuevoV(q.p); });
-    hacerCara(idx, cam.position, matAct); selV = idx;
+    const fi = hacerCara(idx, cam.position, matAct); selV = idx;
+    if (fi >= 0 && cuadAuto() && M.f[fi].i.length === 4) cuadricular([fi], tamCuad());
   });
 }
 function vistaPlano() {
@@ -16446,6 +16482,7 @@ const ops = {
     const a = selV[0], b = selV[1];
     op(() => { const n = dividir(a, b); if (n < 0) { aviso('Esos vértices no forman arista'); return false; } selV = [n]; });
   },
+  cuadricular() { const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona caras'); let n = 0; op(() => { const r = cuadricular(fis, tamCuad()); n = r.length; if (modo === 'f') selF = r; }); aviso(`Cuadriculado en cuadros de ${tamCuad()} m: ${n} caras`); },
   subdividir() { const fis = carasObjetivo(); if (!fis.length) return aviso('Selecciona caras'); op(() => { const nuevas = subdividir(fis); if (modo === 'f') selF = nuevas; else selDeCaras(nuevas); }); },
   girar(sentido = 1) {
     const idx = indicesSel(); if (!idx.length) return;
@@ -16596,7 +16633,7 @@ addEventListener('keydown', e => {
   }
   const mapa = {
     '1': () => setModo('v'), '2': () => setModo('f'), '3': () => setModo('d'), '4': () => setModo('p'), '5': () => setModo('b'), c: () => alternarCirculo(),
-    o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: ops.subdividir, b: ops.arco, ',': () => pasarCamara(-1), '.': () => pasarCamara(1), j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
+    o: () => { $('#aristas').checked = !$('#aristas').checked; pedir(); }, h: ocultarCapasSel, g: ops.mover, f: ops.cara, e: ops.extruir, m: ops.unir, i: () => e.shiftKey ? ops.haciaMi() : ops.invertir(), p: ops.pintar, v: ops.vcolor, u: () => e.shiftKey ? ops.cuadricular() : ops.subdividir(), b: ops.arco, ',': () => pasarCamara(-1), '.': () => pasarCamara(1), j: ops.dividir, l: () => ops.pieza(false), k: ops.espejo,
     r: () => ops.girar(e.shiftKey ? -1 : 1), '[': () => modo === 'p' ? tamPincel(1 / 1.25) : ops.chico(), ']': () => modo === 'p' ? tamPincel(1.25) : ops.grande(),
     delete: ops.borrar, backspace: ops.borrar, ' ': centrar,
     escape: () => { luzFoco = false; selV = []; selF = []; selE = []; refrescarUV(); pedir(); },
@@ -17749,7 +17786,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.44.1';
+const VERSION = '1.45.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -17881,7 +17918,7 @@ $('#bNuevo').onclick = () => {
   M.v = []; M.f = []; M.marcas = []; M.mats = MATS_INI(); M.luz = JSON.parse(JSON.stringify(LUZD));
   M.grupos = [{name: 'General', visible: true, bloqueado: false, exportar: true, colision: true}]; if (M.mar) M.mar = {...M.mar, on: false};
   matAct = 0; grupoAct = 0; selV = []; selF = []; selE = []; hJSON = null; hGLB = null;
-  addPlano(new V3(), 16, 16, 0); confirmar(antes);
+  addPlano(new V3(), 16, 16, 0); if (cuadAuto()) cuadricular([M.f.length - 1], tamCuad()); confirmar(antes);
   if (hist.length) hist[hist.length - 1].ex = {a: ex0, d: extrasDe()};
   aplicarAjustes(); reconstruir(); aviso('Proyecto nuevo (Ctrl+Z recupera el anterior entero)');
 };

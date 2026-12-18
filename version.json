@@ -1,7 +1,7 @@
 {
-  "version": "1.44.1",
+  "version": "1.45.0",
   "archivo": "Vertimapa.html",
-  "sha256": "af98a5125b020bb312d7dc7b158884cfa84bbcea014278829bb25ee54d0761ec",
+  "sha256": "beee2ba47fab12389224990ec385e54c223f464820e75d74253952338aa82058",
   "electron_min": "33.2.1",
-  "notas": "Nuevo empieza de cero de verdad: también borra luces, materiales, capas, marcadores y agua (Ctrl+Z lo recupera todo)."
+  "notas": "Paneles en cuadros: lo que dibujas (y el suelo de Nuevo) sale partido en cuadros de 1 m (ajustable) para la luz y los vertex colors. Botón Cuadricular (Mayús+U) para caras ya hechas, sin grietas con las vecinas."
 }
