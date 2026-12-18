@@ -1,7 +1,7 @@
 {
-  "version": "1.49.0",
+  "version": "1.50.0",
   "archivo": "Vertimapa.html",
-  "sha256": "cda72161f9383be23d56b555dc49f3e870aac19c89c69fe8003e09eb0aa15993",
+  "sha256": "3ac125f0f9182656ce5d96b482d154a0641254050e4dfdffef47198a4a5ffb2a",
   "electron_min": "33.2.1",
-  "notas": "Nuevo botón Cielo: skybox de noche nublada cerrada, noche con luna, tormenta o día gris, con niebla de distancia (inicio, fin y color) y luz del cielo que oscurece el mapa y el personaje. Se guarda con el proyecto y se ve en Probar."
+  "notas": "Carretera con daños: bordes rotos (mordidos y con trozos que faltan), baches hundidos y oscuros, grietas y parches de asfalto, con su variante aleatoria."
 }
