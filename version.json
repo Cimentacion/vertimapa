@@ -1,7 +1,7 @@
 {
-  "version": "1.47.3",
+  "version": "1.48.0",
   "archivo": "Vertimapa.html",
-  "sha256": "cecf83e7705da650c13d147f3c357f5e5a888f2362ab49b8826bd649042343a3",
+  "sha256": "5bbe48efa76d6aba75d19f2dc10e0cc5ac4448f98b731ecf964db002463d9806",
   "electron_min": "33.2.1",
-  "notas": "Arreglado: al generar luces con \"Detalle\", las caras con UV fija (carteles, troncos, escaparates) se partían y perdían la textura. Ahora la UV y las normales se parten con la cara."
+  "notas": "Nueva herramienta Carretera: por un recorrido de puntos, con carriles, líneas pintadas (discontinua, continua, doble, bordes), arcén, acera con bordillo, curvas suaves, cuadros de 1/0.5/0.25 m y vertex colors (roderas y suciedad). Editable con \"Editar objeto\"."
 }
