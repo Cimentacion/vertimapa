@@ -1,7 +1,7 @@
 {
-  "version": "1.51.0",
+  "version": "1.51.1",
   "archivo": "Vertimapa.html",
-  "sha256": "336283885a2a2dfac9e733c76e1c3e8606c21f6a1d14115e72e9303405f97bc7",
+  "sha256": "5e167df8af43d7d24b5b6987558943e5403568505b656b0a19a8dd1d2d90fe64",
   "electron_min": "33.2.1",
-  "notas": "Cielo: suciedad por shader sobre todo el mapa (manchas y grano en el suelo, chorreones en paredes) y charcos que reflejan el color del cielo, con tamaño de manchas regulable."
+  "notas": "Carretera: opción \"Manchas no uniformes\" en los vertex colors (zonas gastadas, aceite, humedad, parches y grano) con tamaño regulable."
 }
