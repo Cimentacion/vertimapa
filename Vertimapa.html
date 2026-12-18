@@ -64,6 +64,8 @@ nav{overflow-x:hidden}
 #panelHerr.ver{display:block}#panelHerr h3{margin:0 0 8px;font-size:14px}#panelHerr .fila{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}#panelHerr input[type=number]{width:70px}#panelHerr select{max-width:140px}#panelHerr .nota{margin:6px 0;opacity:.75;font-size:12px}#panelHerr .botones{display:flex;gap:6px;margin-top:8px}#panelHerr .botones button{flex:1}
 #panelRed{position:absolute;right:10px;top:10px;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none;font-size:13px;box-shadow:0 6px 24px #0008;z-index:5}
 #panelRed.ver{display:block}
+#panelCielo{position:absolute;right:10px;top:10px;width:260px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:none;font-size:13px;box-shadow:0 6px 24px #0008;z-index:6}
+#panelCielo.ver{display:block}
 #panelRed h3{margin:0 0 8px;font-size:14px}
 #panelRed .fila{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
 #panelRed input[type=number]{width:70px}
@@ -146,6 +148,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button id="bLimpia" title="Vista limpia: quita líneas, puntos y rejilla para ver cómo queda (mantén Alt para verla un momento)">Vista limpia <kbd>Alt</kbd></button>
   <button id="b1p" title="Caminar en primera persona por el mapa (F5, o V dentro de Probar). Esc para salir">1ª persona</button>
   <button id="bProbar" title="Probar como en el juego: mueves el personaje y la vista salta entre tus cámaras fijas (tecla º, a la izquierda del 1)">▶ Probar <kbd>º</kbd></button>
+  <button id="bCielo" title="Cielo (skybox) y niebla de distancia: noches nubladas cerradas, con luna, tormenta o día gris">Cielo</button>
   <button id="bPersonaje" title="Pone el personaje del survival horror (1,8 m) para ver las proporciones. Arrástralo para moverlo; R lo gira mientras lo arrastras">Personaje</button>
   <span class="esp"></span>
   <span id="auto"><i></i><span id="autoTxt">Autoguardado activo</span></span>
@@ -230,6 +233,18 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <div id="pip"><div id="pipBar"><button id="pipAnt" title="Cámara anterior (,)">◀</button><select id="pipSel" title="Cámara que se ve en el recuadro"></select><button id="pipSig" title="Cámara siguiente (.)">▶</button><button id="pipVer" title="Ver desde esta cámara en la vista grande">Ver</button><button id="pipAqui" title="Mover esta cámara a donde estás mirando ahora">Aquí</button><button id="pipBorrar" title="Borrar esta cámara">🗑</button><button id="pipTam" title="Recuadro grande o pequeño">⤢</button><button id="pipX" title="Cerrar el recuadro (se vuelve a abrir desde el botón Cámara)">×</button></div><div id="pipCaja"></div></div>
   <div id="panelHerr"></div>
   <div id="elegirTex"><div class="et-cab"><b id="etTit">Elegir textura</b><input id="etBusca" type="search" placeholder="Buscar…"><button id="etX">×</button></div><div id="etGrid"></div><div class="et-pie"><button id="etArchivo">Desde archivo…</button><button id="etQuitar">Quitar</button></div></div>
+  <div id="panelCielo">
+    <h3>Cielo y niebla</h3>
+    <div class="fila">Cielo <select id="cTipo"><option value="no">Sin cielo</option><option value="nublada">Noche nublada cerrada</option><option value="luna">Noche nublada con luna</option><option value="tormenta">Noche de tormenta</option><option value="gris">Día gris nublado</option></select></div>
+    <div class="fila" title="Vista previa: multiplica los colores del mapa por la luz del cielo (de noche todo más oscuro y azulado). No cambia tus vertex colors">Oscurecer con la luz del cielo <input id="cOsc" type="checkbox" checked></div>
+    <div class="fila">Luz del cielo (×) <input id="cAmb" type="number" step=".1" min="0" max="3" value="1"></div>
+    <div class="fila">Niebla de distancia <input id="cNiebla" type="checkbox" checked></div>
+    <div class="fila" title="Hasta esta distancia no hay niebla">Empieza a (m) <input id="cIni" type="number" step="5" min="0" value="15"></div>
+    <div class="fila" title="A esta distancia ya no se ve nada: solo el color de la niebla">Lo tapa todo a (m) <input id="cFin" type="number" step="5" min="1" value="70"></div>
+    <div class="fila">Color de la niebla <input id="cCol" type="color" value="#23272e"></div>
+    <button id="cAuto" title="Pone el color de la niebla igual que el horizonte del cielo">Color del cielo</button> <button id="cCerrar">Cerrar</button>
+    <p class="nota">Se guarda con el proyecto y se ve también en Probar. En Godot el cielo y la niebla se ponen en el WorldEnvironment (te sirve el mismo color y distancias).</p>
+  </div>
   <div id="panelRed">
     <h3 id="redTitulo">Arco</h3>
     <div class="fila">Tipo <select id="redTipo"><option value="arco">Arco</option><option value="columna">Columna</option></select></div>
@@ -13359,6 +13374,7 @@ function migrar(o) {
   o.grupos = (o.grupos && o.grupos.length ? o.grupos : [GRUPO('General')]).map(g => ({...GRUPO('Capa'), ...g}));
   o.f.forEach(f => { f.g = (f.g >= 0 && f.g < o.grupos.length) ? f.g : 0; });
   o.marcas = o.marcas || [];
+  o.cielo = o.cielo && typeof o.cielo === 'object' ? o.cielo : {tipo: 'no', niebla: true, ini: 15, fin: 70, col: '#23272e'};
   o.objs = o.objs && typeof o.objs === 'object' ? o.objs : {};
   o.mar = {on: false, y: 0, ...(o.mar || {})};
   return o;
@@ -13623,7 +13639,7 @@ const VS = `attribute vec4 vc; attribute vec2 vw; varying vec2 vUv; varying vec4
 void main(){ vUv = uv; vC = vc; vW = vw; vN = normal; vec4 mv = modelViewMatrix * vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const FS = `uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tC; uniform sampler2D tD; uniform float hasA; uniform float hasB; uniform float hasC; uniform float hasD;
 uniform vec4 mB; uniform vec4 mC; uniform vec4 mD; uniform float sB; uniform float sC; uniform float sD; uniform sampler2D tMB; uniform sampler2D tMC; uniform sampler2D tMD; uniform vec3 col; uniform float luz; uniform float opac;
-uniform float corte; uniform float doble; uniform float niebla; uniform vec3 nCol; uniform float nDist;
+uniform float corte; uniform float doble; uniform float niebla; uniform vec3 nCol; uniform float nDist; uniform float nIni; uniform vec3 amb;
 varying vec2 vUv; varying vec4 vC; varying vec2 vW; varying vec3 vN; varying float vD;
 vec2 muv(vec2 uv, vec4 p) { float c = cos(p.z), s = sin(p.z); vec2 q = uv * p.y; return vec2(q.x * c - q.y * s, q.x * s + q.y * c); }
 float patron(vec2 q, float modo, float img, float sua) {
@@ -13654,7 +13670,8 @@ void main(){
     float raya = step(6.0, mod(gl_FragCoord.x + gl_FragCoord.y, 12.0));
     c = mix(c * 0.3, mix(vec3(0.55, 0.05, 0.08), vec3(0.85, 0.15, 0.2), raya), 0.6);
   }
-  if (niebla > 0.5) c = mix(c, nCol, smoothstep(nDist * 0.25, nDist, vD));
+  c *= amb;
+  if (niebla > 0.5) c = mix(c, nCol, smoothstep(nIni, nDist, vD));
   gl_FragColor = vec4(c, opac);
 }`;
 
@@ -13787,6 +13804,52 @@ function unifMascaras(s) {
   ['B', 'C', 'D'].forEach(c => { const m = masc(s, c); u['m' + c] = {value: new THREE.Vector4(+m.modo, +m.esc || 1, (+m.giro || 0) * Math.PI / 180, m.inv ? 1 : 0)}; u['s' + c] = {value: +m.sua || 0}; u['tM' + c] = {value: m.img && +m.modo === 7 ? textura(m.img) : blanco}; });
   return u;
 }
+// ---- cielo (skybox) y niebla de distancia, guardados en el proyecto
+const CIELOS = {
+  nublada: {cen: [11, 13, 18], hor: [38, 42, 50], nube: [62, 66, 78], calido: [78, 60, 50], niebla: '#23272e', amb: [.5, .53, .64]},
+  luna: {cen: [10, 13, 20], hor: [36, 42, 54], nube: [74, 82, 102], calido: [40, 44, 56], niebla: '#262c36', luna: true, amb: [.56, .62, .8]},
+  tormenta: {cen: [6, 7, 9], hor: [22, 25, 26], nube: [40, 44, 44], calido: [30, 34, 30], niebla: '#16191b', amb: [.34, .37, .38]},
+  gris: {cen: [124, 130, 138], hor: [176, 180, 186], nube: [196, 199, 203], calido: [170, 170, 172], niebla: '#aeb3b8', amb: [.86, .88, .92]},
+};
+const cieloOn = () => M.cielo && M.cielo.tipo && M.cielo.tipo !== 'no' && CIELOS[M.cielo.tipo];
+function unifNiebla() {
+  const c = cieloOn() ? M.cielo : null, on = c ? !!c.niebla : $('#vNiebla').checked;
+  return {niebla: {value: on ? 1 : 0}, nCol: {value: new THREE.Color(c ? c.col : $('#vNieblaCol').value)},
+    amb: {value: c && c.oscurecer !== false ? new V3(...CIELOS[c.tipo].amb).multiplyScalar(c.luzAmb ?? 1) : new V3(1, 1, 1)},
+    nDist: {value: c ? Math.max(1, +c.fin || 70) : (+$('#vNieblaDist').value || 40)}, nIni: {value: c ? Math.max(0, Math.min(+c.ini || 0, (+c.fin || 70) - .5)) : (+$('#vNieblaDist').value || 40) * .25}};
+}
+const cacheCielo = {};
+function texCielo(tipo) {
+  if (cacheCielo[tipo]) return cacheCielo[tipo];
+  const P = CIELOS[tipo], W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H);
+  // ruido de valor que da la vuelta en horizontal (sin costura detrás)
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, G = 64, tab = Array.from({length: G * G}, rnd);
+  const vn = (u, v, f) => { const X = u * f, Y = v * f, x0 = Math.floor(X), y0 = Math.floor(Y), tx = X - x0, ty = Y - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const g = (i, j) => tab[(((i % f) + f) % f) % G + ((j % G) + G) % G * G]; return (g(x0, y0) * (1 - sx) + g(x0 + 1, y0) * sx) * (1 - sy) + (g(x0, y0 + 1) * (1 - sx) + g(x0 + 1, y0 + 1) * sx) * sy; };
+  const fbm = (u, v) => { let a = 0, am = .5, f = 6; for (let o = 0; o < 5; o++) { a += vn(u, v * 2.2, f) * am; am *= .5; f *= 2; } return a; };
+  const mix = (a, b, t) => a.map((q, k) => q + (b[k] - q) * t), lu = [.11, .38];   // dónde está la luna (u, v)
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const u = i / W, v = j / H, alt = 1 - v * 2;   // 1 arriba, 0 horizonte, <0 bajo el horizonte
+    let c;
+    if (alt <= 0) c = P.hor.map(q => q * (1 + alt * .5));
+    else {
+      const h = Math.pow(alt, .55); c = mix(P.hor, P.cen, h);
+      const n = fbm(u, v), nube = Math.max(0, Math.min(1, (n - .42) * 3.4)), bajo = Math.pow(1 - alt, 3);
+      c = mix(c, mix(P.nube, P.calido, bajo * .7), nube * (.7 + .3 * (1 - h))); c = c.map(q => q * (1 - .25 * (1 - nube) * h));   // masas de nubes, con el reflejo cálido abajo
+      c = c.map(q => q * (.85 + .3 * fbm(u * 3 + .3, v * 3)));
+      if (P.luna) { const du = Math.min(Math.abs(u - lu[0]), 1 - Math.abs(u - lu[0])) * 2, dv = v - lu[1], d = Math.hypot(du, dv * 1.6), gl = Math.exp(-d * d * 30) * (1 - nube * .55) + Math.exp(-d * d * 400) * .8 * (1 - nube * .8);
+        c = c.map((q, k) => q + [120, 130, 150][k] * gl); }
+    }
+    const o = (j * W + i) * 4; im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = THREE.LinearFilter;
+  return cacheCielo[tipo] = t;
+}
+function fondoEscena() { const c = cieloOn(); return c ? texCielo(M.cielo.tipo) : new THREE.Color($('#vNiebla').checked ? $('#vNieblaCol').value : '#24272c'); }
+function cieloAPanel() { const c = M.cielo; $('#cTipo').value = c.tipo || 'no'; $('#cNiebla').checked = !!c.niebla; $('#cIni').value = c.ini; $('#cFin').value = c.fin; $('#cCol').value = c.col; $('#cOsc').checked = c.oscurecer !== false; $('#cAmb').value = c.luzAmb ?? 1; $('#bCielo').classList.toggle('on', !!cieloOn()); }
+function panelACielo() { const t = $('#cTipo').value, cambia = t !== M.cielo.tipo; M.cielo = {tipo: t, niebla: $('#cNiebla').checked, ini: +$('#cIni').value || 0, fin: +$('#cFin').value || 70, col: $('#cCol').value, oscurecer: $('#cOsc').checked, luzAmb: +$('#cAmb').value || 0};
+  if (cambia && CIELOS[t]) { M.cielo.col = CIELOS[t].niebla; $('#cCol').value = M.cielo.col; } $('#bCielo').classList.toggle('on', !!cieloOn()); reconstruir(); autoguardar(); }
 function matVista(s) {
   if (s.agua) return matAgua();
   const c = new THREE.Color(s.color), xr = $('#xray').checked;
@@ -13795,7 +13858,7 @@ function matVista(s) {
     uniforms: {tA: {value: s.tex ? textura(s.tex) : blanco}, tB: {value: s.tex2 ? textura(s.tex2) : blanco}, hasA: {value: s.tex ? 1 : 0}, hasB: {value: s.tex2 ? 1 : 0}, tC: {value: s.tex3 ? textura(s.tex3) : blanco}, tD: {value: s.tex4 ? textura(s.tex4) : blanco}, hasC: {value: s.tex3 ? 1 : 0}, hasD: {value: s.tex4 ? 1 : 0},
       ...unifMascaras(s),
       col: {value: new V3(c.r, c.g, c.b)}, luz: {value: $('#luzVista').checked ? 1 : 0}, opac: {value: xr ? .45 : 1}, corte: {value: s.alfa ? 1 : 0}, doble: {value: s.doble ? 1 : 0},
-      niebla: {value: $('#vNiebla').checked ? 1 : 0}, nCol: {value: new THREE.Color($('#vNieblaCol').value)}, nDist: {value: +$('#vNieblaDist').value || 40}},
+      ...unifNiebla()},
     transparent: xr || !!s.aditivo, depthWrite: !xr && !s.aditivo, blending: s.aditivo ? THREE.AdditiveBlending : THREE.NormalBlending
   });
 }
@@ -13863,7 +13926,7 @@ function reconstruir() {
   malla.geometry.dispose(); malla.geometry = g; triCara = tri;
   malla.material = M.mats.map(matVista); agua.hay = (M.mats.some(s => s.agua) && M.f.some(f => M.mats[f.m] && M.mats[f.m].agua)) || !!(M.mar && M.mar.on);
   ponerMar();
-  escena.background = new THREE.Color($('#vNiebla').checked ? $('#vNieblaCol').value : '#24272c');
+  escena.background = fondoEscena();
   pedir();
 }
 let sucio = true;
@@ -17797,8 +17860,12 @@ const sombraPj = (() => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshBasicMaterial({map: tx, transparent: true, opacity: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}));
   m.renderOrder = 2; m.visible = false; m.frustumCulled = false; return {m, ult: '', rc: new THREE.Raycaster()};
 })();
+function tintePj() {   // el personaje se oscurece con la luz del cielo, como el mapa
+  if (!pj.obj) return; const a = unifNiebla().amb.value, k = a.toArray().join(','); if (pj.obj.userData.tinte === k) return; pj.obj.userData.tinte = k;
+  pj.obj.traverse(n => { if (n.isMesh && n.userData.colBase) { n.material.color.copy(n.userData.colBase).multiply(new THREE.Color(a.x, a.y, a.z)); } }); sucio = true;
+}
 function ponerSombraPj() {
-  const S = sombraPj;
+  const S = sombraPj; tintePj();
   if (!pj.obj) { if (S.m.visible) { S.m.visible = false; sucio = true; } S.ult = ''; return; }
   if (!S.m.parent) escena.add(S.m);
   const p = pj.obj.position, objetivo = juego.on && juego.malla ? juego.malla : malla;
@@ -17843,7 +17910,7 @@ function ponerPersonaje(estado, alCargar) {
     o.traverse(n => {
       if (!n.isMesh) return;
       const m0 = n.material; if (m0.map) { m0.map.magFilter = THREE.NearestFilter; m0.map.minFilter = THREE.NearestFilter; m0.map.needsUpdate = true; }
-      n.material = new THREE.MeshBasicMaterial({map: m0.map || null, color: m0.map ? 0xffffff : m0.color, transparent: m0.transparent, alphaTest: m0.alphaTest || 0});
+      n.material = new THREE.MeshBasicMaterial({map: m0.map || null, color: m0.map ? 0xffffff : m0.color, transparent: m0.transparent, alphaTest: m0.alphaTest || 0}); n.userData.colBase = n.material.color.clone();
       n.frustumCulled = false;
     });
     // pose de reposo, quieta (la vista solo se dibuja cuando algo cambia)
@@ -17861,6 +17928,10 @@ function ponerPersonaje(estado, alCargar) {
   }, err => { pj.cargando = false; aviso('No se pudo cargar el personaje'); console.error(err); });
 }
 $('#bPersonaje').onclick = () => ponerPersonaje(null);
+$('#bCielo').onclick = () => { const pn = $('#panelCielo'); if (!pn.classList.contains('ver') && !cieloOn()) { $('#cTipo').value = 'nublada'; panelACielo(); } pn.classList.toggle('ver'); };
+['#cTipo', '#cNiebla', '#cIni', '#cFin', '#cCol', '#cOsc', '#cAmb'].forEach(id => $(id).addEventListener('input', panelACielo));
+$('#cAuto').onclick = () => { const t = CIELOS[$('#cTipo').value]; if (t) { $('#cCol').value = t.niebla; panelACielo(); } };
+$('#cCerrar').onclick = () => $('#panelCielo').classList.remove('ver');
 $('#bProbar').onclick = () => { entrarJuego(); $('#bProbar').blur(); };
 $('#b1p').onclick = () => { $('#b1p').blur(); if (juego.on) salirJuego(); entrarPaseo(); };
 $('#bLimpia').onclick = () => { limpia.fija = !limpia.fija; $('#bLimpia').classList.toggle('on', limpia.fija); $('#bLimpia').blur(); pedir(); };
@@ -18042,7 +18113,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.48.1';
+const VERSION = '1.49.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -18150,7 +18221,7 @@ async function leerArchivo(f, h) {
     const o = JSON.parse(txt);
     if (!Array.isArray(o.v) || !Array.isArray(o.f)) throw new Error('no es un proyecto de Vertimapa');
     hist.length = 0; fut.length = 0;
-    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar, giroRej: o.giroRej, objs: o.objs});
+    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar, giroRej: o.giroRej, objs: o.objs, cielo: o.cielo});
     hJSON = h; selV = []; selF = []; matAct = 0; reiniciarPlano(); aplicarAjustes(); reconstruir(); centrar(); autoguardar();
     const conHist = cargarHistorial(o.historial); guardarHistorialPronto();
     aviso('Abierto: ' + f.name + (conHist ? ` · ${hist.length} pasos para deshacer` : ''));
@@ -18183,7 +18254,7 @@ function extrasDe() { return JSON.stringify({mats: M.mats, luz: M.luz, grupos: M
 function ponerExtras(t) { const e = JSON.parse(t); M.mats = e.mats; M.luz = e.luz; M.grupos = e.grupos; if (e.mar !== undefined) M.mar = e.mar; if (e.mpt) M.mpt = e.mpt; matAct = Math.min(matAct, M.mats.length - 1); aplicarAjustes(); }
 $('#bAbrir').onclick = abrir; $('#bGuardar').onclick = guardarProyecto;
 $('#bGLB').onclick = () => exportarGLB(false); $('#bGLBcomo').onclick = () => exportarGLB(true);
-function aplicarAjustes() { marAPanel(); aplicarGiroRej(); $('#snap').value = M.snap; $('#mpt').value = M.mpt; grupoAct = Math.min(grupoAct, M.grupos.length - 1); ponerRejilla(); pintarLib(); luzAPanel(); pintarCapas(); pintarMarcas(); $('#planoOff').step = paso(); }
+function aplicarAjustes() { cieloAPanel(); marAPanel(); aplicarGiroRej(); $('#snap').value = M.snap; $('#mpt').value = M.mpt; grupoAct = Math.min(grupoAct, M.grupos.length - 1); ponerRejilla(); pintarLib(); luzAPanel(); pintarCapas(); pintarMarcas(); $('#planoOff').step = paso(); }
 let tToast = 0;
 function aviso(t) { const el = $('#toast'); el.textContent = t; el.classList.add('ver'); clearTimeout(tToast); tToast = setTimeout(() => el.classList.remove('ver'), 2400); }
 

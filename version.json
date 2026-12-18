@@ -1,7 +1,7 @@
 {
-  "version": "1.48.1",
+  "version": "1.49.0",
   "archivo": "Vertimapa.html",
-  "sha256": "bea08f7b9a9a3fbda8effd64dc78e33a28e1de180faa547c1aed42c5a8c02466",
+  "sha256": "cda72161f9383be23d56b555dc49f3e870aac19c89c69fe8003e09eb0aa15993",
   "electron_min": "33.2.1",
-  "notas": "Arreglado: la bionda del quitamiedos no se veía por detrás (caras giradas). Ahora los perfiles no convexos de las barandillas orientan bien sus caras."
+  "notas": "Nuevo botón Cielo: skybox de noche nublada cerrada, noche con luna, tormenta o día gris, con niebla de distancia (inicio, fin y color) y luz del cielo que oscurece el mapa y el personaje. Se guarda con el proyecto y se ve en Probar."
 }
