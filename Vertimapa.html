@@ -14388,10 +14388,12 @@ function anclaDib() {
 function ponerPlano(ax, p) { $('#plano').value = ax; if (p) $('#planoOff').value = +aRej(p)[ax].toFixed(4); $('#planoOff').step = paso(); botonesPlano(); dib.hover = hoverDib(raton.x, raton.y); pedir(); }
 // ---- plano automático: según lo que hay bajo el ratón o el vértice más cercano en pantalla
 let planoAuto = true;
+function reiniciarPlano() { planoAuto = true; $('#plano').value = 'y'; $('#planoOff').value = 0; dib.pts = []; botonesPlano(); }
 function botonesPlano() { const ax = $('#plano').value; $('#pAuto').classList.toggle('on', planoAuto); ['y', 'z', 'x'].forEach(a => $('#p' + a.toUpperCase()).classList.toggle('sel', a === ax)); }
-function ponerPlanoManual(ax) { planoAuto = false; ponerPlano(ax, anclaDib()); aviso('Plano ' + ax.toUpperCase() + ' fijo (Auto para volver a automático)'); }
+function ponerPlanoManual(ax) { planoAuto = false; const an = M.v.length ? anclaDib() : null; if (!an) $('#planoOff').value = 0; ponerPlano(ax, an); aviso('Plano ' + ax.toUpperCase() + ' fijo (Auto para volver a automático)'); }
 function planoDesdeRaton(x, y) {
   if (!planoAuto || pinta.on || dib.pts.length) return;
+  if (!M.f.length && !M.v.length) { if ($('#plano').value !== 'y' || +$('#planoOff').value !== 0) { $('#plano').value = 'y'; $('#planoOff').value = 0; botonesPlano(); } return; }   // sin nada: el suelo en 0
   let ax = null, off = 0;
   // sobre una cara recta: su mismo plano (para seguir pintando suelo o pared)
   const h = pickCara(x, y);
@@ -17786,7 +17788,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.45.0';
+const VERSION = '1.45.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -17895,7 +17897,7 @@ async function leerArchivo(f, h) {
     if (!Array.isArray(o.v) || !Array.isArray(o.f)) throw new Error('no es un proyecto de Vertimapa');
     hist.length = 0; fut.length = 0;
     M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar, giroRej: o.giroRej});
-    hJSON = h; selV = []; selF = []; matAct = 0; aplicarAjustes(); reconstruir(); centrar(); autoguardar();
+    hJSON = h; selV = []; selF = []; matAct = 0; reiniciarPlano(); aplicarAjustes(); reconstruir(); centrar(); autoguardar();
     const conHist = cargarHistorial(o.historial); guardarHistorialPronto();
     aviso('Abierto: ' + f.name + (conHist ? ` · ${hist.length} pasos para deshacer` : ''));
   } catch (err) { aviso('No se pudo abrir: ' + err.message); }
@@ -17917,7 +17919,7 @@ $('#bNuevo').onclick = () => {
   // empezar de cero de verdad: también luces, materiales, capas, marcadores y agua
   M.v = []; M.f = []; M.marcas = []; M.mats = MATS_INI(); M.luz = JSON.parse(JSON.stringify(LUZD));
   M.grupos = [{name: 'General', visible: true, bloqueado: false, exportar: true, colision: true}]; if (M.mar) M.mar = {...M.mar, on: false};
-  matAct = 0; grupoAct = 0; selV = []; selF = []; selE = []; hJSON = null; hGLB = null;
+  matAct = 0; grupoAct = 0; selV = []; selF = []; selE = []; hJSON = null; hGLB = null; reiniciarPlano();
   addPlano(new V3(), 16, 16, 0); if (cuadAuto()) cuadricular([M.f.length - 1], tamCuad()); confirmar(antes);
   if (hist.length) hist[hist.length - 1].ex = {a: ex0, d: extrasDe()};
   aplicarAjustes(); reconstruir(); aviso('Proyecto nuevo (Ctrl+Z recupera el anterior entero)');

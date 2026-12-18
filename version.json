@@ -1,7 +1,7 @@
 {
-  "version": "1.45.0",
+  "version": "1.45.1",
   "archivo": "Vertimapa.html",
-  "sha256": "beee2ba47fab12389224990ec385e54c223f464820e75d74253952338aa82058",
+  "sha256": "51ae4c0d815a22704b64ddd3215f3dc1c78d8dd9e210f9ef3b22220cc0533211",
   "electron_min": "33.2.1",
-  "notas": "Paneles en cuadros: lo que dibujas (y el suelo de Nuevo) sale partido en cuadros de 1 m (ajustable) para la luz y los vertex colors. Botón Cuadricular (Mayús+U) para caras ya hechas, sin grietas con las vecinas."
+  "notas": "El plano de dibujo ya no se queda a alturas viejas: con la escena vacía, al hacer Nuevo o al abrir un proyecto vuelve al suelo en 0."
 }
