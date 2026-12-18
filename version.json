@@ -1,7 +1,7 @@
 {
-  "version": "1.47.2",
+  "version": "1.47.3",
   "archivo": "Vertimapa.html",
-  "sha256": "29b2d372dfa21b6cfd1af03a0ca740b2a8e793b5fca94b698293df789eeef19a",
+  "sha256": "cecf83e7705da650c13d147f3c357f5e5a888f2362ab49b8826bd649042343a3",
   "electron_min": "33.2.1",
-  "notas": "El personaje tiene sombra de mancha en el suelo (estilo PS2), en el editor y al Probar; se pega a rampas y se aclara al caer."
+  "notas": "Arreglado: al generar luces con \"Detalle\", las caras con UV fija (carteles, troncos, escaparates) se partían y perdían la textura. Ahora la UV y las normales se parten con la cara."
 }

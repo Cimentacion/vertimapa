@@ -13976,6 +13976,10 @@ const canalCapa = c => ({B: 6, C: 10, D: 11})[c || $('#capaSel').value];
 function avisoCapa(c) { c = c || $('#capaSel').value; const s = M.mats[matAct]; const campo = {B: 'tex2', C: 'tex3', D: 'tex4'}[c]; if (s && !s[campo]) aviso('Ojo: el material "' + s.name + '" no tiene textura en la capa ' + c + ' (ponla en Texturas)'); }
 // Corta las caras fis con el plano horizontal Y = y. Las caras de al lado que compartan una arista cortada reciben el vértice nuevo (sin grietas).
 function cortarY(fis, y) { return cortarEje(fis, 1, y); }
+// datos por esquina de una cara (UV fija y normales): se parten e interpolan junto con la cara
+function esquinasDe(f) { const L = []; if (f.uv && f.uv.q && f.uv.q.length === f.i.length) L.push(f.uv.q); if (f.nr && f.nr.length === f.i.length) L.push(f.nr); return L; }
+function ponerEsquinas(f, E) { let j = 0; if (f.uv && f.uv.q && E.length > j) f.uv.q = E[j++]; if (f.nr && E.length > j) f.nr = E[j++]; }
+const mezclaEsq = (a, b, t) => a.map((x, k) => x + (b[k] - x) * t);
 function cortarEje(fis, e, y) {
   const eps = 1e-5, medios = new Map(), sel = new Set(fis), nuevas = [];
   const medio = (a, b) => { const k = Math.min(a, b) + '_' + Math.max(a, b); if (!medios.has(k)) { const A = M.v[a], B = M.v[b], t = (y - A[e]) / (B[e] - A[e]); M.v.push(A.map((x, j) => (x || 0) + ((B[j] || 0) - (x || 0)) * t)); M.v[M.v.length - 1][e] = y; medios.set(k, M.v.length - 1); } return medios.get(k); };
@@ -13984,17 +13988,22 @@ function cortarEje(fis, e, y) {
     const f = M.f[fi], ys = f.i.map(i => M.v[i][e] - y);
     if (ys.every(d => d >= -eps) || ys.every(d => d <= eps)) return;
     const arriba = [], abajo = [], n = f.i.length;
+    // lo que va por esquina (UV fija, normales) se parte con la cara, interpolado en los cortes
+    const pe = esquinasDe(f), arrE = pe.map(() => []), abaE = pe.map(() => []);
     for (let k = 0; k < n; k++) {
       const a = f.i[k], b = f.i[(k + 1) % n], da = ys[k], db = ys[(k + 1) % n];
-      if (da >= -eps) arriba.push(a); if (da <= eps) abajo.push(a);
-      if ((da > eps && db < -eps) || (da < -eps && db > eps)) { const m = medio(a, b); arriba.push(m); abajo.push(m); }
+      if (da >= -eps) { arriba.push(a); pe.forEach((L, j) => arrE[j].push(L[k])); } if (da <= eps) { abajo.push(a); pe.forEach((L, j) => abaE[j].push(L[k])); }
+      if ((da > eps && db < -eps) || (da < -eps && db > eps)) { const m = medio(a, b), t = da / (da - db); arriba.push(m); abajo.push(m); pe.forEach((L, j) => { const x = mezclaEsq(L[k], L[(k + 1) % n], t); arrE[j].push(x); abaE[j].push(x.slice()); }); }
     }
     if (new Set(arriba).size < 3 || new Set(abajo).size < 3) return;
-    cortadas.push([fi, arriba, abajo]);
+    cortadas.push([fi, arriba, abajo, arrE, abaE]);
   });
-  cortadas.forEach(([fi, arriba, abajo]) => { const f = M.f[fi], g = JSON.parse(JSON.stringify(f)); f.i = arriba; g.i = abajo; M.f.push(g); nuevas.push(M.f.length - 1); });
+  cortadas.forEach(([fi, arriba, abajo, arrE, abaE]) => { const f = M.f[fi], g = JSON.parse(JSON.stringify(f)); f.i = arriba; g.i = abajo; ponerEsquinas(f, arrE); ponerEsquinas(g, abaE); M.f.push(g); nuevas.push(M.f.length - 1); });
   const partidas = new Set(cortadas.map(c => c[0])), nuevasS = new Set(nuevas);
-  if (medios.size) M.f.forEach((f, fi) => { if (partidas.has(fi) || nuevasS.has(fi)) return; const g = []; f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; g.push(a); const key = Math.min(a, b) + '_' + Math.max(a, b); if (medios.has(key)) g.push(medios.get(key)); }); f.i = g; });
+  if (medios.size) M.f.forEach((f, fi) => { if (partidas.has(fi) || nuevasS.has(fi)) return; const pe = esquinasDe(f), nE = pe.map(() => []), g = [];
+    f.i.forEach((a, k) => { const b = f.i[(k + 1) % f.i.length]; g.push(a); pe.forEach((L, j) => nE[j].push(L[k])); const key = Math.min(a, b) + '_' + Math.max(a, b);
+      if (medios.has(key)) { g.push(medios.get(key)); const A = M.v[a][e], B = M.v[b][e], t = Math.abs(B - A) > 1e-9 ? (y - A) / (B - A) : .5; pe.forEach((L, j) => nE[j].push(mezclaEsq(L[k], L[(k + 1) % f.i.length], t))); } });
+    if (g.length !== f.i.length) { f.i = g; ponerEsquinas(f, nE); } });
   return fis.concat(nuevas);
 }
 // Si las caras seleccionadas son de una escalera, añade las de la misma zona (todas las huellas, todos los frentes...)
@@ -17917,7 +17926,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.47.2';
+const VERSION = '1.47.3';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
