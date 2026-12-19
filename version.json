@@ -1,7 +1,7 @@
 {
-  "version": "1.55.1",
+  "version": "1.56.0",
   "archivo": "Vertimapa.html",
-  "sha256": "f417334d08d9a2085b70bdd43079d19303ad067a06b13f4884920103d1c4c176",
+  "sha256": "52388e229589ef4dede50e85eb5567facc5960bf027b789816a7b6d0c6971313",
   "electron_min": "33.2.1",
-  "notas": "Muros: verja nueva (barrotes con volumen, lanzas con collarín, travesaños dobles, volutas, anillos y algo de óxido abajo) y chapa ondulada nueva (paneles de 1 m distintos con chorreones de óxido desde los remaches y barro abajo, sin mancha repetida)."
+  "notas": "Hueco en pared: 18 rellenos (puertas de madera, con cristales, tablones, granero, salida, blindada, oxidada, hospital, tienda, ascensor, tapiada, garaje; ventanas con persiana, contraventanas, tapiada, reja), puerta con arco, con arco rebajado y con montante, marco de madera/pintado/metal/piedra con cantos, vierteaguas en ventanas y vertex colors siempre (hoja, marco, derrame y pared alrededor)."
 }
