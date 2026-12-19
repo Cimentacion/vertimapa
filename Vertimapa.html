@@ -355,8 +355,8 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="botones"><button id="lAdd" title="Pone una luz encima de lo seleccionado">+ Luz en la selección</button><button id="lAddMira" title="Pone una luz donde apunta el centro de la vista, un poco separada de la superficie">+ Luz donde miro</button></div>
       <div class="botones" style="margin-top:4px"><button id="lAddFoco" title="Foco (caño de luz) en la posición de la cámara, apuntando hacia donde miras, como una linterna">+ Foco desde mi vista</button></div>
       <div class="botones" style="margin-top:4px"><button id="lGenTodas" title="Calcula la luz desde cero: parte del nivel oscuro y el tono de sombra de al lado, y pone encima todas las luces (las de contraluz restan), con sus sombras. Con algo seleccionado, solo a la selección">Generar luces</button><button id="lOscuro" title="Pone la luz de todos los vértices (o de la selección) a un nivel oscuro, para que solo se vea lo que alumbran las lámparas">Oscurecer todo a</button><input id="lBase" type="number" step="0.05" min="0" max="1" value="0.3" style="width:56px" title="Nivel de oscuridad (0 negro, 1 sin cambio)"><input id="lBaseCol" type="color" value="#8f9bb8" title="Tono de la sombra: la oscuridad tira hacia este color (gris = neutro)" style="width:36px;height:28px"></div>
-      <div class="fila" title="Al generar, divide las caras que caen dentro del radio de las luces en trozos de este tamaño, para que las sombras de columnas y objetos se dibujen en el suelo y las paredes. 0 = no dividir">Detalle de las sombras (m) <input id="lDetalle" type="number" step="0.25" min="0" value="0.5" style="width:64px"></div>
-      <div class="fila" title="Separa los vértices en las esquinas (donde dos caras forman más de 40°), para que una cara de espaldas a la luz quede oscura aunque la de al lado esté iluminada. Ojo: luego esas esquinas se mueven por separado">Esquinas duras (columnas, cajas) <input id="lDuras" type="checkbox" checked></div>
+      <div class="fila" title="0 = no toca tu malla: pinta solo los vértices que ya hay. Si pones un tamaño, al generar divide las caras que caen dentro del radio de las luces en trozos de ese tamaño (crea caras nuevas) para que las sombras salgan más finas">Dividir caras para sombras (m, 0 = no) <input id="lDetalle" type="number" step="0.25" min="0" value="0" style="width:64px"></div>
+      <div class="fila" title="Separa los vértices en las esquinas (donde dos caras forman más de 40°), para que una cara de espaldas a la luz quede oscura aunque la de al lado esté iluminada. Crea vértices nuevos en esas esquinas, y luego se mueven por separado. Apagado: no toca tu malla">Esquinas duras (separa vértices) <input id="lDuras" type="checkbox"></div>
       <p class="nota" style="margin:4px 0 0">Clic en una luz (en la vista o en la lista) para moverla con las flechas, o arrástrala por el punto (Mayús: arriba y abajo). Con ☾ la luz es de contraluz: oscurece en vez de iluminar.</p>
       <div class="botones" style="margin-top:10px"><button id="lHornear" class="on">Hornear luz</button><button id="lBorrar">Quitar luz</button></div>
       <p class="nota">La luz se guarda por vértice, como en PS2. Para sombras con detalle usa Subdividir (U) en suelos grandes. Se exporta a Godot dentro de los vertex colors.</p>
@@ -18184,7 +18184,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.51.1';
+const VERSION = '1.51.2';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

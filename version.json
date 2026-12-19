@@ -1,7 +1,7 @@
 {
-  "version": "1.51.1",
+  "version": "1.51.2",
   "archivo": "Vertimapa.html",
-  "sha256": "5e167df8af43d7d24b5b6987558943e5403568505b656b0a19a8dd1d2d90fe64",
+  "sha256": "933489bddd1a0f8dcb09d7f92f5e53aab7dc87a9308018d1f53c666a9fdaf237",
   "electron_min": "33.2.1",
-  "notas": "Carretera: opción \"Manchas no uniformes\" en los vertex colors (zonas gastadas, aceite, humedad, parches y grano) con tamaño regulable."
+  "notas": "Hornear luz ya no crea caras ni vértices por defecto: pinta los vértices que ya hay. Dividir caras para sombras y Esquinas duras quedan como opciones, apagadas."
 }
