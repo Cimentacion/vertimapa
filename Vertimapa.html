@@ -217,6 +217,8 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <button data-op="escalera" title="Escalera recta o curva, con su rampa invisible para Godot">Escalera</button>
   <button data-op="barandilla" title="Barandilla por un recorrido de puntos">Barandilla</button>
   <button data-op="tendido" title="Tendido eléctrico de papel entre postes">Tendido eléctrico</button>
+  <button data-op="pegatina" title="Pegatina (decal) sobre una cara: humedad, aceite, grietas, grafiti, sangre, pisadas, óxido, carteles">Pegatina</button>
+  <button data-op="sombraMancha" title="Sombra difuminada pegada al suelo bajo el objeto seleccionado, como en PS2">Sombra de mancha</button>
   <button data-op="carretera" title="Carretera por un recorrido: carriles, líneas pintadas, arcén, acera con bordillo y vertex colors">Carretera</button>
   <button data-op="rayos" title="Rayos de luz 2D desde una ventana (luz aditiva)">Rayos de luz</button>
   <button data-op="tuberia" title="Tubería por un recorrido de puntos">Tubería</button>
@@ -241,6 +243,8 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <div class="fila" title="Ruido y suciedad sobre todo el mapa (como un shader): manchas en el suelo, grano y chorreones en las paredes">Suciedad (0 a 1) <input id="cSuc" type="number" step=".1" min="0" max="1" value=".6"></div>
     <div class="fila" title="Tamaño de las manchas grandes de suciedad">Tamaño de las manchas (m) <input id="cSucT" type="number" step="1" min="1" value="6"></div>
     <div class="fila" title="Charcos en el suelo que reflejan el color del cielo">Charcos (0 a 1) <input id="cChar" type="number" step=".1" min="0" max="1" value=".3"></div>
+    <div class="fila" title="Montañas lejanas en un anillo 2D alrededor del mapa, un techo de nubes que se mueve y, con luna, la luna. Se exportan a Godot y siguen a la cámara">Capas: montañas, nubes y luna <input id="cCapas" type="checkbox"></div>
+    <div class="fila">Velocidad de las nubes <input id="cNubV" type="number" step=".5" min="0" value="1"></div>
     <div class="fila">Niebla de distancia <input id="cNiebla" type="checkbox" checked></div>
     <div class="fila" title="Hasta esta distancia no hay niebla">Empieza a (m) <input id="cIni" type="number" step="5" min="0" value="15"></div>
     <div class="fila" title="A esta distancia ya no se ve nada: solo el color de la niebla">Lo tapa todo a (m) <input id="cFin" type="number" step="5" min="1" value="70"></div>
@@ -302,6 +306,10 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="fila">Recorte alfa (rejas, plantas) <input id="mAlfa" type="checkbox"></div>
       <div class="fila">Doble cara <input id="mDoble" type="checkbox"></div>
       <div class="fila" title="Suma luz en vez de tapar: para rayos de luz 2D, halos de farolas, brillos. Lo negro no se ve. En Godot queda como material aditivo sin sombreado.">Luz aditiva (rayos, halos) <input id="mAdit" type="checkbox"></div>
+      <div class="fila" title="Usa el alfa de la textura como transparencia suave (no recorte): para sombras de mancha, pegatinas, manchas y cristales sucios">Semitransparente (sombras, pegatinas) <input id="mTransp" type="checkbox"></div>
+      <div class="fila" title="Reflejo: la escena se ve dada la vuelta en estas caras (suelo mojado, charco, mármol, espejo de suelo), como en PS2. Brillo: refleja el cielo (cromados, coches, cristales). El número es la fuerza">Efecto <select id="mEfecto"><option value="">Ninguno</option><option value="reflejo">Reflejo (suelo mojado)</option><option value="brillo">Brillo (cromado)</option></select><input id="mEfF" type="number" step="0.1" min="0" max="1" value="0.5" style="width:50px"></div>
+      <div class="fila" title="Anima el color de estas caras: fluorescente roto, rótulo que se enciende y apaga, lámpara que respira o brillo de agua. El número es la velocidad. Se exporta a Godot">Animación <select id="mAnim"><option value="0">No</option><option value="1">Parpadeo (fluorescente roto)</option><option value="2">Encender y apagar</option><option value="3">Pulso suave</option><option value="4">Brillo que se mueve (agua)</option></select><input id="mAnimV" type="number" step="0.1" min="0.1" value="1" style="width:50px"></div>
+      <div class="fila" title="Qué suena al pisar estas caras. Con la colisión por tipo de suelo, en Godot cada tipo es un cuerpo con el meta 'paso' y el grupo paso_TIPO">Pasos <select id="mPaso"><option value="">General</option><option value="asfalto">Asfalto</option><option value="grava">Grava</option><option value="tierra">Tierra</option><option value="hierba">Hierba</option><option value="madera">Madera</option><option value="metal">Metal</option><option value="baldosa">Baldosa</option><option value="agua">Agua</option><option value="moqueta">Moqueta</option><option value="nieve">Nieve</option></select></div>
       <div class="fila" title="Pinta estas caras con el shader de agua del survival horror (agua_ps2), con sus colores, ondas, espuma en los bordes y transparencia según la profundidad. Solo es la vista previa: en Godot el agua la pone el sistema de inundación">Agua del juego (vista previa) <input id="mAgua" type="checkbox"></div>
       <div class="fila" style="margin-bottom:6px" title="Un plano de agua sin fin a la altura que digas, con el agua animada del juego. Es solo para ver: no se exporta (en Godot el agua la pone el sistema de inundación)"><label style="display:flex;align-items:center;gap:6px"><input id="marOn" type="checkbox"> Agua infinita a</label><span><input id="marY" type="number" step="0.25" value="0" style="width:64px"> m</span></div>
       <div class="botones"><button id="mAguaNueva" title="Material ya preparado con el agua animada del survival horror. Si tienes caras seleccionadas, se la pone">+ Agua del juego</button><button id="mNuevo">+ Color liso</button><button id="mBorrar">Borrar material</button></div>
@@ -350,6 +358,10 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
       <div class="fila">Color ambiente <input id="lAmbCol" type="color" value="#8a9bc4"></div>
       <div class="fila">Sombras <input id="lSombras" type="checkbox" checked></div>
       <div class="fila">Oclusión en rincones (AO) <input id="lAO" type="checkbox" checked></div>
+      <h3 style="margin-top:12px">Halos de luz (destellos de PS2)</h3>
+      <div id="halos"></div>
+      <div class="botones"><button id="hSel" title="Pone un halo en el centro de lo seleccionado (una bombilla, un faro, una ventana)">+ Halo en la selección</button><button id="hLuces" title="Pone un halo en cada luz puntual que aún no tenga, con su color">Halos en las luces</button></div>
+      <p class="nota">Miran siempre a la cámara, suman luz y se apagan poco a poco si algo se pone delante. En Godot salen como halos con ese mismo comportamiento.</p>
       <h3 style="margin-top:12px">Luces puntuales (lámparas, antorchas, farolas)</h3>
       <div id="luces"></div>
       <div class="botones"><button id="lAdd" title="Pone una luz encima de lo seleccionado">+ Luz en la selección</button><button id="lAddMira" title="Pone una luz donde apunta el centro de la vista, un poco separada de la superficie">+ Luz donde miro</button></div>
@@ -378,6 +390,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <section>
       <h3>Vista PS2</h3>
       <div class="fila">Baja resolución <input id="vPS2" type="checkbox"></div>
+      <div class="fila" title="Imita la imagen de una PS2 de verdad: 448 líneas escaladas sin suavizar, color de 15 bits con tramado 4x4 y vértices que tiemblan porque se redondean al píxel">PS2 real (448 líneas, tramado, temblor) <input id="vPS2r" type="checkbox"></div>
       <div class="fila">Niebla <input id="vNiebla" type="checkbox"></div>
       <div class="fila">Color de niebla <input id="vNieblaCol" type="color" value="#3a4250"></div>
       <div class="fila">Distancia de niebla <input id="vNieblaDist" type="number" step="5" value="40"></div>
@@ -395,7 +408,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     </section>
     <section>
       <h3>Marcadores para Godot</h3>
-      <div class="botones"><button id="kSpawn">+ Inicio del jugador</button><button id="kCam">+ Cámara fija (vista actual)</button><button id="kPunto">+ Punto</button></div>
+      <div class="botones"><button id="kSpawn">+ Inicio del jugador</button><button id="kCam">+ Cámara fija (vista actual)</button><button id="kPunto">+ Punto</button><button id="kSala" title="Caja de una habitación: lo que cae dentro solo se dibuja en Godot cuando estás en ella o en una vecina (unidas por una puerta). Si hay selección, la caja la abarca">+ Sala</button><button id="kPuerta" title="Caja de una puerta o paso que une dos salas. Si hay selección, la caja la abarca">+ Puerta</button></div>
       <div id="marcas" style="margin-top:8px"></div>
       <p class="nota">Al importar, el script los convierte en nodos: <b>Inicio</b> → Marker3D (grupo vm_spawn), <b>Cámara</b> → zona (Area3D con tu zona_camara.gd si existe) con su Camera3D dentro, <b>Punto</b> → Marker3D.</p>
     </section>
@@ -432,6 +445,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <section>
       <h3>Exportar a Godot</h3>
       <div class="fila">Colisión automática <input id="col" type="checkbox" checked></div>
+      <div class="fila" title="En vez de la malla visible entera, exporta una colisión aparte, sin hojas, pegatinas ni cristales, partida por el tipo de suelo de cada material (Pasos). En Godot cada parte es un StaticBody3D con meta 'paso' y grupo paso_TIPO">Colisión simple por tipo de suelo <input id="colPasos" type="checkbox"></div>
       <div class="botones"><button id="bScript">Guardar script de Godot</button></div>
       <p class="nota">Pon <b>vertimapa_import.gd</b> en tu proyecto y, una sola vez, ponlo en el .glb (pestaña Importar → Import Script → Reimportar).</p>
     </section>
@@ -13096,6 +13110,15 @@ extends EditorScenePostImport
 ## - Materiales de luz aditiva (VMADD_*): rayos 2D y halos, aditivos y sin sombreado.
 ## - Marcadores: VMSPAWN_* -> Marker3D (grupo vm_spawn), VMPUNTO_* -> Marker3D,
 ##   VMCAM_* + VMZONA_* -> Area3D (con res://scripts/zona_camara.gd si existe) con su Camera3D "Camara".
+## - Etiquetas de material: __T semitransparente (sombras de mancha, pegatinas), __R reflejo (suelo mojado:
+##   activa SSR en el WorldEnvironment), __B brillo (cromado), __A animación de color (parpadeo, encender,
+##   pulso, brillo de agua), __P tipo de pasos (meta "paso" del material).
+## - VMHALO_* -> halos que miran a cámara, suman luz y se apagan si algo los tapa (con colisión).
+## - VMCIELO_* -> montañas lejanas, nubes que se mueven y luna, que siguen a la cámara.
+## - VMLOD_* -> árbol con L0 (entero), L1 (simple) e L2 (impostor 2D) por distancia (visibility range).
+## - VMSALA_* / VMPUERTA_* -> nodo "Salas": solo se ve la sala donde está el jugador (grupo "jugador",
+##   o la cámara si no hay) y las que conecta una puerta. Fuera de toda sala se ve todo.
+## - VMCOL_<tipo> -> StaticBody3D "Colision_<tipo>" con meta "paso" y grupo "paso_<tipo>" (para el sonido de pasos).
 ## Uso: selecciona el .glb > pestaña Importar > Import Script > este archivo > Reimportar.
 
 const SHADER_CODE := """
@@ -13159,6 +13182,128 @@ void fragment() {
 	ROUGHNESS = 1.0;
 }
 """
+const ANIM_CODE := """
+shader_type spatial;
+render_mode cull_back, diffuse_lambert, specular_disabled;
+uniform sampler2D tex : source_color, hint_default_white, filter_nearest_mipmap, repeat_enable;
+uniform vec4 tinte : source_color = vec4(1.0);
+uniform float tipo = 1.0;
+uniform float vel = 1.0;
+varying vec3 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+float h21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+void fragment() {
+	float tt = TIME * vel;
+	float f = 1.0;
+	if (tipo < 1.5) {
+		float q = h21(vec2(floor(tt * 14.0), 3.1));
+		float r = h21(vec2(floor(tt * 2.3), 7.7));
+		f = r > 0.75 ? (q > 0.45 ? 1.0 : 0.18) : 1.0;
+	} else if (tipo < 2.5) {
+		f = step(0.5, fract(tt * 0.5)) * 0.85 + 0.15;
+	} else if (tipo < 3.5) {
+		f = 0.6 + 0.4 * sin(tt * 3.0);
+	} else {
+		f = 1.0 + 0.35 * sin(wp.x * 1.7 + wp.z * 1.3 + tt * 2.0) * sin(wp.x * 0.6 - wp.z * 1.9 - tt * 1.3);
+	}
+	vec3 c = texture(tex, UV).rgb * tinte.rgb * COLOR.rgb;
+	ALBEDO = c * f;
+	if (tipo < 3.5) { EMISSION = c * f * 0.6; }
+	ROUGHNESS = 1.0;
+}
+"""
+const NUBES_CODE := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
+uniform sampler2D tex : source_color, filter_nearest, repeat_enable;
+uniform vec4 col : source_color = vec4(0.25, 0.27, 0.3, 1.0);
+uniform float vel = 1.0;
+varying float vr;
+void vertex() {
+	vr = length(VERTEX.xy) / 1200.0;
+}
+void fragment() {
+	vec4 a = texture(tex, UV * 6.0 + vec2(TIME * 0.004 * vel, TIME * 0.0015 * vel));
+	vec4 b = texture(tex, UV * 11.0 - vec2(TIME * 0.006 * vel, 0.0));
+	ALBEDO = col.rgb * (0.8 + 0.3 * a.r);
+	ALPHA = max(a.a, b.a * 0.6) * (1.0 - smoothstep(0.35, 1.0, vr)) * 0.85;
+}
+"""
+const HALO_CODE := """extends MeshInstance3D
+## Halo de PS2: suma luz, mira a la cámara y se apaga poco a poco si algo se pone delante.
+@export var color_halo := Color(1.0, 0.85, 0.6)
+@export var intensidad := 1.0
+var _vis := 1.0
+func _process(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var objetivo := 1.0
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, global_position)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if not r.is_empty() and cam.global_position.distance_to(r.position) < cam.global_position.distance_to(global_position) - 0.35:
+		objetivo = 0.0
+	_vis = lerpf(_vis, objetivo, clampf(delta * 8.0, 0.0, 1.0))
+	var m := material_override as StandardMaterial3D
+	if m:
+		m.albedo_color = Color(color_halo.r, color_halo.g, color_halo.b, 1.0) * (intensidad * _vis)
+"""
+const CIELO_CODE := """extends Node3D
+## Capas del cielo de Vertimapa: siguen a la cámara para estar siempre en el horizonte.
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		global_position = cam.global_position
+"""
+const SALAS_CODE := """extends Node3D
+## Salas de Vertimapa: dibuja solo la sala donde está el jugador (grupo "jugador", o la cámara) y sus vecinas.
+@export var salas := {}
+@export var vecinos := {}
+@export var mallas := {}
+var _actual := "-"
+var _nodos := {}
+func _ready() -> void:
+	for n in mallas:
+		var lista: Array = []
+		for nombre in mallas[n]:
+			var nodo := get_parent().find_child(nombre, true, false)
+			if nodo:
+				lista.append(nodo)
+		_nodos[n] = lista
+func _process(_delta: float) -> void:
+	var pos := Vector3.ZERO
+	var jug := get_tree().get_first_node_in_group("jugador")
+	if jug is Node3D:
+		pos = (jug as Node3D).global_position
+	else:
+		var cam := get_viewport().get_camera_3d()
+		if cam == null:
+			return
+		pos = cam.global_position
+	var lp := to_local(pos)
+	var donde := ""
+	for n in salas:
+		if (salas[n] as AABB).has_point(lp):
+			donde = n
+			break
+	if donde == _actual:
+		return
+	_actual = donde
+	var ver := {}
+	if donde != "":
+		ver[donde] = true
+		for v in vecinos.get(donde, []):
+			ver[v] = true
+	for n in _nodos:
+		for nodo in _nodos[n]:
+			nodo.visible = donde == "" or ver.has(n)
+"""
 const SCRIPT_ZONA := "res://scripts/zona_camara.gd"
 
 var _shader: Shader
@@ -13173,6 +13318,7 @@ func _post_import(scene: Node) -> Object:
 		n.free()
 	_arreglar(scene, texturas_b)
 	_marcadores(scene)
+	_retro(scene)
 	return scene
 
 
@@ -13241,6 +13387,52 @@ func _arreglar(n: Node, texturas_b: Dictionary) -> void:
 				bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 				bm.roughness = 1.0
 				bm.metallic_specular = 0.0
+				var trozos := nombre.split("__")
+				for k in range(1, trozos.size()):
+					var tg: String = trozos[k]
+					if tg.begins_with("T"):
+						bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+						bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+						bm.render_priority = 1
+					elif tg.begins_with("R"):
+						bm.roughness = 0.05
+						bm.metallic_specular = 1.0
+						bm.metallic = 0.15 * float(tg.substr(1)) / 100.0
+					elif tg.begins_with("B"):
+						bm.metallic = float(tg.substr(1)) / 100.0
+						bm.roughness = 0.2
+						bm.metallic_specular = 1.0
+					elif tg.begins_with("P"):
+						bm.set_meta("paso", tg.substr(1))
+				if nombre.begins_with("VMCIELOMAT_"):
+					bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+					bm.set("disable_fog", true)
+					bm.vertex_color_use_as_albedo = false
+					if nombre.ends_with("nubes"):
+						var sn := Shader.new()
+						sn.code = NUBES_CODE
+						var smn := ShaderMaterial.new()
+						smn.shader = sn
+						smn.set_shader_parameter("tex", bm.albedo_texture)
+						smn.set_shader_parameter("col", bm.albedo_color)
+						mesh.surface_set_material(i, smn)
+						continue
+				for k in range(1, trozos.size()):
+					var tg: String = trozos[k]
+					if tg.begins_with("A"):
+						var pa := tg.substr(1).split("x")
+						var sa := Shader.new()
+						sa.code = ANIM_CODE
+						var sma := ShaderMaterial.new()
+						sma.resource_name = nombre
+						sma.shader = sa
+						sma.set_shader_parameter("tex", bm.albedo_texture)
+						sma.set_shader_parameter("tinte", bm.albedo_color)
+						sma.set_shader_parameter("tipo", float(pa[0]))
+						sma.set_shader_parameter("vel", float(pa[1]) / 100.0 if pa.size() > 1 else 1.0)
+						mesh.surface_set_material(i, sma)
 				if nombre.begins_with("VMADD_"):
 					# luz aditiva (rayos 2D, halos): suma, sin sombreado, sin escribir profundidad y por las dos caras
 					bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -13324,8 +13516,139 @@ func _marcadores(scene: Node) -> void:
 			_poseer(zona, scene)
 			padre.remove_child(n)
 			n.free()
-</script>
 
+
+
+func _script(codigo: String) -> GDScript:
+	var gs := GDScript.new()
+	gs.source_code = codigo
+	gs.reload()
+	return gs
+
+
+func _retro(scene: Node) -> void:
+	var nodos: Array[Node] = []
+	_todos(scene, nodos)
+	var salas := {}
+	var puertas: Array[AABB] = []
+	var mallas := {}
+	for n in nodos:
+		if not is_instance_valid(n):
+			continue
+		var nom := String(n.name)
+		if nom.begins_with("VMLOD_") and n is Node3D:
+			var p := nom.split("_")
+			var d1 := float(p[2]) if p.size() > 2 else 20.0
+			var d2 := float(p[3]) if p.size() > 3 else 45.0
+			for c in n.get_children():
+				if c is GeometryInstance3D:
+					var gi := c as GeometryInstance3D
+					if String(c.name) == "L0":
+						gi.visibility_range_end = d1
+						gi.visibility_range_end_margin = 1.0
+					elif String(c.name) == "L1":
+						gi.visibility_range_begin = d1
+						gi.visibility_range_begin_margin = 1.0
+						gi.visibility_range_end = d2
+						gi.visibility_range_end_margin = 2.0
+					elif String(c.name) == "L2":
+						gi.visibility_range_begin = d2
+						gi.visibility_range_begin_margin = 2.0
+						gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.name = "Arbol_LOD_" + (p[1] if p.size() > 1 else "0")
+		elif nom.begins_with("VMHALO_") and n is Node3D:
+			# VMHALO_<k>_<color>_<tamaño*100>_<intensidad*100>
+			var p := nom.split("_")
+			var mi := MeshInstance3D.new()
+			mi.name = "Halo" + p[1]
+			var q := QuadMesh.new()
+			var tam := float(p[3]) / 100.0 if p.size() > 3 else 1.5
+			q.size = Vector2(tam, tam)
+			mi.mesh = q
+			var g := Gradient.new()
+			g.set_color(0, Color(1, 1, 1, 1))
+			g.set_color(1, Color(1, 1, 1, 0))
+			g.add_point(0.2, Color(1, 1, 1, 0.7))
+			g.add_point(0.5, Color(1, 1, 1, 0.18))
+			var gt := GradientTexture2D.new()
+			gt.gradient = g
+			gt.fill = GradientTexture2D.FILL_RADIAL
+			gt.fill_from = Vector2(0.5, 0.5)
+			gt.fill_to = Vector2(1.0, 0.5)
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			m.no_depth_test = true
+			m.set("disable_fog", true)
+			m.albedo_texture = gt
+			var col := Color("#" + p[2]) if p.size() > 2 else Color(1, 0.85, 0.6)
+			m.albedo_color = col
+			mi.material_override = m
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.set_script(_script(HALO_CODE))
+			mi.set("color_halo", col)
+			mi.set("intensidad", float(p[4]) / 100.0 if p.size() > 4 else 1.0)
+			mi.transform = (n as Node3D).transform
+			n.get_parent().add_child(mi)
+			mi.owner = scene
+			n.get_parent().remove_child(n)
+			n.free()
+		elif nom.begins_with("VMCIELO_") and n is Node3D and n.get_child_count() > 0:
+			n.name = "CapasCielo"
+			n.set_script(_script(CIELO_CODE))
+			var vel := float(nom.trim_prefix("VMCIELO_")) / 100.0
+			for c in n.get_children():
+				if c is MeshInstance3D:
+					(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					var mm := (c as MeshInstance3D).mesh
+					if mm and mm.get_surface_count() > 0 and mm.surface_get_material(0) is ShaderMaterial:
+						(mm.surface_get_material(0) as ShaderMaterial).set_shader_parameter("vel", vel)
+		elif nom.begins_with("VMSALA_") and n is Node3D:
+			var t := (n as Node3D).transform
+			var tam := t.basis.get_scale()
+			salas[nom.trim_prefix("VMSALA_")] = AABB(t.origin - tam * 0.5, tam)
+			n.get_parent().remove_child(n)
+			n.free()
+		elif nom.begins_with("VMPUERTA_") and n is Node3D:
+			var t := (n as Node3D).transform
+			var tam := t.basis.get_scale()
+			puertas.append(AABB(t.origin - tam * 0.5, tam).grow(0.3))
+			n.get_parent().remove_child(n)
+			n.free()
+		elif nom.begins_with("VMCOL_") and n is StaticBody3D:
+			var tipo := nom.trim_prefix("VMCOL_")
+			n.set_meta("paso", tipo)
+			n.add_to_group("paso_" + tipo, true)
+			n.name = "Colision_" + tipo
+		elif nom.contains("__SALA_") and n is MeshInstance3D:
+			var sala := nom.get_slice("__SALA_", 1)
+			if not mallas.has(sala):
+				mallas[sala] = []
+			mallas[sala].append(nom)
+	if not salas.is_empty():
+		var vecinos := {}
+		for pu in puertas:
+			var tocan: Array = []
+			for sn in salas:
+				if (salas[sn] as AABB).grow(0.3).intersects(pu):
+					tocan.append(sn)
+			for a in tocan:
+				if not vecinos.has(a):
+					vecinos[a] = []
+				for b in tocan:
+					if a != b and not vecinos[a].has(b):
+						vecinos[a].append(b)
+		var nodo := Node3D.new()
+		nodo.name = "Salas"
+		nodo.set_script(_script(SALAS_CODE))
+		nodo.set("salas", salas)
+		nodo.set("vecinos", vecinos)
+		nodo.set("mallas", mallas)
+		scene.add_child(nodo)
+		nodo.owner = scene
+</script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -13377,6 +13700,7 @@ function migrar(o) {
   o.grupos = (o.grupos && o.grupos.length ? o.grupos : [GRUPO('General')]).map(g => ({...GRUPO('Capa'), ...g}));
   o.f.forEach(f => { f.g = (f.g >= 0 && f.g < o.grupos.length) ? f.g : 0; });
   o.marcas = o.marcas || [];
+  o.halos = Array.isArray(o.halos) ? o.halos : [];
   o.cielo = o.cielo && typeof o.cielo === 'object' ? o.cielo : {tipo: 'no', niebla: true, ini: 15, fin: 70, col: '#23272e'};
   o.objs = o.objs && typeof o.objs === 'object' ? o.objs : {};
   o.mar = {on: false, y: 0, ...(o.mar || {})};
@@ -13638,11 +13962,13 @@ const malla = new THREE.Mesh(new THREE.BufferGeometry(), []);
 escena.add(malla);
 const texCache = new Map();
 const blanco = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blanco.needsUpdate = true;
-const VS = `attribute vec4 vc; attribute vec2 vw; varying vec2 vUv; varying vec4 vC; varying vec2 vW; varying vec3 vN; varying float vD; varying vec3 vP;
-void main(){ vUv = uv; vC = vc; vW = vw; vN = normal; vP = (modelMatrix * vec4(position,1.0)).xyz; vec4 mv = modelViewMatrix * vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
+const VS = `attribute vec4 vc; attribute vec2 vw; varying vec2 vUv; varying vec4 vC; varying vec2 vW; varying vec3 vN; varying float vD; varying vec3 vP; uniform float ps2; uniform vec2 ps2Res;
+void main(){ vUv = uv; vC = vc; vW = vw; vN = normal; vP = (modelMatrix * vec4(position,1.0)).xyz; vec4 mv = modelViewMatrix * vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix * mv;
+  if (ps2 > 0.5 && gl_Position.w > 0.0) { vec2 h = ps2Res * 0.5; gl_Position.xy = floor(gl_Position.xy / gl_Position.w * h + 0.5) / h * gl_Position.w; }   // vértices temblorosos: sin subpíxel, como la PS2
+}`;
 const FS = `uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tC; uniform sampler2D tD; uniform float hasA; uniform float hasB; uniform float hasC; uniform float hasD;
 uniform vec4 mB; uniform vec4 mC; uniform vec4 mD; uniform float sB; uniform float sC; uniform float sD; uniform sampler2D tMB; uniform sampler2D tMC; uniform sampler2D tMD; uniform vec3 col; uniform float luz; uniform float opac;
-uniform float corte; uniform float doble; uniform float niebla; uniform vec3 nCol; uniform float nDist; uniform float nIni; uniform vec3 amb; uniform float suc; uniform float sucT; uniform float charc; uniform vec3 cieloC;
+uniform float corte; uniform float doble; uniform float niebla; uniform vec3 nCol; uniform float nDist; uniform float nIni; uniform vec3 amb; uniform float ps2; uniform float tiempo; uniform float anim; uniform float animV; uniform float efecto; uniform float efF; uniform sampler2D tRef; uniform vec4 vpRef; uniform sampler2D tEnv; uniform float transp; uniform float enRef; uniform float suc; uniform float sucT; uniform float charc; uniform vec3 cieloC;
 varying vec2 vUv; varying vec4 vC; varying vec2 vW; varying vec3 vN; varying float vD; varying vec3 vP;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vno(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x), u.y); }
@@ -13688,14 +14014,37 @@ void main(){
   if (hasD > 0.5) { vec2 q = muv(vUv, mD); base = mix(base, texture2D(tD, vUv).rgb, peso(vW.y, mD, sD, texture2D(tMD, q).r, q)); }
   float l = mix(1.0, 0.55 + 0.45 * max(dot(normalize(vN), normalize(vec3(0.35, 0.9, 0.55))), 0.0), luz);
   vec3 c = base * col * vC.rgb * l;
-  if (!gl_FrontFacing && doble < 0.5) {
+  if (!gl_FrontFacing && doble < 0.5 && enRef < 0.5) {
     float raya = step(6.0, mod(gl_FragCoord.x + gl_FragCoord.y, 12.0));
     c = mix(c * 0.3, mix(vec3(0.55, 0.05, 0.08), vec3(0.85, 0.15, 0.2), raya), 0.6);
+  }
+  if (anim > 0.5) {   // animación de vertex colors: parpadeo, encender y apagar, pulso, brillo que se mueve
+    float t = tiempo * animV;
+    if (anim < 1.5) { float q = h21(vec2(floor(t * 14.0), 3.1)), r = h21(vec2(floor(t * 2.3), 7.7)); c *= r > 0.75 ? (q > 0.45 ? 1.0 : 0.18) : 1.0; }
+    else if (anim < 2.5) c *= step(0.5, fract(t * 0.5)) * 0.85 + 0.15;
+    else if (anim < 3.5) c *= 0.6 + 0.4 * sin(t * 3.0);
+    else c *= 1.0 + 0.35 * sin(vP.x * 1.7 + vP.z * 1.3 + t * 2.0) * sin(vP.x * 0.6 - vP.z * 1.9 - t * 1.3);
+  }
+  vec3 nn = normalize(vN);
+  if (efecto > 1.5) {   // brillo: refleja el cielo como un cromado de PS2
+    vec3 vv = normalize(vP - cameraPosition), rd = reflect(vv, nn);
+    vec2 eu = vec2(atan(rd.z, rd.x) / 6.2831853 + 0.5, asin(clamp(rd.y, -1.0, 1.0)) / 3.1415927 + 0.5);
+    c = c * (1.0 - 0.35 * efF) + texture2D(tEnv, eu).rgb * efF * 0.9;
   }
   if (suc > 0.001 || charc > 0.001) c = ensuciar(c);
   c *= amb;
   if (niebla > 0.5) c = mix(c, nCol, smoothstep(nIni, nDist, vD));
-  gl_FragColor = vec4(c, opac);
+  if (efecto > 0.5 && efecto < 1.5) {   // reflejo: la escena dada la vuelta, con ondas y más fuerte de canto
+    vec2 su = (gl_FragCoord.xy - vpRef.xy) / vpRef.zw + (vec2(vno(vP.xz * 3.0 + tiempo * 0.7), vno(vP.xz * 3.0 - tiempo * 0.6 + 4.0)) - 0.5) * 0.012;
+    vec3 vv = normalize(cameraPosition - vP); float fr = mix(0.35, 1.0, pow(1.0 - abs(dot(nn, vv)), 2.0));
+    c = mix(c, texture2D(tRef, su).rgb, clamp(efF * fr, 0.0, 1.0));
+  }
+  if (ps2 > 0.5) {   // tramado 4x4 y color de 15 bits
+    vec2 fc = floor(gl_FragCoord.xy); vec2 hh = floor(fc * 0.5);
+    float b2a = fract(fc.x * 0.5 + fc.y * fc.y * 0.75), b2b = fract(hh.x * 0.5 + hh.y * hh.y * 0.75), bay = b2b * 0.25 + b2a;
+    c = floor(c * 31.0 + bay) / 31.0;
+  }
+  gl_FragColor = vec4(c, transp > 0.5 ? a.a * opac : opac);
 }`;
 
 function colocarCam() {
@@ -13844,6 +14193,18 @@ function unifNiebla() {
     nDist: {value: c ? Math.max(1, +c.fin || 70) : (+$('#vNieblaDist').value || 40)}, nIni: {value: c ? Math.max(0, Math.min(+c.ini || 0, (+c.fin || 70) - .5)) : (+$('#vNieblaDist').value || 40) * .25}};
 }
 const cacheCielo = {};
+// uniformes compartidos por todos los materiales (tiempo, vista PS2 real, reflejo y entorno)
+const UG = {tiempo: {value: 0}, ps2: {value: 0}, ps2Res: {value: new THREE.Vector2(512, 448)}, tRef: {value: null}, enRef: {value: 0}, vpRef: {value: new THREE.Vector4(0, 0, 1, 1)}, tEnv: {value: null}};
+let texEnvBase = null;
+function texEnvDefecto() {   // entorno para el brillo cuando no hay cielo: cielo claro arriba, suelo oscuro abajo
+  if (texEnvBase) return texEnvBase;
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, '#9fb4d0'); g.addColorStop(.47, '#e8eef4'); g.addColorStop(.53, '#5a5c60'); g.addColorStop(1, '#202226'); x.fillStyle = g; x.fillRect(0, 0, 128, 64);
+  for (let i = 0; i < 14; i++) { x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(i * 9.3 % 128, 20 + (i * 7) % 8, 6, 2); }
+  return texEnvBase = new THREE.CanvasTexture(cv);
+}
+const unifRetro = s => ({tiempo: UG.tiempo, enRef: UG.enRef, ps2: UG.ps2, ps2Res: UG.ps2Res, tRef: UG.tRef, vpRef: UG.vpRef, tEnv: UG.tEnv,
+  anim: {value: +s.anim || 0}, animV: {value: +s.animV || 1}, efecto: {value: s.efecto === 'reflejo' ? 1 : s.efecto === 'brillo' ? 2 : 0}, efF: {value: s.efF ?? .5}, transp: {value: s.transp ? 1 : 0}});
 function texCielo(tipo) {
   if (cacheCielo[tipo]) return cacheCielo[tipo];
   const P = CIELOS[tipo], W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H);
@@ -13872,8 +14233,8 @@ function texCielo(tipo) {
   return cacheCielo[tipo] = t;
 }
 function fondoEscena() { const c = cieloOn(); return c ? texCielo(M.cielo.tipo) : new THREE.Color($('#vNiebla').checked ? $('#vNieblaCol').value : '#24272c'); }
-function cieloAPanel() { const c = M.cielo; $('#cTipo').value = c.tipo || 'no'; $('#cNiebla').checked = !!c.niebla; $('#cIni').value = c.ini; $('#cFin').value = c.fin; $('#cCol').value = c.col; $('#cOsc').checked = c.oscurecer !== false; $('#cAmb').value = c.luzAmb ?? 1; $('#cSuc').value = c.suc ?? .6; $('#cSucT').value = c.sucT ?? 6; $('#cChar').value = c.charcos ?? .3; $('#bCielo').classList.toggle('on', !!cieloOn()); }
-function panelACielo() { const t = $('#cTipo').value, cambia = t !== M.cielo.tipo; M.cielo = {tipo: t, niebla: $('#cNiebla').checked, ini: +$('#cIni').value || 0, fin: +$('#cFin').value || 70, col: $('#cCol').value, oscurecer: $('#cOsc').checked, luzAmb: +$('#cAmb').value || 0, suc: +$('#cSuc').value || 0, sucT: +$('#cSucT').value || 6, charcos: +$('#cChar').value || 0};
+function cieloAPanel() { const c = M.cielo; $('#cTipo').value = c.tipo || 'no'; $('#cNiebla').checked = !!c.niebla; $('#cIni').value = c.ini; $('#cFin').value = c.fin; $('#cCol').value = c.col; $('#cOsc').checked = c.oscurecer !== false; $('#cAmb').value = c.luzAmb ?? 1; $('#cCapas').checked = !!c.capas; $('#cNubV').value = c.nubesV ?? 1; $('#cSuc').value = c.suc ?? .6; $('#cSucT').value = c.sucT ?? 6; $('#cChar').value = c.charcos ?? .3; $('#bCielo').classList.toggle('on', !!cieloOn()); }
+function panelACielo() { const t = $('#cTipo').value, cambia = t !== M.cielo.tipo; M.cielo = {tipo: t, niebla: $('#cNiebla').checked, ini: +$('#cIni').value || 0, fin: +$('#cFin').value || 70, col: $('#cCol').value, oscurecer: $('#cOsc').checked, luzAmb: +$('#cAmb').value || 0, capas: $('#cCapas').checked, nubesV: +$('#cNubV').value || 0, suc: +$('#cSuc').value || 0, sucT: +$('#cSucT').value || 6, charcos: +$('#cChar').value || 0};
   if (cambia && CIELOS[t]) { M.cielo.col = CIELOS[t].niebla; $('#cCol').value = M.cielo.col; } $('#bCielo').classList.toggle('on', !!cieloOn()); reconstruir(); autoguardar(); }
 function matVista(s) {
   if (s.agua) return matAgua();
@@ -13883,8 +14244,8 @@ function matVista(s) {
     uniforms: {tA: {value: s.tex ? textura(s.tex) : blanco}, tB: {value: s.tex2 ? textura(s.tex2) : blanco}, hasA: {value: s.tex ? 1 : 0}, hasB: {value: s.tex2 ? 1 : 0}, tC: {value: s.tex3 ? textura(s.tex3) : blanco}, tD: {value: s.tex4 ? textura(s.tex4) : blanco}, hasC: {value: s.tex3 ? 1 : 0}, hasD: {value: s.tex4 ? 1 : 0},
       ...unifMascaras(s),
       col: {value: new V3(c.r, c.g, c.b)}, luz: {value: $('#luzVista').checked ? 1 : 0}, opac: {value: xr ? .45 : 1}, corte: {value: s.alfa ? 1 : 0}, doble: {value: s.doble ? 1 : 0},
-      ...unifNiebla()},
-    transparent: xr || !!s.aditivo, depthWrite: !xr && !s.aditivo, blending: s.aditivo ? THREE.AdditiveBlending : THREE.NormalBlending
+      ...unifNiebla(), ...unifRetro(s)},
+    transparent: xr || !!s.aditivo || !!s.transp, depthWrite: !xr && !s.aditivo && !s.transp, blending: s.aditivo ? THREE.AdditiveBlending : THREE.NormalBlending
   });
 }
 // Sombreado suave: en caras marcadas como suaves, cada esquina usa la media de las normales de las caras suaves
@@ -13952,10 +14313,96 @@ function reconstruir() {
   malla.material = M.mats.map(matVista); agua.hay = (M.mats.some(s => s.agua) && M.f.some(f => M.mats[f.m] && M.mats[f.m].agua)) || !!(M.mar && M.mar.on);
   ponerMar();
   escena.background = fondoEscena();
+  UG.tEnv.value = cieloOn() ? texCielo(M.cielo.tipo) : texEnvDefecto(); UG.tRef.value = UG.tRef.value || blanco;
+  refCache.key = ''; animado = M.mats.some(m => +m.anim > 0 || m.efecto === 'reflejo');
+  if (typeof rehacerRetro === 'function') rehacerRetro();
   pedir();
 }
-let sucio = true;
+let sucio = true, animado = false;
+// ---- halos de luz (sprites que miran a cámara y se apagan si algo los tapa) y capas del cielo
+const retro = {halos: new THREE.Group(), capas: new THREE.Group(), rc: new THREE.Raycaster(), turno: 0, tex: null, nubes: null, luna: null, montes: null};
+retro.halos.renderOrder = 5; retro.capas.renderOrder = -5;
+function texHalo() {
+  if (retro.tex) return retro.tex;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.18, 'rgba(255,255,255,.75)'); g.addColorStop(.45, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.globalCompositeOperation = 'lighter'; x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(0, 31, 64, 2); x.fillRect(31, 0, 2, 64);   // destello en cruz
+  return retro.tex = new THREE.CanvasTexture(cv);
+}
+function rehacerRetro() {
+  if (!retro.halos.parent) escena.add(retro.halos);
+  retro.halos.children.slice().forEach(c => { retro.halos.remove(c); c.material.dispose(); });
+  (M.halos || []).forEach(h => { const m = new THREE.SpriteMaterial({map: texHalo(), color: new THREE.Color(h.col || '#ffd9a0'), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false});
+    const sp = new THREE.Sprite(m); sp.position.set(...h.p); sp.scale.setScalar(h.tam || 1.5); sp.userData = {base: h.int ?? 1, vis: 1}; m.opacity = sp.userData.base; retro.halos.add(sp); });
+  rehacerCapas();
+  if (M.halos && M.halos.length) animado = true;
+}
+function texCapa(tipo) {   // montañas lejanas (silueta) y nubes que se repiten
+  const cv = document.createElement('canvas'), x = cv.getContext('2d');
+  if (tipo === 'montes') { cv.width = 512; cv.height = 64; let y = 40, s0 = 3; const r = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647;
+    x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, 64); const cima = []; for (let i = 0; i <= 512; i += 4) { y += (r() - .5) * 7 + (34 - y) * .06; cima.push(y); x.lineTo(i, Math.max(6, y - 14 * Math.max(0, Math.sin(i / 512 * Math.PI * 6)))); }
+    x.lineTo(512, 64); x.closePath(); x.fill(); const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)'); x.globalCompositeOperation = 'source-atop'; x.fillStyle = g; x.fillRect(0, 0, 512, 64); }
+  else if (tipo === 'nubes') { cv.width = cv.height = 128; const im = x.createImageData(128, 128); let s0 = 11; const r = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647, G = 16, tab = Array.from({length: G * G}, r);
+    const vn = (u, v, f) => { const X = u * f, Y = v * f, x0 = Math.floor(X), y0 = Math.floor(Y), tx = X - x0, ty = Y - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), g = (i, j) => tab[((i % f) + f) % f + (((j % f) + f) % f) * G];
+      return (g(x0, y0) * (1 - sx) + g(x0 + 1, y0) * sx) * (1 - sy) + (g(x0, y0 + 1) * (1 - sx) + g(x0 + 1, y0 + 1) * sx) * sy; };
+    for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const u = i / 128, v = j / 128, n = vn(u, v, 4) * .55 + vn(u, v, 8) * .3 + vn(u, v, 16) * .15, a = Math.max(0, Math.min(1, (n - .45) * 3.2)), o = (j * 128 + i) * 4;
+      im.data[o] = im.data[o + 1] = im.data[o + 2] = 200 + 55 * n; im.data[o + 3] = a * 255; } x.putImageData(im, 0, 0); }
+  else { cv.width = cv.height = 64; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(240,244,255,1)'); g.addColorStop(.34, 'rgba(225,232,250,1)'); g.addColorStop(.38, 'rgba(180,195,230,.35)'); g.addColorStop(1, 'rgba(120,140,190,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.fillStyle = 'rgba(150,160,185,.55)'; [[27, 26, 4], [37, 34, 3], [30, 38, 2.5], [38, 25, 2]].forEach(([a, b, c]) => { x.beginPath(); x.arc(a, b, c, 0, 7); x.fill(); }); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; return t;
+}
+function rehacerCapas() {
+  if (!retro.capas.parent) escena.add(retro.capas);
+  retro.capas.children.slice().forEach(c => { retro.capas.remove(c); c.geometry.dispose(); c.material.dispose(); });
+  const c = cieloOn() ? M.cielo : null; if (!c || !c.capas) return;
+  const P0 = CIELOS[c.tipo], niebla = new THREE.Color(c.col), nube = new THREE.Color(`rgb(${P0.nube.join(',')})`);
+  // montañas lejanas: un anillo 2D alrededor de todo, del color de la niebla un poco más oscuro
+  const tm = texCapa('montes'); tm.repeat.set(3, 1); tm.wrapT = THREE.ClampToEdgeWrapping;
+  const mo = new THREE.Mesh(new THREE.CylinderGeometry(900, 900, 140, 48, 1, true), new THREE.MeshBasicMaterial({map: tm, color: niebla.clone().multiplyScalar(.62), transparent: true, side: THREE.BackSide, depthWrite: false, fog: false}));
+  mo.position.y = 35; mo.renderOrder = -4; retro.capas.add(mo); retro.montes = mo;
+  // nubes: un techo enorme que se mueve y se funde con el horizonte
+  const tn = texCapa('nubes'), mn = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: {t: {value: tn}, tiempo: UG.tiempo, vel: {value: c.nubesV ?? 1}, col: {value: nube}},
+    vertexShader: 'varying vec2 vU; varying float vR; void main(){ vU = uv; vR = length(position.xy) / 1200.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform sampler2D t; uniform float tiempo; uniform float vel; uniform vec3 col; varying vec2 vU; varying float vR; void main(){ vec4 a = texture2D(t, vU * 6.0 + vec2(tiempo * 0.004 * vel, tiempo * 0.0015 * vel)); vec4 b = texture2D(t, vU * 11.0 - vec2(tiempo * 0.006 * vel, 0.0)); float al = max(a.a, b.a * 0.6) * (1.0 - smoothstep(0.35, 1.0, vR)); gl_FragColor = vec4(col * (0.8 + 0.3 * a.r), al * 0.85); }'});
+  const nb = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), mn); nb.rotation.x = Math.PI / 2; nb.position.y = 160; nb.renderOrder = -3; retro.capas.add(nb); retro.nubes = nb;
+  // luna (detrás de las nubes)
+  if (c.tipo === 'luna') { const lu = new THREE.Sprite(new THREE.SpriteMaterial({map: texCapa('luna'), depthWrite: false, fog: false, transparent: true})); const az = 40 * Math.PI / 180, el = 35 * Math.PI / 180;
+    lu.position.set(Math.cos(el) * Math.cos(az) * 800, Math.sin(el) * 800, Math.cos(el) * Math.sin(az) * 800); lu.scale.setScalar(70); lu.renderOrder = -4; retro.capas.add(lu); retro.luna = lu; }
+  animado = true;
+}
+function pasoRetro(camara) {
+  if (retro.capas.children.length) retro.capas.position.copy(camara.position);
+  if (!retro.halos.children.length) return;
+  // cada fotograma se comprueba un halo: si algo se pone delante se apaga poco a poco
+  const hs = retro.halos.children, k = retro.turno++ % hs.length, sp = hs[k], d = sp.position.distanceTo(camara.position);
+  retro.rc.set(camara.position, sp.position.clone().sub(camara.position).normalize()); retro.rc.far = d; retro.rc.near = 0.05;
+  const hit = retro.rc.intersectObject(malla, false).find(h => { const mi = h.face && h.face.materialIndex; const st = M.mats[mi]; return !(st && (st.aditivo || st.transp)); });
+  sp.userData.vis = hit && hit.distance < d - .35 ? 0 : 1;
+  hs.forEach(h => { const o = h.material.opacity, obj = h.userData.base * h.userData.vis; h.material.opacity = o + (obj - o) * .25; });
+}
 function pedir() { sucio = true; }
+// ---- reflejo falso de PS2: la escena se dibuja otra vez dada la vuelta respecto a la altura del suelo que refleja
+const refCache = {key: '', y: 0, hay: false}, camRef = new THREE.PerspectiveCamera(); camRef.matrixAutoUpdate = false;
+let rtRef = null;
+function datosReflejo() {
+  const k = M.f.length + '_' + M.v.length + '_' + M.mats.length; if (refCache.key === k) return refCache; refCache.key = k;
+  let sy = 0, n = 0; M.f.forEach(f => { const s = M.mats[f.m]; if (s && s.efecto === 'reflejo') f.i.forEach(i => { sy += M.v[i][1]; n++; }); });
+  refCache.hay = n > 0; refCache.y = n ? sy / n : 0; return refCache;
+}
+function pasadaReflejo(camara, vx, vy, vw, vh) {
+  const d = datosReflejo(); if (!d.hay) return;
+  const pr = ren.getPixelRatio(), bw = Math.max(2, Math.round(vw * pr / 2)), bh = Math.max(2, Math.round(vh * pr / 2));
+  if (!rtRef) rtRef = new THREE.WebGLRenderTarget(bw, bh); else if (rtRef.width !== bw || rtRef.height !== bh) rtRef.setSize(bw, bh);
+  camRef.projectionMatrix.copy(camara.projectionMatrix); camRef.projectionMatrixInverse.copy(camara.projectionMatrixInverse);
+  camRef.matrix.copy(new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * d.y, 0, 0, 1, 0, 0, 0, 0, 1).multiply(camara.matrixWorld)); camRef.updateMatrixWorld(true);
+  const mats = [].concat(malla.material), lados = mats.map(m => m.side), vis = mats.map(m => m.visible), rv = rejilla ? rejilla.visible : false;
+  mats.forEach((m, i) => { m.side = THREE.DoubleSide; if (M.mats[i] && M.mats[i].efecto === 'reflejo') m.visible = false; }); if (rejilla) rejilla.visible = false;
+  UG.tRef.value = blanco; UG.enRef.value = 1;
+  const prev = ren.getRenderTarget(); ren.setRenderTarget(rtRef); ren.clear(); ren.render(escena, camRef); ren.setRenderTarget(prev); UG.enRef.value = 0;
+  mats.forEach((m, i) => { m.side = lados[i]; m.visible = vis[i]; }); if (rejilla) rejilla.visible = rv;
+  UG.tRef.value = rtRef.texture; UG.vpRef.value.set(vx * pr, vy * pr, vw * pr, vh * pr);
+}
 const limpia = {alt: false, fija: false};
 function pasarAgua(t) {   // el agua se mueve: se redibuja a unos 30 fotogramas por segundo
   if (!agua.hay || !agua.mat) return;
@@ -13973,7 +14420,7 @@ function pasoBucle(t) {
   const dt = Math.min(.05, ((t || performance.now()) - tPrev) / 1000); tPrev = t || performance.now();
   if (juego.on && !pj.obj) salirJuego();
   ponerSombraPj();
-  if (juego.on) { actualizarJuego(dt); pasarAgua(t); renderJuego(); return; }
+  if (juego.on) { actualizarJuego(dt); pasarAgua(t); UG.tiempo.value = (t || performance.now()) / 1000; if (typeof pasoRetro === 'function') pasoRetro(juego.cam); renderJuego(); return; }
   if (paseo.on) actualizarPaseo(dt);
   else if (mueve.size) {
     const fwd = new V3(); cam.getWorldDirection(fwd);
@@ -13991,8 +14438,10 @@ function pasoBucle(t) {
     }
   }
   pasarAgua(t);
+  UG.tiempo.value = (t || performance.now()) / 1000; if (animado) sucio = true;
+  if (typeof pasoRetro === 'function') pasoRetro(cam);
   if (sucio) {
-    sucio = false; pasadaAgua(cam, 0, 0, W, H, 'rt');
+    sucio = false; pasadaAgua(cam, 0, 0, W, H, 'rt'); pasadaReflejo(cam, 0, 0, W, H);
     document.body.classList.toggle('limpia', limpia.alt || limpia.fija);
     if (limpia.alt || limpia.fija) {   // vista limpia: sin líneas, puntos, rejilla ni caras de espaldas, como en el juego
       const rv = rejilla ? rejilla.visible : false; if (rejilla) rejilla.visible = false;
@@ -14006,7 +14455,9 @@ function pasoBucle(t) {
 function redimensionar() {
   W = vista.clientWidth; H = vista.clientHeight;
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  ren.setPixelRatio($('#vPS2').checked ? 0.4 : dpr); ren.setSize(W, H, false);
+  const real = $('#vPS2r') && $('#vPS2r').checked, pr = real ? 448 / Math.max(H, 1) : $('#vPS2').checked ? 0.4 : dpr;
+  ren.setPixelRatio(pr); ren.setSize(W, H, false); ren.domElement.style.imageRendering = real || $('#vPS2').checked ? 'pixelated' : '';
+  UG.ps2.value = real ? 1 : 0; UG.ps2Res.value.set(W * pr, H * pr);
   ov.width = W * dpr; ov.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   cam.aspect = W / Math.max(H, 1); cam.updateProjectionMatrix(); pedir();
 }
@@ -15085,6 +15536,29 @@ const texAsfaltoV = () => lienzo(64, 64, (x, r, w, h) => { x.fillStyle = '#4e4e5
 const texAceraV = () => lienzo(64, 64, (x, r, w, h) => { x.fillStyle = '#96948e'; x.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { const v = 130 + r() * 40 | 0; x.fillStyle = `rgb(${v},${v - 2},${v - 6})`; x.fillRect(r() * w | 0, r() * h | 0, 2, 2); } x.fillStyle = '#5e5c58'; for (let i = 0; i < w; i += 16) { x.fillRect(i, 0, 1, h); x.fillRect(0, i, w, 1); } });
 const texBordilloV = () => lienzo(64, 64, (x, r, w, h) => { x.fillStyle = '#8c8a86'; x.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { const v = 110 + r() * 50 | 0; x.fillStyle = `rgb(${v},${v},${v - 4})`; x.fillRect(r() * w | 0, r() * h | 0, 1, 1); } });
 const texPinturaV = am => lienzo(32, 32, (x, r, w, h) => { x.fillStyle = am ? '#d8bc48' : '#e4e2da'; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = am ? 'rgba(90,80,40,.35)' : 'rgba(80,80,84,.35)'; x.fillRect(r() * w | 0, r() * h | 0, 1 + (r() * 2 | 0), 1); } });
+// ---- texturas de pegatinas (con alfa) y de la sombra de mancha
+function texSombraMancha(a) { return lienzo(64, 64, (x, r, w, h) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(.45, `rgba(0,0,0,${a * .8})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }); }
+function texPegatina(tipo, sem) {
+  const W = tipo === 'grafiti' ? 256 : 128, H = tipo === 'grafiti' ? 128 : tipo === 'oxido' || tipo === 'pisadas' ? 256 : tipo === 'cartel' ? 170 : 128;
+  return lienzo(W, H, (x, r0, w, h) => {
+    let sd = sem * 7919 + tipo.length * 131; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const mancha = (cx, cy, rad, col, n) => { for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.pow(r(), .7) * rad, rr = rad * (.15 + r() * .35); const g = x.createRadialGradient(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 0, cx + Math.cos(a) * d, cy + Math.sin(a) * d, rr); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); } };
+    if (tipo === 'humedad') { mancha(w / 2, h / 2, w * .35, 'rgba(40,34,22,.22)', 26); mancha(w / 2, h * .55, w * .22, 'rgba(25,22,14,.25)', 10); }
+    else if (tipo === 'aceite') { mancha(w / 2, h / 2, w * .3, 'rgba(8,8,10,.4)', 18); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(.3, 'rgba(80,40,120,.18)'); g.addColorStop(.5, 'rgba(40,110,90,.18)'); g.addColorStop(.7, 'rgba(120,90,30,.18)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+    else if (tipo === 'grieta') { x.strokeStyle = 'rgba(12,10,8,.85)'; x.lineCap = 'round'; const rama = (px, py, ang, len, gro, prof) => { if (prof > 4 || len < 4) return; x.lineWidth = gro; x.beginPath(); x.moveTo(px, py); let qx = px, qy = py; for (let i = 0; i < 5; i++) { ang += (r() - .5) * .9; qx += Math.cos(ang) * len / 5; qy += Math.sin(ang) * len / 5; x.lineTo(qx, qy); } x.stroke(); rama(qx, qy, ang + (r() - .5) * 1.6, len * .6, gro * .65, prof + 1); if (r() < .6) rama(qx, qy, ang - (r() - .5) * 1.6, len * .5, gro * .55, prof + 1); };
+      rama(w / 2, h / 2, r() * 6.28, w * .4, 2.6, 0); rama(w / 2, h / 2, r() * 6.28, w * .35, 2.2, 0); }
+    else if (tipo === 'grafiti') { const cols = ['#e2384a', '#35b6e6', '#f2d33a', '#5fe07a', '#c86ff0'], c1 = cols[sem % 5], c2 = cols[(sem + 2) % 5], pal = ['NORTE', 'KRASH', 'ZURDO', 'RUINA', 'EKO'][sem % 5];
+      x.font = `900 ${h * .55}px Impact, Arial Black, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(w / 2, h / 2); x.rotate(-.08);
+      x.lineJoin = 'round'; x.lineWidth = 10; x.strokeStyle = 'rgba(15,15,20,.9)'; x.strokeText(pal, 0, 0); x.fillStyle = c1; x.fillText(pal, 0, 0); x.lineWidth = 2; x.strokeStyle = c2; x.strokeText(pal, 0, 0); x.restore();
+      for (let i = 0; i < 6; i++) { x.fillStyle = c1; const px = w * (.2 + r() * .6); x.fillRect(px, h * .7, 2, h * (.1 + r() * .25)); } }
+    else if (tipo === 'sangre') { mancha(w / 2, h / 2, w * .18, 'rgba(70,4,6,.85)', 10); for (let i = 0; i < 30; i++) { const a = r() * 6.283, d = w * (.18 + r() * .3), rr = 1 + r() * 4; x.fillStyle = 'rgba(80,6,8,.85)'; x.beginPath(); x.arc(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, rr, 0, 7); x.fill(); } }
+    else if (tipo === 'pisadas') { for (let i = 0; i < 4; i++) { const px = w / 2 + (i % 2 ? 14 : -14), py = h - 30 - i * 56; x.fillStyle = 'rgba(45,32,18,.7)'; x.beginPath(); x.ellipse(px, py, 11, 20, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(px, py + 28, 9, 9, 0, 0, 7); x.fill(); } }
+    else if (tipo === 'oxido') { for (let i = 0; i < 14; i++) { const px = w * (.2 + r() * .6), len = h * (.3 + r() * .65), g = x.createLinearGradient(0, 0, 0, len); g.addColorStop(0, 'rgba(120,58,22,.75)'); g.addColorStop(1, 'rgba(120,58,22,0)'); x.fillStyle = g; x.fillRect(px, 0, 2 + r() * 5, len); } mancha(w / 2, 8, w * .4, 'rgba(110,52,20,.5)', 8); }
+    else if (tipo === 'cartel') { x.fillStyle = '#d8d0b8'; x.beginPath(); x.moveTo(6, 4); for (let i = 0; i <= 10; i++) x.lineTo(6 + (w - 12) * i / 10, 4 + r() * 6); x.lineTo(w - 6, h - 20); for (let i = 10; i >= 0; i--) x.lineTo(6 + (w - 12) * i / 10, h - 20 + r() * 16); x.closePath(); x.fill();
+      x.fillStyle = '#b02428'; x.fillRect(14, 16, w - 28, 26); x.fillStyle = '#f4f0e4'; x.font = '900 18px Arial Black, sans-serif'; x.textAlign = 'center'; x.fillText(['SE BUSCA', 'CONCIERTO', 'SE ALQUILA', 'PERDIDO'][sem % 4], w / 2, 36);
+      x.fillStyle = '#3a3a3a'; for (let i = 0; i < 6; i++) x.fillRect(18, 56 + i * 12, (w - 36) * (.5 + r() * .5), 5); mancha(w * .7, h * .6, w * .3, 'rgba(70,60,30,.25)', 8); }
+  });
+}
 function lienzo(w, h, dibuja) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; let s = 12345; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; dibuja(x, r, w, h); return cv.toDataURL('image/png'); }
 const texChumbera = () => lienzo(64, 64, (x, r, w, h) => {
   const g = x.createRadialGradient(32, 32, 4, 32, 32, 40); g.addColorStop(0, '#7aa04a'); g.addColorStop(1, '#4f7a34'); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -15236,6 +15710,9 @@ const HERR = {
       {id: 'colores', txt: 'Luz y sombra en colores de vértice', tipo: 'chk', v: true},
       {id: 'fuerza', txt: 'Fuerza de la sombra (0 a 1)', tipo: 'num', v: .6, paso: .1, min: 0, max: 1, solo: o => o.colores},
       {id: 'sombra', txt: 'Sombra en el suelo de debajo', tipo: 'chk', v: true},
+      {id: 'lod', txt: 'LOD para Godot (versión simple e impostor 2D de lejos)', tipo: 'chk', v: true},
+      {id: 'lod1', txt: 'Versión simple a partir de (m)', tipo: 'num', v: 20, paso: 5, min: 1, solo: o => o.lod},
+      {id: 'lod2', txt: 'Impostor 2D a partir de (m)', tipo: 'num', v: 45, paso: 5, min: 2, solo: o => o.lod},
       {id: 'mTronco', txt: 'Material del tronco y ramas', tipo: 'sel', v: '', ops: () => [['', 'Corteza del pack (automática)'], ...M.mats.map((m, i) => [String(i), m.name])]},
       {id: 'mHojas', txt: 'Material de las hojas', tipo: 'sel', v: '', ops: () => [['', 'Hojas del pack (automáticas)'], ...M.mats.map((m, i) => [String(i), m.name])]},
     ],
@@ -16029,6 +16506,72 @@ const HERR = {
       return juntar(partes);
     }
   },
+  pegatina: {
+    titulo: 'Pegatina (decal)',
+    campos: [
+      {id: 'tipo', txt: 'Qué', tipo: 'sel', v: 'humedad', ops: [['humedad', 'Mancha de humedad'], ['aceite', 'Mancha de aceite'], ['grieta', 'Grieta'], ['grafiti', 'Grafiti'], ['sangre', 'Salpicadura de sangre'], ['pisadas', 'Pisadas de barro'], ['oxido', 'Chorreón de óxido'], ['cartel', 'Cartel roto'], ['propia', 'El material seleccionado']]},
+      {id: 'tam', txt: 'Tamaño (m)', tipo: 'num', v: 1, paso: .25, min: .1},
+      {id: 'giro', txt: 'Giro (°)', tipo: 'num', v: 0, paso: 15},
+      {id: 'sem', txt: 'Variante', tipo: 'num', v: 1, paso: 1, min: 1},
+      {id: 'sep', txt: 'Separación de la cara (m)', tipo: 'num', v: .01, paso: .005, min: .001},
+    ],
+    nota: 'Selecciona una o varias caras (o vértices) de una pared o del suelo: la pegatina se pone en su centro, pegada a esa cara y un poco separada para que no parpadee. Coge la luz horneada de los vértices de alrededor. Se puede editar después.',
+    ctx() {
+      const idx = indicesSel(); if (!idx.length) return 'Selecciona la cara (o los vértices) donde va la pegatina';
+      const c = new V3(); idx.forEach(i => c.add(P(i))); c.multiplyScalar(1 / idx.length);
+      const s = new Set(idx), n = new V3(); (modo === 'f' && selF.length ? selF.map(fi => M.f[fi]) : M.f.filter(f => f.i.some(i => s.has(i)))).forEach(f => n.add(normalDe(f.i)));
+      if (n.lengthSq() < 1e-8) n.set(0, 1, 0);
+      let k = idx[0], best = Infinity; idx.forEach(i => { const d = P(i).distanceTo(c); if (d < best) { best = d; k = i; } });
+      return {c, n: n.normalize(), luz: M.v[k].slice(3)};
+    },
+    crear(o, c) {
+      const n = c.n.clone().normalize(), u = Math.abs(n.y) > .9 ? new V3(1, 0, 0) : new V3(0, 1, 0).cross(n).normalize(), v = n.clone().cross(u).normalize();
+      const g = (o.giro || 0) * Math.PI / 180, U = u.clone().multiplyScalar(Math.cos(g)).addScaledVector(v, Math.sin(g)), Vv = v.clone().multiplyScalar(Math.cos(g)).addScaledVector(u, -Math.sin(g));
+      const asp = {grafiti: 2, cartel: .75, oxido: .5, pisadas: .5}[o.tipo] || 1, hw = o.tam * Math.max(1, asp) / 2, hh = o.tam * Math.min(1, asp) / 2 * (asp < 1 ? 1 / asp * asp : 1);
+      const w2 = asp >= 1 ? o.tam * asp / 2 : o.tam * asp / 2, h2 = asp >= 1 ? o.tam / 2 : o.tam / 2;
+      const ctr = c.c.clone().addScaledVector(n, Math.max(.001, o.sep));
+      const vs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const vi = nuevoV(ctr.clone().addScaledVector(U, a * w2).addScaledVector(Vv, b * h2)); if (c.luz) c.luz.forEach((x, j) => M.v[vi][3 + j] = x); return vi; });
+      let m;
+      if (o.tipo === 'propia') { m = matAct; M.mats[m].transp = true; }
+      else { const nom = 'Pegatina ' + o.tipo + ' ' + Math.round(o.sem || 1); m = matTex(nom, () => texPegatina(o.tipo, Math.round(o.sem || 1)), false); M.mats[m].transp = true; M.mats[m].doble = false; }
+      const fi = caraHacia(vs, n, m, undefined);
+      M.f[fi].uv = {q: M.f[fi].i.map(i => { const d = P(i).sub(ctr); return [d.dot(U) / (w2 * 2) + .5, d.dot(Vv) / (h2 * 2) + .5]; })};
+      return {verts: vs, caras: [fi]};
+    }
+  },
+  sombraMancha: {
+    titulo: 'Sombra de mancha',
+    campos: [
+      {id: 'tam', txt: 'Tamaño (× el objeto)', tipo: 'num', v: 1.25, paso: .05, min: .2},
+      {id: 'int', txt: 'Oscuridad (0 a 1)', tipo: 'num', v: .7, paso: .05, min: .05, max: 1},
+      {id: 'forma', txt: 'Forma', tipo: 'sel', v: 'auto', ops: [['auto', 'Según el objeto (redonda o alargada)'], ['redonda', 'Redonda']]},
+      {id: 'sep', txt: 'Separación del suelo (m)', tipo: 'num', v: .02, paso: .005, min: .001},
+    ],
+    nota: 'Selecciona un objeto (sus caras o vértices: un banco, una farola, un coche, una caja): pone debajo una sombra difuminada pegada al suelo, como las sombras de PS2.',
+    ctx() {
+      const idx = indicesSel(); if (!idx.length) return 'Selecciona el objeto que tiene que dar sombra';
+      const bx = new THREE.Box3(); idx.forEach(i => bx.expandByPoint(P(i))); return {min: bx.min.clone(), max: bx.max.clone(), sel: idx};
+    },
+    crear(o, c) {
+      const sel = new Set(c.sel), cx = (c.min.x + c.max.x) / 2, cz = (c.min.z + c.max.z) / 2;
+      // suelo debajo: la cara más alta (que no sea del objeto) que pasa por el centro y queda por debajo de su base
+      let suelo = null;
+      M.f.forEach(f => { if (f.i.some(i => sel.has(i))) return; const st = M.mats[f.m]; if (st && (st.transp || st.aditivo)) return;
+        const ps = f.i.map(P), n = normalDe(f.i); if (n.y < .3) return;
+        let dentro = false; for (let a = 0, b = ps.length - 1; a < ps.length; b = a++) { const A = ps[a], B = ps[b]; if (((A.z > cz) !== (B.z > cz)) && (cx < (B.x - A.x) * (cz - A.z) / (B.z - A.z) + A.x)) dentro = !dentro; }
+        if (!dentro) return; const y = ps[0].y - (n.x * (cx - ps[0].x) + n.z * (cz - ps[0].z)) / n.y; if (y > c.min.y + .15) return;
+        if (!suelo || y > suelo.y) suelo = {y, n}; });
+      if (!suelo) suelo = {y: c.min.y, n: new V3(0, 1, 0)};
+      const n = suelo.n.clone().normalize(), base = new V3(cx, suelo.y, cz).addScaledVector(n, Math.max(.001, o.sep));
+      let rx = Math.max(.2, (c.max.x - c.min.x) / 2) * o.tam, rz = Math.max(.2, (c.max.z - c.min.z) / 2) * o.tam; if (o.forma === 'redonda') rx = rz = Math.max(rx, rz);
+      const ux = new V3(1, 0, 0).addScaledVector(n, -n.x).normalize(), uz = n.clone().cross(ux).normalize().negate();
+      const vs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const vi = nuevoV(base.clone().addScaledVector(ux, a * rx).addScaledVector(uz, b * rz)); M.v[vi][3] = M.v[vi][4] = M.v[vi][5] = 0; return vi; });
+      const pct = Math.round(Math.max(.05, Math.min(1, o.int)) * 20) * 5, m = matTex('Sombra de mancha ' + pct, () => texSombraMancha(pct / 100), false);
+      M.mats[m].transp = true; M.mats[m].color = '#000000';
+      const fi = caraHacia(vs, n, m, undefined); M.f[fi].uv = {q: M.f[fi].i.map(i => { const d = P(i).sub(base); return [d.dot(ux) / (rx * 2) + .5, d.dot(uz) / (rz * 2) + .5]; })};
+      return {verts: vs, caras: [fi]};
+    }
+  },
   carretera: {
     titulo: 'Carretera',
     campos: [
@@ -16657,7 +17200,7 @@ const HERR = {
 
 const herr = {abierto: false, tipo: null, base: null, selBase: null, ctx: null, grupos: 0, id: null, ed: null};
 // ---- objetos editables: cada cara creada por una herramienta lleva f.ob = id, y M.objs[id] guarda cómo se hizo
-const EDITABLES = new Set(['arbol', 'barandilla', 'rayos', 'tendido', 'tuberia', 'escalera', 'carretera']);
+const EDITABLES = new Set(['arbol', 'barandilla', 'rayos', 'tendido', 'tuberia', 'escalera', 'carretera', 'pegatina', 'sombraMancha']);
 const nuevoIdObj = () => 'o' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 const serCtx = c => JSON.parse(JSON.stringify(c));
 function revCtx(x) {
@@ -16678,6 +17221,14 @@ function objDeSel() {
   return fi >= 0 ? M.f[fi].ob : null;
 }
 // Abre el objeto para editarlo: se quita del mapa y se vuelve a crear con la configuración guardada
+// quita los materiales que la vista previa creó y al final no usa nadie (p. ej. pegatinas probadas y cambiadas)
+function limpiarMatsNuevos(n0, crear) {
+  if (!crear) { while (M.mats.length > n0) M.mats.pop(); return; }
+  const usados = new Set(M.f.map(f => f.m)), mapa = new Map(), quedan = M.mats.slice(0, n0); let cambia = false;
+  for (let i = n0; i < M.mats.length; i++) { if (usados.has(i)) { mapa.set(i, quedan.length); quedan.push(M.mats[i]); } else cambia = true; }
+  if (!cambia) return; M.f.forEach(f => { if (f.m >= n0) f.m = mapa.get(f.m); }); if (matAct >= M.mats.length || (matAct >= n0 && !mapa.has(matAct))) matAct = 0; else if (mapa.has(matAct)) matAct = mapa.get(matAct);
+  M.mats.length = 0; quedan.forEach(m => M.mats.push(m));
+}
 function editarObjeto() {
   if (herr.abierto) cerrarHerr(false);
   if (red.abierto) cerrarRedondo(false);
@@ -16707,7 +17258,7 @@ function abrirHerr(tipo, ed) {
   if (grab.on) confirmarGrab();
   const T = HERR[tipo], ctx = ed ? ed.ctx : T.ctx(); if (typeof ctx === 'string') return aviso(ctx);
   herr.tipo = tipo; herr.ctx = ctx; herr.base = estado(); herr.selBase = {v: selV.slice(), f: selF.slice()}; herr.grupos = M.grupos.length; herr.abierto = true;
-  herr.ed = ed || null; herr.id = ed ? ed.id : EDITABLES.has(tipo) ? nuevoIdObj() : null;
+  herr.nm0 = M.mats.length; herr.ed = ed || null; herr.id = ed ? ed.id : EDITABLES.has(tipo) ? nuevoIdObj() : null;
   if (modo === 'd' || modo === 'p') setModo('v');
   const pn = $('#panelHerr'), vals = ed ? {...Object.fromEntries(T.campos.map(c => [c.id, c.v])), ...ed.o} : valoresHerr(tipo); pn.textContent = '';
   const h = document.createElement('h3'); h.textContent = (ed ? 'Editar: ' : '') + T.titulo; pn.append(h);
@@ -16743,6 +17294,7 @@ function cerrarHerr(crear) {
   if (!herr.abierto) return;
   herr.abierto = false; $('#panelHerr').classList.remove('ver');
   const ed = herr.ed; herr.ed = null;
+  limpiarMatsNuevos(herr.nm0 ?? M.mats.length, crear);
   if (ed) { matAct = ed.matAntes; grupoAct = ed.grupoAntes; }
   if (crear) { if (herr.id) guardarObj(herr.id, herr.tipo, leerHerr(), herr.ctx); confirmar(ed ? ed.orig : herr.base); aviso(HERR[herr.tipo].titulo + (ed ? ' cambiada' : ' lista')); }
   else if (ed) { cargarEstado(ed.orig); selV = []; selF = []; tras(); }
@@ -16817,6 +17369,8 @@ const ops = {
   barandilla() { abrirHerr('barandilla'); },
   tendido() { abrirHerr('tendido'); },
   carretera() { abrirHerr('carretera'); },
+  pegatina() { abrirHerr('pegatina'); },
+  sombraMancha() { abrirHerr('sombraMancha'); },
   rayos() { abrirHerr('rayos'); },
   tuberia() { abrirHerr('tuberia'); },
   repetir() { abrirHerr('repetir'); },
@@ -17377,7 +17931,7 @@ function pintarLib() {
     lib.append(t);
   });
   const s = M.mats[matAct]; if (!s) return;
-  $('#mNom').value = s.name; $('#mCol').value = s.color; $('#mAlfa').checked = !!s.alfa; $('#mDoble').checked = !!s.doble; $('#mAdit').checked = !!s.aditivo; $('#mAgua').checked = !!s.agua;
+  $('#mNom').value = s.name; $('#mCol').value = s.color; $('#mAlfa').checked = !!s.alfa; $('#mDoble').checked = !!s.doble; $('#mAdit').checked = !!s.aditivo; $('#mAgua').checked = !!s.agua; $('#mTransp').checked = !!s.transp; $('#mEfecto').value = s.efecto || ''; $('#mEfF').value = s.efF ?? .5; $('#mAnim').value = String(+s.anim || 0); $('#mAnimV').value = s.animV || 1; $('#mPaso').value = s.paso || '';
   [['#mA', s.tex], ['#mB', s.tex2], ['#mC', s.tex3], ['#mD', s.tex4]].forEach(([id, u]) => { const b = $(id); b.classList.toggle('lleno', !!u); b.style.backgroundImage = u ? `url("${u}")` : ''; });
   pintarMascaras();
 }
@@ -17470,6 +18024,24 @@ $('#mCol').oninput = () => { M.mats[matAct].color = $('#mCol').value; reconstrui
 $('#mCol').onchange = () => { pintarLib(); autoguardar(); };
 $('#mAlfa').onchange = () => { M.mats[matAct].alfa = $('#mAlfa').checked; reconstruir(); autoguardar(); };
 $('#mDoble').onchange = () => { M.mats[matAct].doble = $('#mDoble').checked; reconstruir(); autoguardar(); };
+function pintarHalos() {
+  const cont = $('#halos'); if (!cont) return; cont.textContent = '';
+  (M.halos || []).forEach((h, k) => { const d = document.createElement('div'); d.className = 'fila'; d.style.gap = '4px';
+    const c = document.createElement('input'); c.type = 'color'; c.value = h.col || '#ffd9a0'; c.onchange = () => { h.col = c.value; rehacerRetro(); autoguardar(); };
+    const t = document.createElement('input'); t.type = 'number'; t.step = '0.25'; t.min = '0.1'; t.value = h.tam || 1.5; t.title = 'Tamaño (m)'; t.style.width = '54px'; t.onchange = () => { h.tam = Math.max(.1, +t.value || 1.5); rehacerRetro(); autoguardar(); };
+    const i = document.createElement('input'); i.type = 'number'; i.step = '0.1'; i.min = '0'; i.max = '2'; i.value = h.int ?? 1; i.title = 'Intensidad'; i.style.width = '48px'; i.onchange = () => { h.int = Math.max(0, +i.value || 0); rehacerRetro(); autoguardar(); };
+    const x = document.createElement('button'); x.textContent = '×'; x.onclick = () => { op(() => { M.halos.splice(k, 1); }); rehacerRetro(); pintarHalos(); };
+    const l = document.createElement('span'); l.textContent = 'Halo ' + (k + 1); d.append(l, c, t, i, x); cont.append(d); });
+}
+$('#hSel').onclick = () => { const idx = indicesSel(); if (!idx.length) return aviso('Selecciona la bombilla o la cara donde va el halo');
+  const c = new V3(); idx.forEach(i => c.add(P(i))); c.multiplyScalar(1 / idx.length); op(() => { (M.halos = M.halos || []).push({p: c.toArray().map(r2), col: '#ffd9a0', tam: 1.5, int: 1}); }); rehacerRetro(); pintarHalos(); };
+$('#hLuces').onclick = () => { const L = (M.luz && M.luz.puntos) || []; if (!L.length) return aviso('No hay luces puntuales');
+  op(() => { M.halos = M.halos || []; L.forEach(lp => { if ((lp.int ?? 1) < .6 || lp.contra) return; if (M.halos.some(h => Math.hypot(h.p[0] - lp.p[0], h.p[1] - lp.p[1], h.p[2] - lp.p[2]) < .3)) return; M.halos.push({p: lp.p.map(r2), col: lp.col || '#ffd9a0', tam: Math.max(.6, Math.min(3, (lp.radio || 6) * .22)), int: 1}); }); });
+  rehacerRetro(); pintarHalos(); aviso('Halos puestos en las luces'); };
+$('#mTransp').onchange = () => { M.mats[matAct].transp = $('#mTransp').checked; reconstruir(); autoguardar(); };
+['#mEfecto', '#mEfF'].forEach(id => $(id).addEventListener('change', () => { const s = M.mats[matAct]; s.efecto = $('#mEfecto').value; s.efF = Math.max(0, Math.min(1, +$('#mEfF').value || 0)); reconstruir(); autoguardar(); }));
+['#mAnim', '#mAnimV'].forEach(id => $(id).addEventListener('change', () => { const s = M.mats[matAct]; s.anim = +$('#mAnim').value || 0; s.animV = Math.max(.1, +$('#mAnimV').value || 1); reconstruir(); autoguardar(); }));
+$('#mPaso').onchange = () => { M.mats[matAct].paso = $('#mPaso').value; autoguardar(); };
 $('#mAdit').onchange = () => { const s = M.mats[matAct]; s.aditivo = $('#mAdit').checked; if (s.aditivo) s.doble = true; reconstruir(); autoguardar(); };
 $('#mAgua').onchange = () => { M.mats[matAct].agua = $('#mAgua').checked; reconstruir(); autoguardar(); };
 function marAPanel() {
@@ -17806,6 +18378,11 @@ function nuevaMarca(tipo) {
   if (tipo === 'camara') {
     const t = orb.t.clone(), fy = sueloBajo(t);
     mk = {tipo, nombre: 'Camara' + n, p: cam.position.toArray().map(r2), t: t.toArray().map(r2), c: [r2(t.x), r2(fy + 1.5), r2(t.z)], zona: [8, 3, 8], gira: false, fov: 60};
+  } else if (tipo === 'sala' || tipo === 'puerta') {
+    const idx = indicesSel(); let c, z;
+    if (idx.length) { const bx = new THREE.Box3(); idx.forEach(i => bx.expandByPoint(P(i))); bx.expandByScalar(tipo === 'puerta' ? .3 : .05); c = bx.getCenter(new V3()); z = bx.getSize(new V3()); }
+    else { const t = orb.t.clone(), fy = sueloBajo(t); z = tipo === 'puerta' ? new V3(1.5, 2.5, 1) : new V3(8, 3.5, 8); c = new V3(t.x, fy + z.y / 2, t.z); }
+    mk = {tipo, nombre: (tipo === 'sala' ? 'Sala' : 'Puerta') + n, p: c.toArray().map(r2), c: c.toArray().map(r2), zona: z.toArray().map(x => Math.max(.25, r2(x)))};
   } else {
     const p = puntoSuelo();
     mk = {tipo, nombre: (tipo === 'spawn' ? 'Inicio' : 'Punto') + (n > 1 || tipo === 'punto' ? n : ''), p: p.toArray().map(r2), giro: Math.round(orb.yaw * 180 / Math.PI)};
@@ -17816,6 +18393,8 @@ function nuevaMarca(tipo) {
 $('#kSpawn').onclick = () => nuevaMarca('spawn');
 $('#kCam').onclick = () => nuevaMarca('camara');
 $('#kPunto').onclick = () => nuevaMarca('punto');
+$('#kSala').onclick = () => nuevaMarca('sala');
+$('#kPuerta').onclick = () => nuevaMarca('puerta');
 // ================================================================ recuadro con lo que ve una cámara fija
 var pip = {idx: -1, grande: false, cam: new THREE.PerspectiveCamera(60, 4 / 3, 0.05, 3000)};
 try { pip.grande = localStorage.getItem('vertimapa_pip_grande') === '1'; } catch (e) {}
@@ -17885,7 +18464,7 @@ function pintarMarcas() {
   M.marcas.forEach((mk, k) => {
     const d = document.createElement('div'); d.className = 'marca';
     const t = document.createElement('div'); t.className = 't';
-    const b = document.createElement('b'); b.textContent = {spawn: 'INICIO', camara: 'CÁMARA', punto: 'PUNTO'}[mk.tipo];
+    const b = document.createElement('b'); b.textContent = {spawn: 'INICIO', camara: 'CÁMARA', punto: 'PUNTO', sala: 'SALA', puerta: 'PUERTA'}[mk.tipo];
     const n = document.createElement('input'); n.type = 'text'; n.value = mk.nombre; n.onchange = () => { mk.nombre = n.value; autoguardar(); pedir(); };
     const x = document.createElement('button'); x.textContent = '×'; x.onclick = () => { op(() => { M.marcas.splice(k, 1); }); pintarMarcas(); pedir(); };
     t.append(b, n, x); d.append(t);
@@ -17901,6 +18480,13 @@ function pintarMarcas() {
       d.append(fila);
       const g3 = document.createElement('div'); g3.className = 'g3';
       ['ancho', 'alto', 'fondo'].forEach((lab, j) => { const e = document.createElement('input'); e.type = 'number'; e.step = '0.5'; e.value = mk.zona[j]; e.title = 'Zona: ' + lab; e.onchange = () => { mk.zona[j] = Math.max(.5, +e.value || 1); autoguardar(); pedir(); }; g3.append(e); });
+      d.append(g3);
+    } else if (mk.tipo === 'sala' || mk.tipo === 'puerta') {
+      btn('Caja = selección', () => { const idx = indicesSel(); if (!idx.length) return aviso('Selecciona lo que tiene que abarcar'); const bx = new THREE.Box3(); idx.forEach(i => bx.expandByPoint(P(i))); bx.expandByScalar(mk.tipo === 'puerta' ? .3 : .05);
+        const c = bx.getCenter(new V3()), z = bx.getSize(new V3()); mk.c = mk.p = c.toArray().map(r2); mk.zona = z.toArray().map(x => Math.max(.25, r2(x))); }, 'Ajusta la caja a lo seleccionado');
+      d.append(fila);
+      const g3 = document.createElement('div'); g3.className = 'g3';
+      ['ancho', 'alto', 'fondo'].forEach((lab, j) => { const e = document.createElement('input'); e.type = 'number'; e.step = '0.5'; e.value = mk.zona[j]; e.title = lab; e.onchange = () => { mk.zona[j] = Math.max(.25, +e.value || 1); autoguardar(); pedir(); }; g3.append(e); });
       d.append(g3);
     } else {
       btn('Aquí', () => { mk.p = puntoSuelo().toArray().map(r2); }, 'Lo pone en la selección o en el centro de la vista');
@@ -17924,6 +18510,12 @@ function dibujarMarcas() {
       ctx.setLineDash([]);
       if (p && t) linea(p, t, 'rgba(255,150,60,.9)', 1.5);
       if (p) { ctx.fillStyle = '#ff963c'; ctx.fillRect(p.x - 6, p.y - 5, 12, 10); ctx.fillStyle = '#fff'; ctx.fillText('🎥 ' + mk.nombre, p.x + 9, p.y + 4); }
+    } else if (mk.tipo === 'sala' || mk.tipo === 'puerta') {
+      const c = new V3(...mk.c), h = new V3(...mk.zona).multiplyScalar(.5), esq = [], col = mk.tipo === 'sala' ? 'rgba(110,220,140,.6)' : 'rgba(255,215,80,.8)';
+      for (let i = 0; i < 8; i++) esq.push(pantalla(new V3(c.x + (i & 1 ? h.x : -h.x), c.y + (i & 2 ? h.y : -h.y), c.z + (i & 4 ? h.z : -h.z))));
+      ctx.setLineDash(mk.tipo === 'sala' ? [6, 4] : [2, 3]);
+      [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]].forEach(([i, j]) => { if (esq[i] && esq[j]) linea(esq[i], esq[j], col, 1.2); });
+      ctx.setLineDash([]); const q = pantalla(c); if (q) { ctx.fillStyle = col; ctx.fillText((mk.tipo === 'sala' ? '▢ ' : '⇆ ') + mk.nombre, q.x + 6, q.y); }
     } else if (p) {
       const col = mk.tipo === 'spawn' ? '#5fd38a' : '#5ccfff';
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 7); ctx.fill();
@@ -18017,7 +18609,7 @@ function ponerPersonaje(estado, alCargar) {
 }
 $('#bPersonaje').onclick = () => ponerPersonaje(null);
 $('#bCielo').onclick = () => { const pn = $('#panelCielo'); if (!pn.classList.contains('ver') && !cieloOn()) { $('#cTipo').value = 'nublada'; panelACielo(); } pn.classList.toggle('ver'); };
-['#cTipo', '#cNiebla', '#cIni', '#cFin', '#cCol', '#cOsc', '#cAmb', '#cSuc', '#cSucT', '#cChar'].forEach(id => $(id).addEventListener('input', panelACielo));
+['#cTipo', '#cNiebla', '#cIni', '#cFin', '#cCol', '#cOsc', '#cAmb', '#cSuc', '#cSucT', '#cChar', '#cCapas', '#cNubV'].forEach(id => $(id).addEventListener('input', panelACielo));
 $('#cAuto').onclick = () => { const t = CIELOS[$('#cTipo').value]; if (t) { $('#cCol').value = t.niebla; panelACielo(); } };
 $('#cCerrar').onclick = () => $('#panelCielo').classList.remove('ver');
 $('#bProbar').onclick = () => { entrarJuego(); $('#bProbar').blur(); };
@@ -18108,7 +18700,7 @@ function renderJuego() {
   mats.forEach((m, i) => { const st = M.mats[i]; if (st && !st.agua) m.side = st.doble ? THREE.DoubleSide : THREE.FrontSide; });
   const fondo = escena.background; escena.background = new THREE.Color(0x000000);
   ren.setViewport(0, 0, W, H); ren.clear(); escena.background = fondo;
-  pasadaAgua(c, x, y, w, h, 'rtPip');
+  pasadaAgua(c, x, y, w, h, 'rtPip'); pasadaReflejo(c, x, y, w, h);
   ren.setScissorTest(true); ren.setViewport(x, y, w, h); ren.setScissor(x, y, w, h); ren.clear(); ren.render(escena, c);
   ren.setScissorTest(false); ren.setViewport(0, 0, W, H);
   mats.forEach((m, i) => m.side = lados[i]); if (rejilla) rejilla.visible = rv;
@@ -18192,6 +18784,7 @@ function actualizarPaseo(dt) {
 ['#xray', '#espaldas', '#luzVista', '#vNiebla', '#vNieblaCol', '#vNieblaDist'].forEach(id => $(id).addEventListener('input', reconstruir));
 $('#aristas').addEventListener('change', pedir);
 $('#vPS2').onchange = redimensionar;
+$('#vPS2r').onchange = redimensionar;
 $('#snap').onchange = e => { M.snap = Math.max(.01, +e.target.value || 1); ponerRejilla(); autoguardar(); };
 $('#mpt').onchange = e => { M.mpt = Math.max(.05, +e.target.value || 2); reconstruir(); autoguardar(); };
 
@@ -18201,7 +18794,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.52.0';
+const VERSION = '1.53.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -18238,33 +18831,71 @@ async function guardarProyecto() {
 const sano = t => (t || 'mat').normalize('NFD').replace(/[^A-Za-z0-9]+/g, '').slice(0, 24) || 'mat';
 const multiTex = s => !!(s.tex2 || s.tex3 || s.tex4);
 const campoCapa = {B: 'tex2', C: 'tex3', D: 'tex4'};
+// etiquetas para el script de Godot: __T semitransparente, __R reflejo, __B brillo, __A animación, __P pasos
+function etiquetasMat(s) { let t = ''; if (s.transp) t += '__T'; if (s.efecto === 'reflejo') t += '__R' + Math.round((s.efF ?? .5) * 100); if (s.efecto === 'brillo') t += '__B' + Math.round((s.efF ?? .5) * 100);
+  if (+s.anim > 0) t += '__A' + (+s.anim) + 'x' + Math.round((s.animV || 1) * 100); if (s.paso) t += '__P' + s.paso; return t; }
 function matExport(s, i, soloB) {
   const m = new THREE.MeshStandardMaterial({color: new THREE.Color(s.color).convertSRGBToLinear(), roughness: 1, metalness: 0, vertexColors: !soloB});
   const t = soloB ? s[{B: 'tex2', C: 'tex3', D: 'tex4'}[soloB]] : s.tex; if (t) m.map = textura(t);
   if (s.alfa && !soloB) m.alphaTest = 0.5;
   if (s.doble && !soloB) m.side = THREE.DoubleSide;
   if (s.aditivo && !soloB) { m.transparent = true; m.side = THREE.DoubleSide; }
+  if (s.transp && !soloB) { m.transparent = true; m.depthWrite = false; }
   m.name = soloB ? `VMTEX${soloB}_${i}` : (multiTex(s) ? `VMMEZ_${i}_${sano(s.name)}` : s.aditivo ? `VMADD_${i}_${sano(s.name)}` : `VM_${i}_${sano(s.name)}`);
+  if (!soloB) m.name += etiquetasMat(s);
   return m;
 }
 function glbBlob() {
   return new Promise((ok, mal) => {
     const sc = new THREE.Scene(), mats = M.mats.map((s, i) => matExport(s, i, false)), usados = new Set();
+    const colPasos = $('#colPasos') && $('#colPasos').checked, macizo = st => st && !st.alfa && !st.aditivo && !st.transp && !st.agua;
+    // árboles con LOD: van aparte, con su versión simple y su impostor
+    const lods = Object.entries(M.objs || {}).filter(([id, ob]) => ob.tipo === 'arbol' && ob.o && ob.o.lod && M.f.some(f => f.ob === id)), conLod = new Set(lods.map(([id]) => id));
+    // salas: cada cara va a la primera sala que contiene su centro
+    const salas = M.marcas.filter(m => m.tipo === 'sala'), salaDe = f => { if (!salas.length) return -1; let c = [0, 0, 0]; f.i.forEach(i => { c[0] += M.v[i][0]; c[1] += M.v[i][1]; c[2] += M.v[i][2]; }); c = c.map(x => x / f.i.length);
+      return salas.findIndex(sl => [0, 1, 2].every(k => Math.abs(c[k] - sl.c[k]) <= sl.zona[k] / 2 + 1e-4)); };
+    const salaCara = new Map(); if (salas.length) M.f.forEach(f => salaCara.set(f, salaDe(f)));
     M.grupos.forEach((gr, gi) => {
       if (!gr.exportar || !M.f.some(f => f.g === gi)) return;
-      const {g} = geometria(true, f => f.g === gi);
-      if (!g.index.count) return;
       let base = sano(gr.name) || 'capa'; while (usados.has(base)) base += '_';
       usados.add(base);
-      const m = new THREE.Mesh(g, mats); m.name = base + (gr.soloColision ? '-colonly' : (gr.colision && $('#col').checked ? '-col' : '')); sc.add(m);
+      const suf = gr.soloColision ? '-colonly' : (gr.colision && $('#col').checked && !colPasos ? '-col' : '');
+      [-1, ...salas.map((_, k) => k)].forEach(k => {
+        const {g} = geometria(true, f => f.g === gi && !conLod.has(f.ob) && (!salas.length || salaCara.get(f) === k));
+        if (!g.index.count) return;
+        const m = new THREE.Mesh(g, mats); m.name = base + (k >= 0 ? '__SALA_' + sano(salas[k].nombre) : '') + suf; sc.add(m);
+      });
     });
+    if (colPasos && $('#col').checked) {   // colisión simple, partida por tipo de suelo
+      const grCol = new Set(M.grupos.map((gr, gi) => gr.exportar && gr.colision && !gr.soloColision ? gi : -1).filter(x => x >= 0)), tipos = new Set();
+      M.f.forEach(f => { if (grCol.has(f.g) && macizo(M.mats[f.m])) tipos.add(M.mats[f.m].paso || 'general'); });
+      tipos.forEach(tp => { const {g} = geometria(true, f => grCol.has(f.g) && macizo(M.mats[f.m]) && (M.mats[f.m].paso || 'general') === tp); if (!g.index.count) return;
+        const m = new THREE.Mesh(g, mats); m.name = 'VMCOL_' + tp + '-colonly'; sc.add(m); });
+    }
+    lods.forEach(([id, ob], k) => {
+      const d1 = Math.round(ob.o.lod1 || 20), d2 = Math.round(Math.max(ob.o.lod2 || 45, d1 + 1)), nodo = new THREE.Object3D(); nodo.name = `VMLOD_${k}_${d1}_${d2}`;
+      const g0 = geometria(true, f => f.ob === id).g, m0 = new THREE.Mesh(g0, mats); m0.name = 'L0'; nodo.add(m0);
+      const g1 = geometria(true, f => f.ob === id && (!M.mats[f.m].alfa || ((f.i[0] * 2654435761) >>> 0) % 100 < 45)).g, m1 = new THREE.Mesh(g1, mats); m1.name = 'L1'; nodo.add(m1);
+      const imp = impostor(id); if (imp) { imp.name = 'L2'; imp.material.name = `VMIMP_${k}`; nodo.add(imp); }
+      const gr = M.grupos[(M.f.find(f => f.ob === id) || {}).g]; if (gr && gr.colision && $('#col').checked && !colPasos) { const gc = geometria(true, f => f.ob === id && macizo(M.mats[f.m])).g; if (gc.index.count) { const mc = new THREE.Mesh(gc, mats); mc.name = 'Tronco-colonly'; nodo.add(mc); } }
+      sc.add(nodo);
+    });
+    M.marcas.forEach(mk => { if (mk.tipo !== 'sala' && mk.tipo !== 'puerta') return; const o = new THREE.Object3D(); o.name = (mk.tipo === 'sala' ? 'VMSALA_' : 'VMPUERTA_') + sano(mk.nombre); o.position.set(...mk.c); o.scale.set(...mk.zona); sc.add(o); });
+    (M.halos || []).forEach((h, k) => { const o = new THREE.Object3D(); o.name = `VMHALO_${k}_${(h.col || '#ffd9a0').slice(1)}_${Math.round((h.tam || 1.5) * 100)}_${Math.round((h.int ?? 1) * 100)}`; o.position.set(...h.p); sc.add(o); });
+    if (retro.capas.children.length) { const cap = new THREE.Object3D(); cap.name = 'VMCIELO_' + Math.round((M.cielo.nubesV ?? 1) * 100);
+      retro.capas.children.forEach((c, k) => { const nom = c === retro.montes ? 'montes' : c === retro.nubes ? 'nubes' : 'luna';
+        let geo = c.geometry ? c.geometry.clone() : new THREE.PlaneGeometry(1, 1), mt;
+        if (nom === 'nubes') mt = new THREE.MeshStandardMaterial({map: c.material.uniforms.t.value, color: c.material.uniforms.col.value, transparent: true});
+        else mt = new THREE.MeshStandardMaterial({map: c.material.map, color: c.material.color, transparent: true, side: THREE.DoubleSide});
+        mt.name = 'VMCIELOMAT_' + nom; const me = new THREE.Mesh(geo, mt); me.name = 'VMCIELO_' + nom; me.position.copy(c.position); me.rotation.copy(c.rotation); me.scale.copy(c.scale); cap.add(me); });
+      sc.add(cap); }
     M.marcas.forEach((mk, k) => {
       const nom = sano(mk.nombre) || ('m' + k);
       if (mk.tipo === 'camara') {
         const c = new THREE.PerspectiveCamera(mk.fov || 60, 4 / 3, 0.05, 500); c.name = `VMCAM_${nom}${mk.gira ? '__G' : ''}`;
         c.position.set(...mk.p); c.lookAt(new V3(...mk.t)); sc.add(c);
         const z = new THREE.Object3D(); z.name = `VMZONA_${nom}${mk.gira ? '__G' : ''}`; z.position.set(...mk.c); z.scale.set(...mk.zona); sc.add(z);
-      } else {
+      } else if (mk.tipo === 'spawn' || mk.tipo === 'punto') {
         const o = new THREE.Object3D(); o.name = (mk.tipo === 'spawn' ? 'VMSPAWN_' : 'VMPUNTO_') + nom;
         o.position.set(...mk.p); o.rotation.y = (mk.giro || 0) * Math.PI / 180; sc.add(o);
       }
@@ -18284,6 +18915,30 @@ function glbBlob() {
     });
     new THREE.GLTFExporter().parse(sc, res => ok(new Blob([res], {type: 'model/gltf-binary'})), mal, {binary: true});
   });
+}
+// impostor: el árbol pintado en dos planos cruzados (de frente y de lado), para verlo de muy lejos
+function impostor(id) {
+  const fis = M.f.filter(f => f.ob === id); if (!fis.length) return null;
+  const bx = new THREE.Box3(); fis.forEach(f => f.i.forEach(i => bx.expandByPoint(P(i)))); const c = bx.getCenter(new V3()), sz = bx.getSize(new V3());
+  const ancho = Math.max(sz.x, sz.z), alto = sz.y, R0 = 128, Hh = Math.max(32, Math.min(256, Math.round(R0 * alto / Math.max(ancho, .1))));
+  const {g} = geometria(false, f => f.ob === id), mats = M.mats.map(matVista); mats.forEach(m => { if (m.uniforms && m.uniforms.niebla) { m.uniforms.niebla.value = 0; m.uniforms.amb.value = new V3(1, 1, 1); m.uniforms.suc.value = 0; m.uniforms.charc.value = 0; } m.side = THREE.DoubleSide; });
+  const sc = new THREE.Scene(), me = new THREE.Mesh(g, mats); sc.add(me);
+  const rt = new THREE.WebGLRenderTarget(R0, Hh), lienzoI = document.createElement('canvas'); lienzoI.width = R0 * 2; lienzoI.height = Hh; const cx = lienzoI.getContext('2d'), buf = new Uint8Array(R0 * Hh * 4);
+  const ps2 = UG.ps2.value; UG.ps2.value = 0; const prev = ren.getRenderTarget(), cc = new THREE.Color(), ca = ren.getClearAlpha(); ren.getClearColor(cc);
+  [[0, 0, 1], [1, 0, 0]].forEach((d, k) => {
+    const cam2 = new THREE.OrthographicCamera(-ancho / 2, ancho / 2, alto / 2, -alto / 2, .01, ancho * 4 + 10); cam2.position.copy(c).add(new V3(...d).multiplyScalar(ancho * 2 + 2)); cam2.lookAt(c);
+    ren.setRenderTarget(rt); ren.setClearColor(0x000000, 0); ren.clear(); ren.render(sc, cam2); ren.readRenderTargetPixels(rt, 0, 0, R0, Hh, buf);
+    const im = cx.createImageData(R0, Hh); for (let y = 0; y < Hh; y++) for (let x = 0; x < R0; x++) { const o = ((Hh - 1 - y) * R0 + x) * 4, q = (y * R0 + x) * 4; for (let j = 0; j < 4; j++) im.data[q + j] = buf[o + j]; im.data[q + 3] = buf[o + 3] > 100 ? 255 : 0; }
+    cx.putImageData(im, k * R0, 0);
+  });
+  ren.setRenderTarget(prev); ren.setClearColor(cc, ca); UG.ps2.value = ps2; rt.dispose(); mats.forEach(m => m.dispose()); g.dispose();
+  // dos quads cruzados: el de frente usa la mitad izquierda de la imagen y el de lado la derecha
+  const y0 = bx.min.y, y1 = bx.max.y, h = ancho / 2, pos = [], uv = [], ind = [];
+  [[[c.x - h, c.z], [c.x + h, c.z], 0], [[c.x, c.z + h], [c.x, c.z - h], .5]].forEach(([a, b, u0], k) => { const o = k * 4;
+    pos.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]); uv.push(u0, 0, u0 + .5, 0, u0 + .5, 1, u0, 1); ind.push(o, o + 1, o + 2, o, o + 2, o + 3); });
+  const gi = new THREE.BufferGeometry(); gi.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gi.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gi.setAttribute('color', new THREE.Float32BufferAttribute(new Array(24).fill(1), 3)); gi.setIndex(ind); gi.computeVertexNormals();
+  const tx = new THREE.CanvasTexture(lienzoI); tx.magFilter = THREE.NearestFilter;
+  return new THREE.Mesh(gi, new THREE.MeshStandardMaterial({map: tx, alphaTest: .5, side: THREE.DoubleSide, vertexColors: true, roughness: 1, metalness: 0}));
 }
 async function exportarGLB(nuevo) {
   if (!M.f.length) return aviso('No hay caras que exportar');
@@ -18309,7 +18964,7 @@ async function leerArchivo(f, h) {
     const o = JSON.parse(txt);
     if (!Array.isArray(o.v) || !Array.isArray(o.f)) throw new Error('no es un proyecto de Vertimapa');
     hist.length = 0; fut.length = 0;
-    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar, giroRej: o.giroRej, objs: o.objs, cielo: o.cielo});
+    M = migrar({v: o.v, f: o.f, mats: o.mats, snap: o.snap, mpt: o.mpt, luz: o.luz, grupos: o.grupos, marcas: o.marcas, mar: o.mar, giroRej: o.giroRej, objs: o.objs, cielo: o.cielo, halos: o.halos});
     hJSON = h; selV = []; selF = []; matAct = 0; reiniciarPlano(); aplicarAjustes(); reconstruir(); centrar(); autoguardar();
     const conHist = cargarHistorial(o.historial); guardarHistorialPronto();
     aviso('Abierto: ' + f.name + (conHist ? ` · ${hist.length} pasos para deshacer` : ''));
@@ -18342,7 +18997,7 @@ function extrasDe() { return JSON.stringify({mats: M.mats, luz: M.luz, grupos: M
 function ponerExtras(t) { const e = JSON.parse(t); M.mats = e.mats; M.luz = e.luz; M.grupos = e.grupos; if (e.mar !== undefined) M.mar = e.mar; if (e.mpt) M.mpt = e.mpt; matAct = Math.min(matAct, M.mats.length - 1); aplicarAjustes(); }
 $('#bAbrir').onclick = abrir; $('#bGuardar').onclick = guardarProyecto;
 $('#bGLB').onclick = () => exportarGLB(false); $('#bGLBcomo').onclick = () => exportarGLB(true);
-function aplicarAjustes() { cieloAPanel(); marAPanel(); aplicarGiroRej(); $('#snap').value = M.snap; $('#mpt').value = M.mpt; grupoAct = Math.min(grupoAct, M.grupos.length - 1); ponerRejilla(); pintarLib(); luzAPanel(); pintarCapas(); pintarMarcas(); $('#planoOff').step = paso(); }
+function aplicarAjustes() { cieloAPanel(); if (typeof pintarHalos === 'function') pintarHalos(); marAPanel(); aplicarGiroRej(); $('#snap').value = M.snap; $('#mpt').value = M.mpt; grupoAct = Math.min(grupoAct, M.grupos.length - 1); ponerRejilla(); pintarLib(); luzAPanel(); pintarCapas(); pintarMarcas(); $('#planoOff').step = paso(); }
 let tToast = 0;
 function aviso(t) { const el = $('#toast'); el.textContent = t; el.classList.add('ver'); clearTimeout(tToast); tToast = setTimeout(() => el.classList.remove('ver'), 2400); }
 
