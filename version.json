@@ -1,7 +1,7 @@
 {
-  "version": "1.57.1",
+  "version": "1.58.0",
   "archivo": "Vertimapa.html",
-  "sha256": "14a4813d32ee9c637166272e6f35ea579749e95431c89b5caedb8f01af4770e2",
+  "sha256": "507e1ec99a75b37b9f89c5967c23c9df103714d08f3d547111f5a4c08441b9a2",
   "electron_min": "33.2.1",
-  "notas": "Marcos: mucha más sombra con vertex colors bajo lo que sobresale (cornisas, dinteles, capiteles, florones, travesaños y la parte alta de la puerta), caras de abajo y techo del hueco más oscuros, tramos más cortos para que el degradado se note, y sombra pegada en la pared bajo cada saliente."
+  "notas": "Hueco en pared: 23 puertas de foto real con su propio marco (fotos CC0 de OpenGameArt, recortadas y bajadas a paleta de PS2). El marco sale de la pared con la parte de la foto que lo rodea, el derrame usa el canto del marco y los arcos de la foto encajan con la puerta con arco."
 }
