@@ -1,7 +1,7 @@
 {
-  "version": "1.55.0",
+  "version": "1.55.1",
   "archivo": "Vertimapa.html",
-  "sha256": "a6513f96f8ca78165162d480d99edd12bd555d67560533f3c0bd65d70cd4d7ed",
+  "sha256": "f417334d08d9a2085b70bdd43079d19303ad067a06b13f4884920103d1c4c176",
   "electron_min": "33.2.1",
-  "notas": "Nuevas herramientas: Muro / valla (verja de barrotes 2D, malla de rombos, zócalo con verja, bloques, ladrillo, piedra, chapa, lona de obra, tablas) y Hueco en pared (puerta, puerta doble, arcos, arcada, portón, ventanas, ojo de buey) sobre los cuadros seleccionados de una pared."
+  "notas": "Muros: verja nueva (barrotes con volumen, lanzas con collarín, travesaños dobles, volutas, anillos y algo de óxido abajo) y chapa ondulada nueva (paneles de 1 m distintos con chorreones de óxido desde los remaches y barro abajo, sin mancha repetida)."
 }
