@@ -249,6 +249,8 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <div class="fila">Lluvia (0 a 1) <input id="cLluvia" type="number" step=".1" min="0" max="1" value="0"></div>
     <div class="fila" title="Pasada final sobre la imagen: menos saturación, negros levantados hacia el color de la niebla, resplandor de las luces y viñeta, como en los juegos de PS2">Posproceso PS2 <input id="cPost" type="checkbox"></div>
     <div class="g3" style="margin:2px 0 6px"><label title="Saturación (1 = normal)">Satur.<input id="cSat" type="number" step=".05" min="0" max="1.5" value=".65"></label><label title="Bruma: cuánto suben los negros hacia el color del aire">Bruma<input id="cBruma" type="number" step=".05" min="0" max=".8" value=".22"></label><label title="Resplandor de las luces">Brillo<input id="cGlow" type="number" step=".1" min="0" max="2" value=".5"></label></div>
+    <div class="fila" title="Tiñe toda la imagen (gris medio = sin cambio). Los juegos de PS2 de lluvia tiraban a azul violeta">Tono de la imagen <input id="cTinte" type="color" value="#c4c4c4"></div>
+    <div class="fila" title="1 = normal. Más alto: negros más negros y luces más vivas">Contraste <input id="cCon" type="number" step=".05" min=".5" max="2" value="1"></div>
     <div class="botones" style="margin-bottom:6px"><button id="cLluviaDia" title="Pone el ambiente de lluvia de día de los juegos de catástrofes de PS2: cielo gris lavanda, niebla, suelo mojado, lluvia, resplandor y poca saturación">Ambiente: lluvia de día</button></div>
     <div class="fila">Niebla de distancia <input id="cNiebla" type="checkbox" checked></div>
     <div class="fila" title="Hasta esta distancia no hay niebla">Empieza a (m) <input id="cIni" type="number" step="5" min="0" value="15"></div>
@@ -14272,7 +14274,7 @@ const CIELOS = {
   nublada: {cen: [11, 13, 18], hor: [38, 42, 50], nube: [62, 66, 78], calido: [78, 60, 50], niebla: '#23272e', amb: [.5, .53, .64]},
   luna: {cen: [10, 13, 20], hor: [36, 42, 54], nube: [74, 82, 102], calido: [40, 44, 56], niebla: '#262c36', luna: true, amb: [.56, .62, .8]},
   tormenta: {cen: [6, 7, 9], hor: [22, 25, 26], nube: [40, 44, 44], calido: [30, 34, 30], niebla: '#16191b', amb: [.34, .37, .38]},
-  lluvia: {cen: [146, 146, 166], hor: [186, 182, 200], nube: [168, 166, 184], calido: [190, 180, 196], niebla: '#a19cb2', amb: [.8, .8, .9]},
+  lluvia: {cen: [112, 120, 172], hor: [192, 192, 224], nube: [146, 150, 192], calido: [198, 184, 218], niebla: '#9c9bc4', amb: [.74, .74, .86]},
   gris: {cen: [124, 130, 138], hor: [176, 180, 186], nube: [196, 199, 203], calido: [170, 170, 172], niebla: '#aeb3b8', amb: [.86, .88, .92]},
 };
 const cieloOn = () => M.cielo && M.cielo.tipo && M.cielo.tipo !== 'no' && CIELOS[M.cielo.tipo];
@@ -14325,8 +14327,8 @@ function texCielo(tipo) {
   return cacheCielo[tipo] = t;
 }
 function fondoEscena() { const c = cieloOn(); return c ? texCielo(M.cielo.tipo) : new THREE.Color($('#vNiebla').checked ? $('#vNieblaCol').value : '#24272c'); }
-function cieloAPanel() { const c = M.cielo; $('#cTipo').value = c.tipo || 'no'; $('#cNiebla').checked = !!c.niebla; $('#cIni').value = c.ini; $('#cFin').value = c.fin; $('#cCol').value = c.col; $('#cOsc').checked = c.oscurecer !== false; $('#cAmb').value = c.luzAmb ?? 1; $('#cMoj').value = c.mojado ?? 0; $('#cLluvia').value = c.lluvia ?? 0; $('#cPost').checked = !!c.post; $('#cSat').value = c.sat ?? .65; $('#cBruma').value = c.bruma ?? .22; $('#cGlow').value = c.glow ?? .5; $('#cCapas').checked = !!c.capas; $('#cNubV').value = c.nubesV ?? 1; $('#cSuc').value = c.suc ?? .6; $('#cSucT').value = c.sucT ?? 6; $('#cChar').value = c.charcos ?? .3; $('#bCielo').classList.toggle('on', !!cieloOn()); }
-function panelACielo() { const t = $('#cTipo').value, cambia = t !== M.cielo.tipo; M.cielo = {tipo: t, niebla: $('#cNiebla').checked, ini: +$('#cIni').value || 0, fin: +$('#cFin').value || 70, col: $('#cCol').value, oscurecer: $('#cOsc').checked, luzAmb: +$('#cAmb').value || 0, mojado: +$('#cMoj').value || 0, lluvia: +$('#cLluvia').value || 0, post: $('#cPost').checked, sat: +$('#cSat').value, bruma: +$('#cBruma').value || 0, glow: +$('#cGlow').value || 0, capas: $('#cCapas').checked, nubesV: +$('#cNubV').value || 0, suc: +$('#cSuc').value || 0, sucT: +$('#cSucT').value || 6, charcos: +$('#cChar').value || 0};
+function cieloAPanel() { const c = M.cielo; $('#cTipo').value = c.tipo || 'no'; $('#cNiebla').checked = !!c.niebla; $('#cIni').value = c.ini; $('#cFin').value = c.fin; $('#cCol').value = c.col; $('#cOsc').checked = c.oscurecer !== false; $('#cAmb').value = c.luzAmb ?? 1; $('#cMoj').value = c.mojado ?? 0; $('#cLluvia').value = c.lluvia ?? 0; $('#cPost').checked = !!c.post; $('#cSat').value = c.sat ?? .65; $('#cBruma').value = c.bruma ?? .22; $('#cGlow').value = c.glow ?? .5; $('#cTinte').value = c.tinte || '#c4c4c4'; $('#cCon').value = c.con ?? 1; $('#cCapas').checked = !!c.capas; $('#cNubV').value = c.nubesV ?? 1; $('#cSuc').value = c.suc ?? .6; $('#cSucT').value = c.sucT ?? 6; $('#cChar').value = c.charcos ?? .3; $('#bCielo').classList.toggle('on', !!cieloOn()); }
+function panelACielo() { const t = $('#cTipo').value, cambia = t !== M.cielo.tipo; M.cielo = {tipo: t, niebla: $('#cNiebla').checked, ini: +$('#cIni').value || 0, fin: +$('#cFin').value || 70, col: $('#cCol').value, oscurecer: $('#cOsc').checked, luzAmb: +$('#cAmb').value || 0, mojado: +$('#cMoj').value || 0, lluvia: +$('#cLluvia').value || 0, post: $('#cPost').checked, sat: +$('#cSat').value, bruma: +$('#cBruma').value || 0, glow: +$('#cGlow').value || 0, tinte: $('#cTinte').value, con: +$('#cCon').value || 1, capas: $('#cCapas').checked, nubesV: +$('#cNubV').value || 0, suc: +$('#cSuc').value || 0, sucT: +$('#cSucT').value || 6, charcos: +$('#cChar').value || 0};
   if (cambia && CIELOS[t]) { M.cielo.col = CIELOS[t].niebla; $('#cCol').value = M.cielo.col; } $('#bCielo').classList.toggle('on', !!cieloOn()); reconstruir(); autoguardar(); }
 function matVista(s) {
   if (s.agua) return matAgua();
@@ -14471,21 +14473,24 @@ function renderConPost(camara, vx, vy, vw, vh) {
   const pr = ren.getPixelRatio(), bw = Math.max(2, Math.round(vw * pr)), bh = Math.max(2, Math.round(vh * pr));
   if (!post.rt) {
     post.rt = new THREE.WebGLRenderTarget(bw, bh); post.esc = new THREE.Scene(); post.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    post.mat = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: {t: {value: null}, res: {value: new THREE.Vector2()}, sat: {value: .7}, bruma: {value: .2}, colB: {value: new THREE.Color()}, glow: {value: .5}, tiempo: UG.tiempo},
+    post.mat = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: {t: {value: null}, res: {value: new THREE.Vector2()}, sat: {value: .7}, bruma: {value: .2}, colB: {value: new THREE.Color()}, glow: {value: .5}, tinte: {value: new THREE.Color(1, 1, 1)}, con: {value: 1}, tiempo: UG.tiempo},
       vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D t; uniform vec2 res; uniform float sat; uniform float bruma; uniform vec3 colB; uniform float glow; varying vec2 vU;
+      fragmentShader: `uniform sampler2D t; uniform vec2 res; uniform float sat; uniform float bruma; uniform vec3 colB; uniform float glow; uniform vec3 tinte; uniform float con; varying vec2 vU;
         vec3 br(vec2 o) { vec3 c = texture2D(t, vU + o / res).rgb; return max(c - 0.55, 0.0); }
         void main(){ vec3 c = texture2D(t, vU).rgb;
           vec3 g = vec3(0.0); for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398; vec2 d = vec2(cos(a), sin(a)); g += br(d * 3.0) + br(d * 7.0) * 0.8 + br(d * 13.0) * 0.6; }
           c += g / 8.0 * glow * 1.6;                                     // resplandor de las luces (el "glow" de PS2)
           float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, sat); // menos saturado
           c = c * (1.0 - bruma) + colB * bruma * (1.1 - l * 0.6);         // bruma: los negros suben hacia el color del aire
+          c *= tinte * 1.3;                                               // tono de color de la escena
+          c = (c - 0.42) * con + 0.42;                                    // contraste
           vec2 q = vU - 0.5; c *= 1.0 - dot(q, q) * 0.35;                // viñeta suave
+          c = max(c, 0.0);
           gl_FragColor = vec4(c, 1.0); }`});
     post.esc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post.mat));
   }
   if (post.rt.width !== bw || post.rt.height !== bh) post.rt.setSize(bw, bh);
-  const c = M.cielo, u = post.mat.uniforms; u.t.value = post.rt.texture; u.res.value.set(bw, bh); u.sat.value = c.sat ?? .65; u.bruma.value = c.bruma ?? .22; u.glow.value = c.glow ?? .5; u.colB.value.set(c.col);
+  const c = M.cielo, u = post.mat.uniforms; u.t.value = post.rt.texture; u.res.value.set(bw, bh); u.sat.value = c.sat ?? .65; u.bruma.value = c.bruma ?? .22; u.glow.value = c.glow ?? .5; u.colB.value.set(c.col); u.tinte.value.set(c.tinte || '#c4c4c4'); u.con.value = c.con ?? 1;
   const sc = ren.getScissorTest(), prev = ren.getRenderTarget(); ren.setScissorTest(false); ren.setRenderTarget(post.rt); ren.clear(); ren.render(escena, camara); ren.setRenderTarget(prev);
   ren.setViewport(vx, vy, vw, vh); if (sc) { ren.setScissorTest(true); ren.setScissor(vx, vy, vw, vh); } ren.render(post.esc, post.cam);
 }
@@ -18750,10 +18755,10 @@ function ponerPersonaje(estado, alCargar) {
 }
 $('#bPersonaje').onclick = () => ponerPersonaje(null);
 $('#bCielo').onclick = () => { const pn = $('#panelCielo'); if (!pn.classList.contains('ver') && !cieloOn()) { $('#cTipo').value = 'nublada'; panelACielo(); } pn.classList.toggle('ver'); };
-['#cTipo', '#cNiebla', '#cIni', '#cFin', '#cCol', '#cOsc', '#cAmb', '#cSuc', '#cSucT', '#cChar', '#cCapas', '#cNubV', '#cMoj', '#cLluvia', '#cPost', '#cSat', '#cBruma', '#cGlow'].forEach(id => $(id).addEventListener('input', panelACielo));
+['#cTipo', '#cNiebla', '#cIni', '#cFin', '#cCol', '#cOsc', '#cAmb', '#cSuc', '#cSucT', '#cChar', '#cCapas', '#cNubV', '#cMoj', '#cLluvia', '#cPost', '#cSat', '#cBruma', '#cGlow', '#cTinte', '#cCon'].forEach(id => $(id).addEventListener('input', panelACielo));
 $('#cAuto').onclick = () => { const t = CIELOS[$('#cTipo').value]; if (t) { $('#cCol').value = t.niebla; panelACielo(); } };
 $('#cLluviaDia').onclick = () => {
-  M.cielo = {...M.cielo, tipo: 'lluvia', niebla: true, ini: 8, fin: 75, col: CIELOS.lluvia.niebla, oscurecer: true, luzAmb: 1, suc: .45, sucT: 6, charcos: .12, mojado: .45, lluvia: .75, post: true, sat: .6, bruma: .24, glow: .6, capas: true, nubesV: 2};
+  M.cielo = {...M.cielo, tipo: 'lluvia', niebla: true, ini: 4, fin: 62, col: CIELOS.lluvia.niebla, oscurecer: true, luzAmb: 1, suc: .5, sucT: 6, charcos: .1, mojado: .5, lluvia: .8, post: true, sat: 1.1, bruma: .05, glow: .8, tinte: '#c0c0dc', con: 1.08, capas: true, nubesV: 2};
   cieloAPanel(); reconstruir(); autoguardar(); aviso('Ambiente de lluvia puesto: ajústalo aquí mismo'); };
 $('#cCerrar').onclick = () => $('#panelCielo').classList.remove('ver');
 $('#bProbar').onclick = () => { entrarJuego(); $('#bProbar').blur(); };

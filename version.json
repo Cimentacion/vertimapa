@@ -1,7 +1,7 @@
 {
-  "version": "1.54.0",
+  "version": "1.54.1",
   "archivo": "Vertimapa.html",
-  "sha256": "f1800218028c95db0f06bd872e08a0b9d68b287103f5af67317e78f5a40d1b3e",
+  "sha256": "444bebc3fb706455350da2fc1fa0433cea489a110c1bcd1a3ff22248eebe1125",
   "electron_min": "33.2.1",
-  "notas": "Ambiente de lluvia de día como en los juegos de catástrofes de PS2: cielo gris lavanda, suelo mojado que refleja, lluvia, posproceso (saturación, bruma, resplandor, viñeta). Se exporta a Godot como WorldEnvironment con lluvia; actualiza vertimapa_import.gd."
+  "notas": "Ambiente de lluvia de día rehecho con los colores de Disaster Report: azul violeta, cielo pálido con bruma, negros profundos, luces vivas. Nuevos controles en Cielo: Tono de la imagen y Contraste."
 }
