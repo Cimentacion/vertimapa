@@ -1,7 +1,7 @@
 {
-  "version": "1.53.0",
+  "version": "1.54.0",
   "archivo": "Vertimapa.html",
-  "sha256": "ae5ef2da92b8315ac1df791406dcce25db7464e77b093a00df872535dd13f361",
+  "sha256": "f1800218028c95db0f06bd872e08a0b9d68b287103f5af67317e78f5a40d1b3e",
   "electron_min": "33.2.1",
-  "notas": "Funciones retro de PS2: vista PS2 real, reflejos de suelo mojado y brillo cromado, animación de colores, materiales semitransparentes, pegatinas, sombras de mancha, halos de luz, capas del cielo (montañas, nubes, luna), LOD con impostor para árboles, salas y puertas, y colisión por tipo de suelo. Actualiza también vertimapa_import.gd en Godot."
+  "notas": "Ambiente de lluvia de día como en los juegos de catástrofes de PS2: cielo gris lavanda, suelo mojado que refleja, lluvia, posproceso (saturación, bruma, resplandor, viñeta). Se exporta a Godot como WorldEnvironment con lluvia; actualiza vertimapa_import.gd."
 }

@@ -237,7 +237,7 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
   <div id="elegirTex"><div class="et-cab"><b id="etTit">Elegir textura</b><input id="etBusca" type="search" placeholder="Buscar…"><button id="etX">×</button></div><div id="etGrid"></div><div class="et-pie"><button id="etArchivo">Desde archivo…</button><button id="etQuitar">Quitar</button></div></div>
   <div id="panelCielo">
     <h3>Cielo y niebla</h3>
-    <div class="fila">Cielo <select id="cTipo"><option value="no">Sin cielo</option><option value="nublada">Noche nublada cerrada</option><option value="luna">Noche nublada con luna</option><option value="tormenta">Noche de tormenta</option><option value="gris">Día gris nublado</option></select></div>
+    <div class="fila">Cielo <select id="cTipo"><option value="no">Sin cielo</option><option value="nublada">Noche nublada cerrada</option><option value="luna">Noche nublada con luna</option><option value="tormenta">Noche de tormenta</option><option value="gris">Día gris nublado</option><option value="lluvia">Día de lluvia (gris lavanda)</option></select></div>
     <div class="fila" title="Vista previa: multiplica los colores del mapa por la luz del cielo (de noche todo más oscuro y azulado). No cambia tus vertex colors">Oscurecer con la luz del cielo <input id="cOsc" type="checkbox" checked></div>
     <div class="fila">Luz del cielo (×) <input id="cAmb" type="number" step=".1" min="0" max="3" value="1"></div>
     <div class="fila" title="Ruido y suciedad sobre todo el mapa (como un shader): manchas en el suelo, grano y chorreones en las paredes">Suciedad (0 a 1) <input id="cSuc" type="number" step=".1" min="0" max="1" value=".6"></div>
@@ -245,6 +245,11 @@ footer{grid-column:1/4;padding:4px 10px;background:var(--panel);border-top:1px s
     <div class="fila" title="Charcos en el suelo que reflejan el color del cielo">Charcos (0 a 1) <input id="cChar" type="number" step=".1" min="0" max="1" value=".3"></div>
     <div class="fila" title="Montañas lejanas en un anillo 2D alrededor del mapa, un techo de nubes que se mueve y, con luna, la luna. Se exportan a Godot y siguen a la cámara">Capas: montañas, nubes y luna <input id="cCapas" type="checkbox"></div>
     <div class="fila">Velocidad de las nubes <input id="cNubV" type="number" step=".5" min="0" value="1"></div>
+    <div class="fila" title="Todo lo llano refleja la escena dada la vuelta, con manchas más y menos mojadas, como el asfalto con lluvia">Suelo mojado (0 a 1) <input id="cMoj" type="number" step=".1" min="0" max="1" value="0"></div>
+    <div class="fila">Lluvia (0 a 1) <input id="cLluvia" type="number" step=".1" min="0" max="1" value="0"></div>
+    <div class="fila" title="Pasada final sobre la imagen: menos saturación, negros levantados hacia el color de la niebla, resplandor de las luces y viñeta, como en los juegos de PS2">Posproceso PS2 <input id="cPost" type="checkbox"></div>
+    <div class="g3" style="margin:2px 0 6px"><label title="Saturación (1 = normal)">Satur.<input id="cSat" type="number" step=".05" min="0" max="1.5" value=".65"></label><label title="Bruma: cuánto suben los negros hacia el color del aire">Bruma<input id="cBruma" type="number" step=".05" min="0" max=".8" value=".22"></label><label title="Resplandor de las luces">Brillo<input id="cGlow" type="number" step=".1" min="0" max="2" value=".5"></label></div>
+    <div class="botones" style="margin-bottom:6px"><button id="cLluviaDia" title="Pone el ambiente de lluvia de día de los juegos de catástrofes de PS2: cielo gris lavanda, niebla, suelo mojado, lluvia, resplandor y poca saturación">Ambiente: lluvia de día</button></div>
     <div class="fila">Niebla de distancia <input id="cNiebla" type="checkbox" checked></div>
     <div class="fila" title="Hasta esta distancia no hay niebla">Empieza a (m) <input id="cIni" type="number" step="5" min="0" value="15"></div>
     <div class="fila" title="A esta distancia ya no se ve nada: solo el color de la niebla">Lo tapa todo a (m) <input id="cFin" type="number" step="5" min="1" value="70"></div>
@@ -13114,6 +13119,8 @@ extends EditorScenePostImport
 ##   activa SSR en el WorldEnvironment), __B brillo (cromado), __A animación de color (parpadeo, encender,
 ##   pulso, brillo de agua), __P tipo de pasos (meta "paso" del material).
 ## - VMHALO_* -> halos que miran a cámara, suman luz y se apagan si algo los tapa (con colisión).
+## - VMENT_* -> WorldEnvironment (cielo, niebla por distancia, saturación, resplandor, SSR si el suelo está
+##   mojado) y lluvia que sigue a la cámara. Si tu juego ya pone su propio entorno, borra el nodo "Ambiente".
 ## - VMCIELO_* -> montañas lejanas, nubes que se mueven y luna, que siguen a la cámara.
 ## - VMLOD_* -> árbol con L0 (entero), L1 (simple) e L2 (impostor 2D) por distancia (visibility range).
 ## - VMSALA_* / VMPUERTA_* -> nodo "Salas": solo se ve la sala donde está el jugador (grupo "jugador",
@@ -13303,6 +13310,13 @@ func _process(_delta: float) -> void:
 	for n in _nodos:
 		for nodo in _nodos[n]:
 			nodo.visible = donde == "" or ver.has(n)
+"""
+const LLUVIA_CODE := """extends GPUParticles3D
+## Lluvia de Vertimapa: sigue a la cámara.
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		global_position = cam.global_position + Vector3(0, 7, 0)
 """
 const SCRIPT_ZONA := "res://scripts/zona_camara.gd"
 
@@ -13593,6 +13607,80 @@ func _retro(scene: Node) -> void:
 			mi.transform = (n as Node3D).transform
 			n.get_parent().add_child(mi)
 			mi.owner = scene
+			n.get_parent().remove_child(n)
+			n.free()
+		elif nom.begins_with("VMENT_") and n is Node3D:
+			# VMENT_<tipo>_<horizonte>_<cenit>_<niebla>_<inicio>_<fin>_<saturación*100>_<brillo*100>_<lluvia*100>_<bruma*100>_<mojado*100>
+			var p := nom.split("_")
+			if p.size() >= 12:
+				var env := Environment.new()
+				var cielo := Sky.new()
+				var psm := ProceduralSkyMaterial.new()
+				psm.sky_top_color = Color("#" + p[3])
+				psm.sky_horizon_color = Color("#" + p[2])
+				psm.ground_horizon_color = Color("#" + p[2])
+				psm.ground_bottom_color = Color("#" + p[4])
+				psm.sun_angle_max = 0.0
+				cielo.sky_material = psm
+				env.background_mode = Environment.BG_SKY
+				env.sky = cielo
+				env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+				env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+				if float(p[5]) >= 0.0:
+					env.fog_enabled = true
+					env.fog_light_color = Color("#" + p[4])
+					env.set("fog_mode", 1)
+					env.set("fog_depth_begin", float(p[5]))
+					env.set("fog_depth_end", float(p[6]))
+					env.fog_density = 0.02
+				var sat := float(p[7]) / 100.0
+				var brillo := float(p[8]) / 100.0
+				var bruma := float(p[10]) / 100.0
+				if sat != 1.0 or bruma > 0.0:
+					env.adjustment_enabled = true
+					env.adjustment_saturation = sat
+					env.adjustment_brightness = 1.0 + bruma * 0.3
+					env.adjustment_contrast = 1.0 - bruma * 0.6
+				if brillo > 0.0:
+					env.glow_enabled = true
+					env.glow_intensity = brillo * 1.2
+					env.glow_bloom = 0.1 * brillo
+					env.glow_hdr_threshold = 0.85
+				if float(p[11]) > 0.0:
+					env.ssr_enabled = true
+				var we := WorldEnvironment.new()
+				we.name = "Ambiente"
+				we.environment = env
+				scene.add_child(we)
+				we.owner = scene
+				var ll := float(p[9]) / 100.0
+				if ll > 0.0:
+					var gp := GPUParticles3D.new()
+					gp.name = "Lluvia"
+					gp.amount = int(600 + 2400 * ll)
+					gp.lifetime = 0.9
+					gp.visibility_aabb = AABB(Vector3(-16, -20, -16), Vector3(32, 30, 32))
+					var pm := ParticleProcessMaterial.new()
+					pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+					pm.emission_box_extents = Vector3(14, 1, 14)
+					pm.direction = Vector3(0.12, -1, 0)
+					pm.spread = 2.0
+					pm.initial_velocity_min = 16.0
+					pm.initial_velocity_max = 19.0
+					pm.gravity = Vector3.ZERO
+					gp.process_material = pm
+					var q := QuadMesh.new()
+					q.size = Vector2(0.015, 0.55)
+					var mm := StandardMaterial3D.new()
+					mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					mm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+					mm.albedo_color = Color(0.88, 0.9, 0.95, 0.18 + 0.22 * ll)
+					q.material = mm
+					gp.draw_pass_1 = q
+					gp.set_script(_script(LLUVIA_CODE))
+					scene.add_child(gp)
+					gp.owner = scene
 			n.get_parent().remove_child(n)
 			n.free()
 		elif nom.begins_with("VMCIELO_") and n is Node3D and n.get_child_count() > 0:
@@ -13968,7 +14056,7 @@ void main(){ vUv = uv; vC = vc; vW = vw; vN = normal; vP = (modelMatrix * vec4(p
 }`;
 const FS = `uniform sampler2D tA; uniform sampler2D tB; uniform sampler2D tC; uniform sampler2D tD; uniform float hasA; uniform float hasB; uniform float hasC; uniform float hasD;
 uniform vec4 mB; uniform vec4 mC; uniform vec4 mD; uniform float sB; uniform float sC; uniform float sD; uniform sampler2D tMB; uniform sampler2D tMC; uniform sampler2D tMD; uniform vec3 col; uniform float luz; uniform float opac;
-uniform float corte; uniform float doble; uniform float niebla; uniform vec3 nCol; uniform float nDist; uniform float nIni; uniform vec3 amb; uniform float ps2; uniform float tiempo; uniform float anim; uniform float animV; uniform float efecto; uniform float efF; uniform sampler2D tRef; uniform vec4 vpRef; uniform sampler2D tEnv; uniform float transp; uniform float enRef; uniform float suc; uniform float sucT; uniform float charc; uniform vec3 cieloC;
+uniform float corte; uniform float doble; uniform float niebla; uniform vec3 nCol; uniform float nDist; uniform float nIni; uniform vec3 amb; uniform float ps2; uniform float tiempo; uniform float anim; uniform float animV; uniform float efecto; uniform float efF; uniform sampler2D tRef; uniform vec4 vpRef; uniform sampler2D tEnv; uniform float transp; uniform float enRef; uniform float mojado; uniform float refY; uniform float suc; uniform float sucT; uniform float charc; uniform vec3 cieloC;
 varying vec2 vUv; varying vec4 vC; varying vec2 vW; varying vec3 vN; varying float vD; varying vec3 vP;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vno(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x), u.y); }
@@ -14006,6 +14094,7 @@ float peso(float pintado, vec4 p, float sua, float img, vec2 q) {
   return m * (1.0 - clamp(pintado, 0.0, 1.0));
 }
 void main(){
+  if (enRef > 0.5 && vP.y < refY + 0.03) discard;   // en la pasada del reflejo no se dibuja lo que queda bajo el suelo
   vec4 a = hasA > 0.5 ? texture2D(tA, vUv) : vec4(1.0);
   if (corte > 0.5 && a.a < 0.5) discard;
   vec3 base = a.rgb;
@@ -14034,10 +14123,12 @@ void main(){
   if (suc > 0.001 || charc > 0.001) c = ensuciar(c);
   c *= amb;
   if (niebla > 0.5) c = mix(c, nCol, smoothstep(nIni, nDist, vD));
-  if (efecto > 0.5 && efecto < 1.5) {   // reflejo: la escena dada la vuelta, con ondas y más fuerte de canto
+  float refl = (efecto > 0.5 && efecto < 1.5) ? efF : 0.0;
+  if (mojado > 0.001 && nn.y > 0.9 && abs(vP.y - refY) < 0.35) refl = max(refl, mojado * (0.55 + 0.45 * vno(vP.xz * 0.35)));   // suelo mojado: todo lo llano refleja
+  if (refl > 0.001) {   // reflejo: la escena dada la vuelta, con ondas y más fuerte de canto
     vec2 su = (gl_FragCoord.xy - vpRef.xy) / vpRef.zw + (vec2(vno(vP.xz * 3.0 + tiempo * 0.7), vno(vP.xz * 3.0 - tiempo * 0.6 + 4.0)) - 0.5) * 0.012;
     vec3 vv = normalize(cameraPosition - vP); float fr = mix(0.35, 1.0, pow(1.0 - abs(dot(nn, vv)), 2.0));
-    c = mix(c, texture2D(tRef, su).rgb, clamp(efF * fr, 0.0, 1.0));
+    c = mix(c * (1.0 - 0.3 * refl), texture2D(tRef, su).rgb * 0.72, clamp(refl * fr, 0.0, 1.0));   // mojado: más oscuro y con el reflejo algo apagado
   }
   if (ps2 > 0.5) {   // tramado 4x4 y color de 15 bits
     vec2 fc = floor(gl_FragCoord.xy); vec2 hh = floor(fc * 0.5);
@@ -14181,6 +14272,7 @@ const CIELOS = {
   nublada: {cen: [11, 13, 18], hor: [38, 42, 50], nube: [62, 66, 78], calido: [78, 60, 50], niebla: '#23272e', amb: [.5, .53, .64]},
   luna: {cen: [10, 13, 20], hor: [36, 42, 54], nube: [74, 82, 102], calido: [40, 44, 56], niebla: '#262c36', luna: true, amb: [.56, .62, .8]},
   tormenta: {cen: [6, 7, 9], hor: [22, 25, 26], nube: [40, 44, 44], calido: [30, 34, 30], niebla: '#16191b', amb: [.34, .37, .38]},
+  lluvia: {cen: [146, 146, 166], hor: [186, 182, 200], nube: [168, 166, 184], calido: [190, 180, 196], niebla: '#a19cb2', amb: [.8, .8, .9]},
   gris: {cen: [124, 130, 138], hor: [176, 180, 186], nube: [196, 199, 203], calido: [170, 170, 172], niebla: '#aeb3b8', amb: [.86, .88, .92]},
 };
 const cieloOn = () => M.cielo && M.cielo.tipo && M.cielo.tipo !== 'no' && CIELOS[M.cielo.tipo];
@@ -14194,7 +14286,7 @@ function unifNiebla() {
 }
 const cacheCielo = {};
 // uniformes compartidos por todos los materiales (tiempo, vista PS2 real, reflejo y entorno)
-const UG = {tiempo: {value: 0}, ps2: {value: 0}, ps2Res: {value: new THREE.Vector2(512, 448)}, tRef: {value: null}, enRef: {value: 0}, vpRef: {value: new THREE.Vector4(0, 0, 1, 1)}, tEnv: {value: null}};
+const UG = {tiempo: {value: 0}, ps2: {value: 0}, ps2Res: {value: new THREE.Vector2(512, 448)}, tRef: {value: null}, enRef: {value: 0}, mojado: {value: 0}, refY: {value: -1e5}, vpRef: {value: new THREE.Vector4(0, 0, 1, 1)}, tEnv: {value: null}};
 let texEnvBase = null;
 function texEnvDefecto() {   // entorno para el brillo cuando no hay cielo: cielo claro arriba, suelo oscuro abajo
   if (texEnvBase) return texEnvBase;
@@ -14203,7 +14295,7 @@ function texEnvDefecto() {   // entorno para el brillo cuando no hay cielo: ciel
   for (let i = 0; i < 14; i++) { x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(i * 9.3 % 128, 20 + (i * 7) % 8, 6, 2); }
   return texEnvBase = new THREE.CanvasTexture(cv);
 }
-const unifRetro = s => ({tiempo: UG.tiempo, enRef: UG.enRef, ps2: UG.ps2, ps2Res: UG.ps2Res, tRef: UG.tRef, vpRef: UG.vpRef, tEnv: UG.tEnv,
+const unifRetro = s => ({tiempo: UG.tiempo, enRef: UG.enRef, mojado: UG.mojado, refY: UG.refY, ps2: UG.ps2, ps2Res: UG.ps2Res, tRef: UG.tRef, vpRef: UG.vpRef, tEnv: UG.tEnv,
   anim: {value: +s.anim || 0}, animV: {value: +s.animV || 1}, efecto: {value: s.efecto === 'reflejo' ? 1 : s.efecto === 'brillo' ? 2 : 0}, efF: {value: s.efF ?? .5}, transp: {value: s.transp ? 1 : 0}});
 function texCielo(tipo) {
   if (cacheCielo[tipo]) return cacheCielo[tipo];
@@ -14233,8 +14325,8 @@ function texCielo(tipo) {
   return cacheCielo[tipo] = t;
 }
 function fondoEscena() { const c = cieloOn(); return c ? texCielo(M.cielo.tipo) : new THREE.Color($('#vNiebla').checked ? $('#vNieblaCol').value : '#24272c'); }
-function cieloAPanel() { const c = M.cielo; $('#cTipo').value = c.tipo || 'no'; $('#cNiebla').checked = !!c.niebla; $('#cIni').value = c.ini; $('#cFin').value = c.fin; $('#cCol').value = c.col; $('#cOsc').checked = c.oscurecer !== false; $('#cAmb').value = c.luzAmb ?? 1; $('#cCapas').checked = !!c.capas; $('#cNubV').value = c.nubesV ?? 1; $('#cSuc').value = c.suc ?? .6; $('#cSucT').value = c.sucT ?? 6; $('#cChar').value = c.charcos ?? .3; $('#bCielo').classList.toggle('on', !!cieloOn()); }
-function panelACielo() { const t = $('#cTipo').value, cambia = t !== M.cielo.tipo; M.cielo = {tipo: t, niebla: $('#cNiebla').checked, ini: +$('#cIni').value || 0, fin: +$('#cFin').value || 70, col: $('#cCol').value, oscurecer: $('#cOsc').checked, luzAmb: +$('#cAmb').value || 0, capas: $('#cCapas').checked, nubesV: +$('#cNubV').value || 0, suc: +$('#cSuc').value || 0, sucT: +$('#cSucT').value || 6, charcos: +$('#cChar').value || 0};
+function cieloAPanel() { const c = M.cielo; $('#cTipo').value = c.tipo || 'no'; $('#cNiebla').checked = !!c.niebla; $('#cIni').value = c.ini; $('#cFin').value = c.fin; $('#cCol').value = c.col; $('#cOsc').checked = c.oscurecer !== false; $('#cAmb').value = c.luzAmb ?? 1; $('#cMoj').value = c.mojado ?? 0; $('#cLluvia').value = c.lluvia ?? 0; $('#cPost').checked = !!c.post; $('#cSat').value = c.sat ?? .65; $('#cBruma').value = c.bruma ?? .22; $('#cGlow').value = c.glow ?? .5; $('#cCapas').checked = !!c.capas; $('#cNubV').value = c.nubesV ?? 1; $('#cSuc').value = c.suc ?? .6; $('#cSucT').value = c.sucT ?? 6; $('#cChar').value = c.charcos ?? .3; $('#bCielo').classList.toggle('on', !!cieloOn()); }
+function panelACielo() { const t = $('#cTipo').value, cambia = t !== M.cielo.tipo; M.cielo = {tipo: t, niebla: $('#cNiebla').checked, ini: +$('#cIni').value || 0, fin: +$('#cFin').value || 70, col: $('#cCol').value, oscurecer: $('#cOsc').checked, luzAmb: +$('#cAmb').value || 0, mojado: +$('#cMoj').value || 0, lluvia: +$('#cLluvia').value || 0, post: $('#cPost').checked, sat: +$('#cSat').value, bruma: +$('#cBruma').value || 0, glow: +$('#cGlow').value || 0, capas: $('#cCapas').checked, nubesV: +$('#cNubV').value || 0, suc: +$('#cSuc').value || 0, sucT: +$('#cSucT').value || 6, charcos: +$('#cChar').value || 0};
   if (cambia && CIELOS[t]) { M.cielo.col = CIELOS[t].niebla; $('#cCol').value = M.cielo.col; } $('#bCielo').classList.toggle('on', !!cieloOn()); reconstruir(); autoguardar(); }
 function matVista(s) {
   if (s.agua) return matAgua();
@@ -14334,7 +14426,8 @@ function rehacerRetro() {
   retro.halos.children.slice().forEach(c => { retro.halos.remove(c); c.material.dispose(); });
   (M.halos || []).forEach(h => { const m = new THREE.SpriteMaterial({map: texHalo(), color: new THREE.Color(h.col || '#ffd9a0'), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false});
     const sp = new THREE.Sprite(m); sp.position.set(...h.p); sp.scale.setScalar(h.tam || 1.5); sp.userData = {base: h.int ?? 1, vis: 1}; m.opacity = sp.userData.base; retro.halos.add(sp); });
-  rehacerCapas();
+  rehacerCapas(); rehacerLluvia();
+  UG.mojado.value = cieloOn() ? Math.max(0, Math.min(1, +M.cielo.mojado || 0)) : 0; if (UG.mojado.value > 0) animado = true;
   if (M.halos && M.halos.length) animado = true;
 }
 function texCapa(tipo) {   // montañas lejanas (silueta) y nubes que se repiten
@@ -14371,7 +14464,52 @@ function rehacerCapas() {
     lu.position.set(Math.cos(el) * Math.cos(az) * 800, Math.sin(el) * 800, Math.cos(el) * Math.sin(az) * 800); lu.scale.setScalar(70); lu.renderOrder = -4; retro.capas.add(lu); retro.luna = lu; }
   animado = true;
 }
+const post = {rt: null, mat: null, esc: null, cam: null};
+function postOn() { const c = cieloOn() ? M.cielo : null; return !!(c && c.post); }
+function renderConPost(camara, vx, vy, vw, vh) {
+  if (!postOn()) { ren.render(escena, camara); return; }
+  const pr = ren.getPixelRatio(), bw = Math.max(2, Math.round(vw * pr)), bh = Math.max(2, Math.round(vh * pr));
+  if (!post.rt) {
+    post.rt = new THREE.WebGLRenderTarget(bw, bh); post.esc = new THREE.Scene(); post.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    post.mat = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: {t: {value: null}, res: {value: new THREE.Vector2()}, sat: {value: .7}, bruma: {value: .2}, colB: {value: new THREE.Color()}, glow: {value: .5}, tiempo: UG.tiempo},
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D t; uniform vec2 res; uniform float sat; uniform float bruma; uniform vec3 colB; uniform float glow; varying vec2 vU;
+        vec3 br(vec2 o) { vec3 c = texture2D(t, vU + o / res).rgb; return max(c - 0.55, 0.0); }
+        void main(){ vec3 c = texture2D(t, vU).rgb;
+          vec3 g = vec3(0.0); for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398; vec2 d = vec2(cos(a), sin(a)); g += br(d * 3.0) + br(d * 7.0) * 0.8 + br(d * 13.0) * 0.6; }
+          c += g / 8.0 * glow * 1.6;                                     // resplandor de las luces (el "glow" de PS2)
+          float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, sat); // menos saturado
+          c = c * (1.0 - bruma) + colB * bruma * (1.1 - l * 0.6);         // bruma: los negros suben hacia el color del aire
+          vec2 q = vU - 0.5; c *= 1.0 - dot(q, q) * 0.35;                // viñeta suave
+          gl_FragColor = vec4(c, 1.0); }`});
+    post.esc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post.mat));
+  }
+  if (post.rt.width !== bw || post.rt.height !== bh) post.rt.setSize(bw, bh);
+  const c = M.cielo, u = post.mat.uniforms; u.t.value = post.rt.texture; u.res.value.set(bw, bh); u.sat.value = c.sat ?? .65; u.bruma.value = c.bruma ?? .22; u.glow.value = c.glow ?? .5; u.colB.value.set(c.col);
+  const sc = ren.getScissorTest(), prev = ren.getRenderTarget(); ren.setScissorTest(false); ren.setRenderTarget(post.rt); ren.clear(); ren.render(escena, camara); ren.setRenderTarget(prev);
+  ren.setViewport(vx, vy, vw, vh); if (sc) { ren.setScissorTest(true); ren.setScissor(vx, vy, vw, vh); } ren.render(post.esc, post.cam);
+}
+// lluvia: rayas que caen alrededor de la cámara
+function rehacerLluvia() {
+  const c = cieloOn() ? M.cielo : null, n = c && c.lluvia > 0 ? Math.round(400 + 2600 * Math.min(1, c.lluvia)) : 0;
+  if (retro.lluvia) { escena.remove(retro.lluvia); retro.lluvia.geometry.dispose(); retro.lluvia.material.dispose(); retro.lluvia = null; }
+  if (!n) return;
+  const pos = new Float32Array(n * 6), gotas = new Float32Array(n * 3); for (let i = 0; i < n; i++) { gotas[i * 3] = (Math.random() - .5) * 28; gotas[i * 3 + 1] = Math.random() * 16 - 6; gotas[i * 3 + 2] = (Math.random() - .5) * 28; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0xdfe4ee, transparent: true, opacity: .18 + .22 * Math.min(1, c.lluvia), depthWrite: false, fog: false}));
+  l.frustumCulled = false; l.renderOrder = 6; l.userData = {gotas, n, t: 0}; escena.add(l); retro.lluvia = l; animado = true;
+}
+function pasoLluvia(camara) {
+  const l = retro.lluvia; if (!l) return; const u = l.userData, ahora = UG.tiempo.value, dt = Math.min(.05, Math.max(0, ahora - (u.t || ahora))); u.t = ahora;
+  const p = l.geometry.attributes.position.array, G = u.gotas, cx = camara.position.x, cy = camara.position.y, cz = camara.position.z, vy = 17, vx = 2.2, largo = .55;
+  for (let i = 0; i < u.n; i++) { let y = G[i * 3 + 1] - vy * dt, x = G[i * 3] + vx * dt; if (y < -6) { y += 16; x = (Math.random() - .5) * 28; } if (x > 14) x -= 28; G[i * 3] = x; G[i * 3 + 1] = y;
+    const X = cx + x, Y = cy + y, Z = cz + G[i * 3 + 2], k = i * 6; p[k] = X; p[k + 1] = Y; p[k + 2] = Z; p[k + 3] = X - vx / vy * largo; p[k + 4] = Y + largo; p[k + 5] = Z; }
+  l.geometry.attributes.position.needsUpdate = true;
+}
 function pasoRetro(camara) {
+  pasoLluvia(camara);
+  if (UG.mojado.value > 0 && (retro.turnoY = (retro.turnoY || 0) + 1) % 8 === 1) {   // el plano del suelo mojado: el suelo bajo lo que miras o bajo el personaje
+    const ref = juego.on && pj.obj ? pj.obj.position : orb.t; UG.refY.value = sueloBajo(new V3(ref.x, ref.y + 1, ref.z)); }
   if (retro.capas.children.length) retro.capas.position.copy(camara.position);
   if (!retro.halos.children.length) return;
   // cada fotograma se comprueba un halo: si algo se pone delante se apaga poco a poco
@@ -14391,16 +14529,19 @@ function datosReflejo() {
   refCache.hay = n > 0; refCache.y = n ? sy / n : 0; return refCache;
 }
 function pasadaReflejo(camara, vx, vy, vw, vh) {
-  const d = datosReflejo(); if (!d.hay) return;
+  const d = datosReflejo(), moj = UG.mojado.value > 0; if (!d.hay && !moj) { UG.refY.value = -1e5; return; }
+  if (!moj) UG.refY.value = d.y - 50;   // sin suelo mojado no se recorta nada
+  const yP = moj ? UG.refY.value : d.y;
   const pr = ren.getPixelRatio(), bw = Math.max(2, Math.round(vw * pr / 2)), bh = Math.max(2, Math.round(vh * pr / 2));
   if (!rtRef) rtRef = new THREE.WebGLRenderTarget(bw, bh); else if (rtRef.width !== bw || rtRef.height !== bh) rtRef.setSize(bw, bh);
   camRef.projectionMatrix.copy(camara.projectionMatrix); camRef.projectionMatrixInverse.copy(camara.projectionMatrixInverse);
-  camRef.matrix.copy(new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * d.y, 0, 0, 1, 0, 0, 0, 0, 1).multiply(camara.matrixWorld)); camRef.updateMatrixWorld(true);
+  camRef.matrix.copy(new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * yP, 0, 0, 1, 0, 0, 0, 0, 1).multiply(camara.matrixWorld)); camRef.updateMatrixWorld(true);
   const mats = [].concat(malla.material), lados = mats.map(m => m.side), vis = mats.map(m => m.visible), rv = rejilla ? rejilla.visible : false;
-  mats.forEach((m, i) => { m.side = THREE.DoubleSide; if (M.mats[i] && M.mats[i].efecto === 'reflejo') m.visible = false; }); if (rejilla) rejilla.visible = false;
+  mats.forEach((m, i) => { m.side = THREE.DoubleSide; if (!moj && M.mats[i] && M.mats[i].efecto === 'reflejo') m.visible = false; }); if (rejilla) rejilla.visible = false;
+  const lv = retro.lluvia ? retro.lluvia.visible : false; if (retro.lluvia) retro.lluvia.visible = false;
   UG.tRef.value = blanco; UG.enRef.value = 1;
   const prev = ren.getRenderTarget(); ren.setRenderTarget(rtRef); ren.clear(); ren.render(escena, camRef); ren.setRenderTarget(prev); UG.enRef.value = 0;
-  mats.forEach((m, i) => { m.side = lados[i]; m.visible = vis[i]; }); if (rejilla) rejilla.visible = rv;
+  mats.forEach((m, i) => { m.side = lados[i]; m.visible = vis[i]; }); if (rejilla) rejilla.visible = rv; if (retro.lluvia) retro.lluvia.visible = lv;
   UG.tRef.value = rtRef.texture; UG.vpRef.value.set(vx * pr, vy * pr, vw * pr, vh * pr);
 }
 const limpia = {alt: false, fija: false};
@@ -14447,9 +14588,9 @@ function pasoBucle(t) {
       const rv = rejilla ? rejilla.visible : false; if (rejilla) rejilla.visible = false;
       const mats = [].concat(malla.material), lados = mats.map(m => m.side);
       mats.forEach((m, i) => { const st = M.mats[i]; if (st && !st.agua) m.side = st.doble ? THREE.DoubleSide : THREE.FrontSide; });
-      ren.render(escena, cam); mats.forEach((m, i) => m.side = lados[i]); if (rejilla) rejilla.visible = rv;
+      renderConPost(cam, 0, 0, W, H); mats.forEach((m, i) => m.side = lados[i]); if (rejilla) rejilla.visible = rv;
       renderPip(); ctx.clearRect(0, 0, W, H);
-    } else { ren.render(escena, cam); renderPip(); dibujar(); }
+    } else { renderConPost(cam, 0, 0, W, H); renderPip(); dibujar(); }
   }
 }
 function redimensionar() {
@@ -18609,8 +18750,11 @@ function ponerPersonaje(estado, alCargar) {
 }
 $('#bPersonaje').onclick = () => ponerPersonaje(null);
 $('#bCielo').onclick = () => { const pn = $('#panelCielo'); if (!pn.classList.contains('ver') && !cieloOn()) { $('#cTipo').value = 'nublada'; panelACielo(); } pn.classList.toggle('ver'); };
-['#cTipo', '#cNiebla', '#cIni', '#cFin', '#cCol', '#cOsc', '#cAmb', '#cSuc', '#cSucT', '#cChar', '#cCapas', '#cNubV'].forEach(id => $(id).addEventListener('input', panelACielo));
+['#cTipo', '#cNiebla', '#cIni', '#cFin', '#cCol', '#cOsc', '#cAmb', '#cSuc', '#cSucT', '#cChar', '#cCapas', '#cNubV', '#cMoj', '#cLluvia', '#cPost', '#cSat', '#cBruma', '#cGlow'].forEach(id => $(id).addEventListener('input', panelACielo));
 $('#cAuto').onclick = () => { const t = CIELOS[$('#cTipo').value]; if (t) { $('#cCol').value = t.niebla; panelACielo(); } };
+$('#cLluviaDia').onclick = () => {
+  M.cielo = {...M.cielo, tipo: 'lluvia', niebla: true, ini: 8, fin: 75, col: CIELOS.lluvia.niebla, oscurecer: true, luzAmb: 1, suc: .45, sucT: 6, charcos: .12, mojado: .45, lluvia: .75, post: true, sat: .6, bruma: .24, glow: .6, capas: true, nubesV: 2};
+  cieloAPanel(); reconstruir(); autoguardar(); aviso('Ambiente de lluvia puesto: ajústalo aquí mismo'); };
 $('#cCerrar').onclick = () => $('#panelCielo').classList.remove('ver');
 $('#bProbar').onclick = () => { entrarJuego(); $('#bProbar').blur(); };
 $('#b1p').onclick = () => { $('#b1p').blur(); if (juego.on) salirJuego(); entrarPaseo(); };
@@ -18701,7 +18845,7 @@ function renderJuego() {
   const fondo = escena.background; escena.background = new THREE.Color(0x000000);
   ren.setViewport(0, 0, W, H); ren.clear(); escena.background = fondo;
   pasadaAgua(c, x, y, w, h, 'rtPip'); pasadaReflejo(c, x, y, w, h);
-  ren.setScissorTest(true); ren.setViewport(x, y, w, h); ren.setScissor(x, y, w, h); ren.clear(); ren.render(escena, c);
+  ren.setScissorTest(true); ren.setViewport(x, y, w, h); ren.setScissor(x, y, w, h); ren.clear(); renderConPost(c, x, y, w, h);
   ren.setScissorTest(false); ren.setViewport(0, 0, W, H);
   mats.forEach((m, i) => m.side = lados[i]); if (rejilla) rejilla.visible = rv;
   ctx.clearRect(0, 0, W, H); ctx.font = '600 12px system-ui,sans-serif'; ctx.fillStyle = '#fff';
@@ -18794,7 +18938,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.53.0';
+const VERSION = '1.54.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
@@ -18882,6 +19026,8 @@ function glbBlob() {
     });
     M.marcas.forEach(mk => { if (mk.tipo !== 'sala' && mk.tipo !== 'puerta') return; const o = new THREE.Object3D(); o.name = (mk.tipo === 'sala' ? 'VMSALA_' : 'VMPUERTA_') + sano(mk.nombre); o.position.set(...mk.c); o.scale.set(...mk.zona); sc.add(o); });
     (M.halos || []).forEach((h, k) => { const o = new THREE.Object3D(); o.name = `VMHALO_${k}_${(h.col || '#ffd9a0').slice(1)}_${Math.round((h.tam || 1.5) * 100)}_${Math.round((h.int ?? 1) * 100)}`; o.position.set(...h.p); sc.add(o); });
+    if (cieloOn()) { const c = M.cielo, P0 = CIELOS[c.tipo], hx = a => a.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), e = new THREE.Object3D();
+      e.name = ['VMENT', c.tipo, hx(P0.hor), hx(P0.cen), (c.col || '#808080').slice(1), Math.round(c.niebla ? c.ini || 0 : -1), Math.round(c.fin || 70), Math.round((c.post ? c.sat ?? .65 : 1) * 100), Math.round((c.post ? c.glow ?? .5 : 0) * 100), Math.round((c.lluvia || 0) * 100), Math.round((c.post ? c.bruma ?? .22 : 0) * 100), Math.round((c.mojado || 0) * 100)].join('_'); sc.add(e); }
     if (retro.capas.children.length) { const cap = new THREE.Object3D(); cap.name = 'VMCIELO_' + Math.round((M.cielo.nubesV ?? 1) * 100);
       retro.capas.children.forEach((c, k) => { const nom = c === retro.montes ? 'montes' : c === retro.nubes ? 'nubes' : 'luna';
         let geo = c.geometry ? c.geometry.clone() : new THREE.PlaneGeometry(1, 1), mt;
