@@ -15718,6 +15718,7 @@ const texBordilloV = () => lienzo(64, 64, (x, r, w, h) => { x.fillStyle = '#8c8a
 const texPinturaV = am => lienzo(32, 32, (x, r, w, h) => { x.fillStyle = am ? '#d8bc48' : '#e4e2da'; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = am ? 'rgba(90,80,40,.35)' : 'rgba(80,80,84,.35)'; x.fillRect(r() * w | 0, r() * h | 0, 1 + (r() * 2 | 0), 1); } });
 // ---- texturas de pegatinas (con alfa) y de la sombra de mancha
 function texSombraMancha(a) { return lienzo(64, 64, (x, r, w, h) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(.45, `rgba(0,0,0,${a * .8})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }); }
+function texSombraSaliente() { return lienzo(32, 64, (x, r, w, h) => { for (let yy = 0; yy < h; yy++) { const t = yy / (h - 1), a = .95 * Math.pow(1 - t, 1.1); for (let xx = 0; xx < w; xx++) { const e = Math.min(xx + .5, w - xx - .5) / (w * .18); x.fillStyle = `rgba(0,0,0,${(a * Math.min(1, e)).toFixed(3)})`; x.fillRect(xx, yy, 1, 1); } } }); }
 function texPegatina(tipo, sem) {
   const W = tipo === 'grafiti' ? 256 : 128, H = tipo === 'grafiti' ? 128 : tipo === 'oxido' || tipo === 'pisadas' ? 256 : tipo === 'cartel' ? 170 : 128;
   return lienzo(W, H, (x, r0, w, h) => {
@@ -16899,19 +16900,20 @@ const HERR = {
       const mHoja = hd && hd[2] ? matTex(hd[2], veg(hd[3], texPintado), hd[4]) : -1; if (mHoja >= 0 && hd[4]) M.mats[mHoja].doble = true;
       const mCristal = matTex('Ventana', veg('Ventana_Cristal', texPintado), false);
       // caja (para montante y vierteaguas): u0..u1, v0..v1 en la pared, de n0 a n1 hacia fuera
-      const TONO_CAJA = [1, .55, .5, 1, .76, .76];   // frente, fondo, abajo, arriba, izquierda, derecha
-      const caja = (u0, u1, w0, w1, n0, n1, m, fArr, tono = 1) => { const P8 = [], VV = []; for (const nn of [n0, n1]) for (const [uu, vv] of [[u0, w0], [u1, w0], [u1, w1], [u0, w1]]) { P8.push(en([uu, vv], nn)); VV.push(vv); }
+      const TONO_CAJA = [1, .5, .3, 1, .62, .62];
+      const salientes = [];   // {u0, u1, w0, z}: lo que queda debajo y más hacia la pared, se oscurece   // frente, fondo, abajo, arriba, izquierda, derecha
+      const caja = (u0, u1, w0, w1, n0, n1, m, fArr, tono = 1) => { if (n1 > .02) salientes.push({u0, u1, w0, z: n1, pared: n0 > -.02}); const P8 = [], VV = []; for (const nn of [n0, n1]) for (const [uu, vv] of [[u0, w0], [u1, w0], [u1, w1], [u0, w1]]) { P8.push(en([uu, vv], nn)); VV.push(vv); }
         const c = P8.reduce((acc, p) => acc.add(p.clone()), new V3()).multiplyScalar(1 / 8);
         [[4, 5, 6, 7], [1, 0, 3, 2], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]].forEach((q, k) => { if (k === 1 && n0 <= .001) return; const ps = q.map(x => P8[x]); const fc = ps.reduce((acc, p) => acc.add(p.clone()), new V3()).multiplyScalar(.25);
           const vs = ps.map((p, jj) => vNuevo(p, (fArr ? fArr(k, jj) : TONO_CAJA[k]) * tono * fy(VV[q[jj]]))); const Lq = ps[0].distanceTo(ps[1]), Hq = ps[1].distanceTo(ps[2]); cara(vs, fc.clone().sub(c), m, [[0, 0], [Lq, 0], [Lq, Hq], [0, Hq]]); }); };
-      formas.forEach(f => { const ps = f.pts, nseg = f.cerrado ? ps.length : ps.length - 1, cx = (f.L + f.R) / 2, cyF = (vb + vt) / 2;
+      formas.forEach(f => { const ps = f.pts, nseg = f.cerrado ? ps.length : ps.length - 1, cx = (f.L + f.R) / 2, cyF = (vb + vt) / 2, v0f = verts.length; salientes.length = 0;
         const yTop = Math.max(...ps.map(p => p[1])), yBot = Math.min(...ps.map(p => p[1]));
         // derrame: el canto del hueco hacia dentro de la pared, más oscuro cuanto más dentro
         if (fondo > 0) for (let k = 0; k < nseg; k++) { const A = ps[k], B = ps[(k + 1) % ps.length];
           if (f.suelo && k === nseg - 1 && Math.abs(A[1] - vb) < eps && Math.abs(B[1] - vb) < eps) continue;
           const qa = [vNuevo(en(A, 0), .8 * fy(A[1])), vNuevo(en(B, 0), .8 * fy(B[1])), vNuevo(en(B, -fondo), .5 * fy(B[1])), vNuevo(en(A, -fondo), .5 * fy(A[1]))];
           const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], hacia = a3([cx, f.suelo && !f.cerrado ? Math.max(cyF, mid[1] - .5) : cyF]).sub(a3(mid));
-          const lg = Math.hypot(B[0] - A[0], B[1] - A[1]); cara(qa, hacia, conMarco ? mMarco : mat, conMarco ? [[0, 0], [0, lg], [fondo * 2, lg], [fondo * 2, 0]] : null); }
+          const lg = Math.hypot(B[0] - A[0], B[1] - A[1]); { const ny = hacia.clone().normalize().dot(V), kk = 1 - (1 - Math.min(1, .8 + .2 * ny)) * vcF; qa.forEach(i => { for (let j = 0; j < 3; j++) M.v[i][3 + j] *= kk; }); } cara(qa, hacia, conMarco ? mMarco : mat, conMarco ? [[0, 0], [0, lg], [fondo * 2, lg], [fondo * 2, 0]] : null); }
         // hoja (puerta, cristal, reja, persiana...)
         if (mHoja >= 0) {
           const rep2 = tp === 'puertaDoble' && hd[5] ? 2 : 1, mont = tp === 'puertaMontante' ? Math.min(.6, (yTop - yBot) * .22) : 0, ySep = yTop - mont;
@@ -16936,7 +16938,7 @@ const HERR = {
               for (let t = 0; t < nn; t++) out.push([A[0] + (B[0] - A[0]) * t / nn, A[1] + (B[1] - A[1]) * t / nn]); }
             if (!cerr) out.push(src[NN - 1].slice()); return out; };
           const paso = {dovelas: .34, ladrillo: .11}[est];
-          const pts = paso ? resamp(ps, paso) : ps.map(p => p.slice()), N = pts.length;
+          const pts = resamp(ps, paso || .5), N = pts.length;   // tramos cortos para que el vertex color tenga dónde degradarse
           let ar = 0; for (let k = 0; k < N; k++) { const A = pts[k], B = pts[(k + 1) % N]; ar += A[0] * B[1] - B[0] * A[1]; } const sgn = ar < 0 ? 1 : -1;
           const nrm = (A, B) => { const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1; return [-dy / l * sgn, dx / l * sgn]; };
           const cacheO = new Map(), offs = d => { if (d === 0) return pts; if (cacheO.has(d)) return cacheO.get(d);
@@ -16953,8 +16955,9 @@ const HERR = {
               const cut = (P1, P2, e) => { if (!e) return [P1, P2]; const dx = P2[0] - P1[0], dy = P2[1] - P1[1], l = Math.hypot(dx, dy) || 1; return [[P1[0] + dx / l * e, P1[1] + dy / l * e], [P2[0] - dx / l * e, P2[1] - dy / l * e]]; };
               const [A2, B2] = cut(A, B, sep), [Ao2, Bo2] = cut(Ao, Bo, sep);
               cara([vNuevo(en(A2, z), .84 * t * fy(A2[1])), vNuevo(en(Ao2, z), t * fy(Ao2[1])), vNuevo(en(Bo2, z), t * fy(Bo2[1])), vNuevo(en(B2, z), .84 * t * fy(B2[1]))], n, mMarco, [[0, acum], [1, acum], [1, acum + lg], [0, acum + lg]]);
-              if (z > 0) { cara([vNuevo(en(Ao2, z), .9 * t * fy(Ao2[1])), vNuevo(en(Ao2, 0), .6 * t * fy(Ao2[1])), vNuevo(en(Bo2, 0), .6 * t * fy(Bo2[1])), vNuevo(en(Bo2, z), .9 * t * fy(Bo2[1]))], a3([mid[0] + (Ao[0] - A[0]), mid[1] + (Ao[1] - A[1])]).sub(a3(mid)), mMarco, [[0, acum], [.3, acum], [.3, acum + lg], [0, acum + lg]]);
-                if (dIn === 0) cara([vNuevo(en(A2, z), .75 * t * fy(A2[1])), vNuevo(en(A2, 0), .6 * t * fy(A2[1])), vNuevo(en(B2, 0), .6 * t * fy(B2[1])), vNuevo(en(B2, z), .75 * t * fy(B2[1]))], a3([cx, cyF]).sub(a3(mid)), mMarco, [[0, acum], [.3, acum], [.3, acum + lg], [0, acum + lg]]);
+              const nO = [Ao[0] - A[0], Ao[1] - A[1]], lO = Math.hypot(nO[0], nO[1]) || 1, cFu = .72 + .28 * nO[1] / lO, cDe = .72 - .28 * nO[1] / lO;   // canto de fuera mira hacia nO, el de dentro al revés
+              if (z > 0) { cara([vNuevo(en(Ao2, z), .9 * cFu * t * fy(Ao2[1])), vNuevo(en(Ao2, 0), .6 * cFu * t * fy(Ao2[1])), vNuevo(en(Bo2, 0), .6 * cFu * t * fy(Bo2[1])), vNuevo(en(Bo2, z), .9 * cFu * t * fy(Bo2[1]))], a3([mid[0] + (Ao[0] - A[0]), mid[1] + (Ao[1] - A[1])]).sub(a3(mid)), mMarco, [[0, acum], [.3, acum], [.3, acum + lg], [0, acum + lg]]);
+                if (dIn === 0) cara([vNuevo(en(A2, z), .75 * cDe * t * fy(A2[1])), vNuevo(en(A2, 0), .6 * cDe * t * fy(A2[1])), vNuevo(en(B2, 0), .6 * cDe * t * fy(B2[1])), vNuevo(en(B2, z), .75 * cDe * t * fy(B2[1]))], a3([cx, cyF]).sub(a3(mid)), mMarco, [[0, acum], [.3, acum], [.3, acum + lg], [0, acum + lg]]);
                 if (paso) { // cantos de las juntas de cada sillar
                   const dir = (P1, P2) => a3(P2).sub(a3(P1));
                   cara([vNuevo(en(A2, z), .7 * t), vNuevo(en(Ao2, z), .7 * t), vNuevo(en(Ao2, 0), .5 * t), vNuevo(en(A2, 0), .5 * t)], dir(B2, A2), mMarco, [[0, 0], [.3, 0], [.3, .2], [0, .2]]);
@@ -16996,6 +16999,17 @@ const HERR = {
                     // vierteaguas de la ventana
           if (!f.suelo && !f.cerrado && o.alfPiedra !== false && ['ventana', 'ventanaArco'].includes(tp)) caja(f.L - mA - .05, f.R + mA + .05, yBot - mA - .06, yBot - mA, -.01, mS + .09, matTex('Marco de piedra', veg('Marco_Piedra', texPintado), false), (k, j) => k === 4 ? .55 : k === 3 ? 1 : .8);
         }
+        // sombra arrojada: lo que queda debajo de cornisas, dinteles, capiteles, florones, travesaños...
+        if (conMarco && mS > 0) salientes.push({u0: f.L, u1: f.R, w0: Math.max(...ps.map(p => p[1])) + .001, z: mS, hoja: true});   // el marco de arriba sobre la hoja
+        if (vcF > 0 && salientes.length) for (let q = v0f; q < verts.length; q++) { const i = verts[q], d = P(i).sub(O), u = d.dot(U), v = d.dot(V), z = d.dot(n);
+          let k2 = 1; salientes.forEach(sa => { if (u < sa.u0 - .03 || u > sa.u1 + .03 || v > sa.w0 + 1e-3 || z > sa.z - 1e-3) return;
+            const alc = (sa.z - Math.max(z, -fondo)) * (sa.hoja ? 1.6 : 2.4) + .06, t = Math.max(0, 1 - (sa.w0 - v) / alc); k2 = Math.min(k2, 1 - .6 * t * t * vcF); });
+          if (k2 < 1) for (let j = 0; j < 3; j++) M.v[i][3 + j] *= k2; }
+        // y en la pared, que no tiene vértices ahí: una sombra pegada (degradado transparente) bajo cada saliente
+        if (vcF > 0) salientes.filter(sa => sa.pared && !sa.hoja).forEach(sa => { const alto = Math.min(.8, sa.z * 3.4 + .08), sep = .004, a0 = sa.u0 - .02, a1 = sa.u1 + .02;
+          const ms = matTex('Sombra de saliente', texSombraSaliente, false); M.mats[ms].transp = true; M.mats[ms].doble = false; M.mats[ms].color = '#000000';
+          const q = [[a0, sa.w0 - alto], [a1, sa.w0 - alto], [a1, sa.w0], [a0, sa.w0]], vs = q.map(p => { const i = nuevoV(en(p, sep)); M.v[i][3] = M.v[i][4] = M.v[i][5] = Math.max(.15, 1 - vcF); verts.push(i); return i; });
+          cara(vs, n, ms, [[0, 0], [1, 0], [1, 1], [0, 1]]); });
       });
       return {verts, caras};
     }
@@ -19298,7 +19312,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.57.0';
+const VERSION = '1.57.1';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

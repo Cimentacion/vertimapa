@@ -1,7 +1,7 @@
 {
-  "version": "1.57.0",
+  "version": "1.57.1",
   "archivo": "Vertimapa.html",
-  "sha256": "4a3763b80898a5ab6a713e3b1d2d22d91a46b9d14e876af83ae8508729079bae",
+  "sha256": "14a4813d32ee9c637166272e6f35ea579749e95431c89b5caedb8f01af4770e2",
   "electron_min": "33.2.1",
-  "notas": "Hueco en pared: 10 formas de marco (plano, moldura escalonada, clásico con florones y zócalos, con cornisa, con frontón, pilastras y entablamento, sillares de piedra alternos con clave, rosca de ladrillo, rústico con viga de dintel, perfil metálico), todas con vertex colors. La puerta de tablones sale por defecto."
+  "notas": "Marcos: mucha más sombra con vertex colors bajo lo que sobresale (cornisas, dinteles, capiteles, florones, travesaños y la parte alta de la puerta), caras de abajo y techo del hueco más oscuros, tramos más cortos para que el degradado se note, y sombra pegada en la pared bajo cada saliente."
 }
