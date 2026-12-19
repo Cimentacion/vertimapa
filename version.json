@@ -1,7 +1,7 @@
 {
-  "version": "1.56.0",
+  "version": "1.57.0",
   "archivo": "Vertimapa.html",
-  "sha256": "52388e229589ef4dede50e85eb5567facc5960bf027b789816a7b6d0c6971313",
+  "sha256": "4a3763b80898a5ab6a713e3b1d2d22d91a46b9d14e876af83ae8508729079bae",
   "electron_min": "33.2.1",
-  "notas": "Hueco en pared: 18 rellenos (puertas de madera, con cristales, tablones, granero, salida, blindada, oxidada, hospital, tienda, ascensor, tapiada, garaje; ventanas con persiana, contraventanas, tapiada, reja), puerta con arco, con arco rebajado y con montante, marco de madera/pintado/metal/piedra con cantos, vierteaguas en ventanas y vertex colors siempre (hoja, marco, derrame y pared alrededor)."
+  "notas": "Hueco en pared: 10 formas de marco (plano, moldura escalonada, clásico con florones y zócalos, con cornisa, con frontón, pilastras y entablamento, sillares de piedra alternos con clave, rosca de ladrillo, rústico con viga de dintel, perfil metálico), todas con vertex colors. La puerta de tablones sale por defecto."
 }

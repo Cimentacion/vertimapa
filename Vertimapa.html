@@ -16816,8 +16816,9 @@ const HERR = {
       {id: 'alto', txt: 'Alto (m)', tipo: 'num', v: 2.25, paso: .25, min: .25, solo: o => !o.auto},
       {id: 'alfeizar', txt: 'Altura del alféizar (m)', tipo: 'num', v: 1, paso: .25, min: 0, solo: o => ['ventana', 'ventanaArco', 'ojo'].includes(o.tipo)},
       {id: 'fondo', txt: 'Fondo del hueco (grosor de la pared, m)', tipo: 'num', v: .25, paso: .05, min: 0},
-      {id: 'hoja', txt: 'Dentro', tipo: 'sel', v: 'madera', ops: HOJAS.map(h => [h[0], h[1]])},
+      {id: 'hoja', txt: 'Dentro', tipo: 'sel', v: 'tablones', ops: HOJAS.map(h => [h[0], h[1]])},
       {id: 'conMarco', txt: 'Marco alrededor', tipo: 'chk', v: true},
+      {id: 'marcoEstilo', txt: 'Forma del marco', tipo: 'sel', v: 'moldura', ops: [['plano', 'Plano'], ['moldura', 'Moldura escalonada'], ['clasico', 'Clásico con florones y zócalos'], ['cornisa', 'Con cornisa encima'], ['fronton', 'Con frontón triangular'], ['pilastras', 'Pilastras y entablamento'], ['dovelas', 'Sillares de piedra alternos (con clave en arcos)'], ['ladrillo', 'Rosca de ladrillo a sardinel'], ['rustico', 'Rústico: viga de dintel y jambas'], ['metal', 'Perfil metálico fino']], solo: o => o.conMarco},
       {id: 'marcoMat', txt: 'Material del marco', tipo: 'sel', v: 'madera', ops: [['madera', 'Madera'], ['pintado', 'Pintado blanco'], ['metal', 'Metal'], ['piedra', 'Piedra']], solo: o => o.conMarco},
       {id: 'marcoAncho', txt: 'Ancho del marco (m)', tipo: 'num', v: .1, paso: .02, min: .02, solo: o => o.conMarco},
       {id: 'marcoSale', txt: 'Cuánto sale el marco de la pared (m)', tipo: 'num', v: .04, paso: .01, min: 0, solo: o => o.conMarco},
@@ -16898,10 +16899,11 @@ const HERR = {
       const mHoja = hd && hd[2] ? matTex(hd[2], veg(hd[3], texPintado), hd[4]) : -1; if (mHoja >= 0 && hd[4]) M.mats[mHoja].doble = true;
       const mCristal = matTex('Ventana', veg('Ventana_Cristal', texPintado), false);
       // caja (para montante y vierteaguas): u0..u1, v0..v1 en la pared, de n0 a n1 hacia fuera
-      const caja = (u0, u1, w0, w1, n0, n1, m, fArr) => { const P8 = []; for (const nn of [n0, n1]) for (const [uu, vv] of [[u0, w0], [u1, w0], [u1, w1], [u0, w1]]) P8.push(en([uu, vv], nn));
-        const c = P8.reduce((acc, p) => acc.add(p), new V3()).multiplyScalar(1 / 8);
-        [[4, 5, 6, 7], [1, 0, 3, 2], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]].forEach((q, k) => { const ps = q.map(x => P8[x]); const fc = ps.reduce((acc, p) => acc.add(p.clone()), new V3()).multiplyScalar(.25);
-          const vs = ps.map((p, j) => vNuevo(p, fArr ? fArr(k, j) : 1)); const L = ps[0].distanceTo(ps[1]), Hq = ps[1].distanceTo(ps[2]); cara(vs, fc.clone().sub(c), m, [[0, 0], [L, 0], [L, Hq], [0, Hq]]); }); };
+      const TONO_CAJA = [1, .55, .5, 1, .76, .76];   // frente, fondo, abajo, arriba, izquierda, derecha
+      const caja = (u0, u1, w0, w1, n0, n1, m, fArr, tono = 1) => { const P8 = [], VV = []; for (const nn of [n0, n1]) for (const [uu, vv] of [[u0, w0], [u1, w0], [u1, w1], [u0, w1]]) { P8.push(en([uu, vv], nn)); VV.push(vv); }
+        const c = P8.reduce((acc, p) => acc.add(p.clone()), new V3()).multiplyScalar(1 / 8);
+        [[4, 5, 6, 7], [1, 0, 3, 2], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]].forEach((q, k) => { if (k === 1 && n0 <= .001) return; const ps = q.map(x => P8[x]); const fc = ps.reduce((acc, p) => acc.add(p.clone()), new V3()).multiplyScalar(.25);
+          const vs = ps.map((p, jj) => vNuevo(p, (fArr ? fArr(k, jj) : TONO_CAJA[k]) * tono * fy(VV[q[jj]]))); const Lq = ps[0].distanceTo(ps[1]), Hq = ps[1].distanceTo(ps[2]); cara(vs, fc.clone().sub(c), m, [[0, 0], [Lq, 0], [Lq, Hq], [0, Hq]]); }); };
       formas.forEach(f => { const ps = f.pts, nseg = f.cerrado ? ps.length : ps.length - 1, cx = (f.L + f.R) / 2, cyF = (vb + vt) / 2;
         const yTop = Math.max(...ps.map(p => p[1])), yBot = Math.min(...ps.map(p => p[1]));
         // derrame: el canto del hueco hacia dentro de la pared, más oscuro cuanto más dentro
@@ -16926,25 +16928,72 @@ const HERR = {
           if (tipoArco === 'rect' || tp === 'ventana') { hojaEn(yBot, ySep, mHoja, rep2, null); if (mont) { hojaEn(ySep, yTop, mCristal, 1, null); caja(f.L, f.R, ySep - mA * .3, ySep + mA * .3, -dHoja - .02, conMarco ? mS : 0, conMarco ? mMarco : mat, (k, j) => k === 1 ? .6 : .85); } }
           else hojaEn(yBot, yTop, mHoja, rep2, ps.map(p => p.slice()));
         }
-        // marco: tira que rodea el hueco por fuera, sale un poco de la pared
+        // marco: según el estilo, tiras que rodean el hueco por fuera y piezas (cornisa, frontón, pilastras...)
         if (conMarco) {
-          const cerr = !!f.cerrado || !f.suelo, pts = ps.map(p => p.slice()), N = pts.length;
-          let ar = 0; for (let k = 0; k < N; k++) { const A = pts[k], B = pts[(k + 1) % N]; ar += A[0] * B[1] - B[0] * A[1]; } const sgn = ar < 0 ? 1 : -1;   // normal hacia fuera del hueco
+          const cerr = !!f.cerrado || !f.suelo, est = o.marcoEstilo || 'plano', abierto = f.suelo && !f.cerrado;
+          const resamp = (src, paso) => { const out = []; const NN = src.length, nS0 = cerr ? NN : NN - 1;
+            for (let k = 0; k < nS0; k++) { const A = src[k], B = src[(k + 1) % NN]; if (abierto && k === NN - 1) break; const lg = Math.hypot(B[0] - A[0], B[1] - A[1]), nn = Math.max(1, Math.round(lg / paso));
+              for (let t = 0; t < nn; t++) out.push([A[0] + (B[0] - A[0]) * t / nn, A[1] + (B[1] - A[1]) * t / nn]); }
+            if (!cerr) out.push(src[NN - 1].slice()); return out; };
+          const paso = {dovelas: .34, ladrillo: .11}[est];
+          const pts = paso ? resamp(ps, paso) : ps.map(p => p.slice()), N = pts.length;
+          let ar = 0; for (let k = 0; k < N; k++) { const A = pts[k], B = pts[(k + 1) % N]; ar += A[0] * B[1] - B[0] * A[1]; } const sgn = ar < 0 ? 1 : -1;
           const nrm = (A, B) => { const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1; return [-dy / l * sgn, dx / l * sgn]; };
-          const fuera = pts.map((p, k) => { const pr = k > 0 ? pts[k - 1] : cerr ? pts[N - 1] : null, nx = k < N - 1 ? pts[k + 1] : cerr ? pts[0] : null;
-            const n1 = pr ? nrm(pr, p) : null, n2 = nx ? nrm(p, nx) : null; let m2 = n1 && n2 ? [n1[0] + n2[0], n1[1] + n2[1]] : (n1 || n2); const l = Math.hypot(m2[0], m2[1]) || 1; m2 = [m2[0] / l, m2[1] / l];
-            const dd = mA / Math.max(.35, m2[0] * (n1 || n2)[0] + m2[1] * (n1 || n2)[1]); return [p[0] + m2[0] * dd, p[1] + m2[1] * dd]; });
-          let acum = 0; const nS = cerr ? N : N - 1;
-          for (let k = 0; k < nS; k++) { const k2 = (k + 1) % N, A = pts[k], B = pts[k2], Ao = fuera[k], Bo = fuera[k2];
-            if (f.suelo && !f.cerrado && k === N - 1) continue; const lg = Math.hypot(B[0] - A[0], B[1] - A[1]);
-            const mid = [(A[0] + B[0] + Ao[0] + Bo[0]) / 4, (A[1] + B[1] + Ao[1] + Bo[1]) / 4];
-            // frente
-            cara([vNuevo(en(A, mS), .82 * fy(A[1])), vNuevo(en(Ao, mS), fy(Ao[1])), vNuevo(en(Bo, mS), fy(Bo[1])), vNuevo(en(B, mS), .82 * fy(B[1]))], n, mMarco, [[0, acum], [1, acum], [1, acum + lg], [0, acum + lg]]);
-            if (mS > 0) { // canto de fuera y canto de dentro
-              cara([vNuevo(en(Ao, mS), .9 * fy(Ao[1])), vNuevo(en(Ao, 0), .62 * fy(Ao[1])), vNuevo(en(Bo, 0), .62 * fy(Bo[1])), vNuevo(en(Bo, mS), .9 * fy(Bo[1]))], a3([mid[0] + (Ao[0] - A[0]), mid[1] + (Ao[1] - A[1])]).sub(a3(mid)), mMarco, [[0, acum], [.3, acum], [.3, acum + lg], [0, acum + lg]]);
-              cara([vNuevo(en(A, mS), .75 * fy(A[1])), vNuevo(en(A, 0), .6 * fy(A[1])), vNuevo(en(B, 0), .6 * fy(B[1])), vNuevo(en(B, mS), .75 * fy(B[1]))], a3([cx, cyF]).sub(a3(mid)), mMarco, [[0, acum], [.3, acum], [.3, acum + lg], [0, acum + lg]]); }
-            acum += lg; }
-          // vierteaguas de la ventana
+          const cacheO = new Map(), offs = d => { if (d === 0) return pts; if (cacheO.has(d)) return cacheO.get(d);
+            const r = pts.map((p, k) => { const pr = k > 0 ? pts[k - 1] : cerr ? pts[N - 1] : null, nx = k < N - 1 ? pts[k + 1] : cerr ? pts[0] : null;
+              const n1 = pr ? nrm(pr, p) : null, n2 = nx ? nrm(p, nx) : null; let m2 = n1 && n2 ? [n1[0] + n2[0], n1[1] + n2[1]] : (n1 || n2); const l = Math.hypot(m2[0], m2[1]) || 1; m2 = [m2[0] / l, m2[1] / l];
+              const dd = d / Math.max(.35, m2[0] * (n1 || n2)[0] + m2[1] * (n1 || n2)[1]); return [p[0] + m2[0] * dd, p[1] + m2[1] * dd]; });
+            cacheO.set(d, r); return r; };
+          const nS = cerr ? N : N - 1;
+          // una tira entre las distancias dIn y dOut (dOut puede cambiar por tramo), con frente en zF; tono por tramo
+          const tira = (dIn, dOut, zF, tono = () => 1, zFk = null) => { let acum = 0;
+            for (let k = 0; k < nS; k++) { const k2 = (k + 1) % N, dO = typeof dOut === 'function' ? dOut(k) : dOut, z = zFk ? zFk(k) : zF, t = tono(k);
+              const I = offs(dIn), Oo = offs(dO), A = I[k], B = I[k2], Ao = Oo[k], Bo = Oo[k2], lg = Math.hypot(pts[k2][0] - pts[k][0], pts[k2][1] - pts[k][1]);
+              const mid = [(A[0] + B[0] + Ao[0] + Bo[0]) / 4, (A[1] + B[1] + Ao[1] + Bo[1]) / 4], sep = paso ? .006 : 0;   // juntas entre sillares
+              const cut = (P1, P2, e) => { if (!e) return [P1, P2]; const dx = P2[0] - P1[0], dy = P2[1] - P1[1], l = Math.hypot(dx, dy) || 1; return [[P1[0] + dx / l * e, P1[1] + dy / l * e], [P2[0] - dx / l * e, P2[1] - dy / l * e]]; };
+              const [A2, B2] = cut(A, B, sep), [Ao2, Bo2] = cut(Ao, Bo, sep);
+              cara([vNuevo(en(A2, z), .84 * t * fy(A2[1])), vNuevo(en(Ao2, z), t * fy(Ao2[1])), vNuevo(en(Bo2, z), t * fy(Bo2[1])), vNuevo(en(B2, z), .84 * t * fy(B2[1]))], n, mMarco, [[0, acum], [1, acum], [1, acum + lg], [0, acum + lg]]);
+              if (z > 0) { cara([vNuevo(en(Ao2, z), .9 * t * fy(Ao2[1])), vNuevo(en(Ao2, 0), .6 * t * fy(Ao2[1])), vNuevo(en(Bo2, 0), .6 * t * fy(Bo2[1])), vNuevo(en(Bo2, z), .9 * t * fy(Bo2[1]))], a3([mid[0] + (Ao[0] - A[0]), mid[1] + (Ao[1] - A[1])]).sub(a3(mid)), mMarco, [[0, acum], [.3, acum], [.3, acum + lg], [0, acum + lg]]);
+                if (dIn === 0) cara([vNuevo(en(A2, z), .75 * t * fy(A2[1])), vNuevo(en(A2, 0), .6 * t * fy(A2[1])), vNuevo(en(B2, 0), .6 * t * fy(B2[1])), vNuevo(en(B2, z), .75 * t * fy(B2[1]))], a3([cx, cyF]).sub(a3(mid)), mMarco, [[0, acum], [.3, acum], [.3, acum + lg], [0, acum + lg]]);
+                if (paso) { // cantos de las juntas de cada sillar
+                  const dir = (P1, P2) => a3(P2).sub(a3(P1));
+                  cara([vNuevo(en(A2, z), .7 * t), vNuevo(en(Ao2, z), .7 * t), vNuevo(en(Ao2, 0), .5 * t), vNuevo(en(A2, 0), .5 * t)], dir(B2, A2), mMarco, [[0, 0], [.3, 0], [.3, .2], [0, .2]]);
+                  cara([vNuevo(en(B2, z), .7 * t), vNuevo(en(Bo2, z), .7 * t), vNuevo(en(Bo2, 0), .5 * t), vNuevo(en(B2, 0), .5 * t)], dir(A2, B2), mMarco, [[0, 0], [.3, 0], [.3, .2], [0, .2]]); } }
+              acum += lg; } };
+          const xL = f.L - mA, xR = f.R + mA, yT = yTop + mA;   // caja exterior del marco
+          const ruido = k => { const x = Math.sin(k * 12.9898 + f.L * 78.233) * 43758.5453; return x - Math.floor(x); };
+          if (est === 'plano') tira(0, mA, mS);
+          else if (est === 'moldura') { tira(0, mA * .4, mS * 1.8); tira(mA * .4, mA * .8, mS * 1.15, () => .95); tira(mA * .8, mA * 1.15, mS * .5, () => .9); }
+          else if (est === 'metal') { tira(0, mA * .35, mS * 1.5, () => .95); tira(mA * .35, mA * .45, mS * .4, () => .8); }
+          else if (est === 'clasico' || est === 'cornisa' || est === 'fronton' || est === 'pilastras') {
+            tira(0, mA * .45, mS * 1.5); tira(mA * .45, mA, mS);
+            if (est === 'clasico' && tipoArco === 'rect') { // florones arriba y zócalos abajo
+              [[xL - .02, f.L + .02], [f.R - .02, xR + .02]].forEach(([u0, u1]) => { caja(u0, u1, yTop - .02, yT + .02, 0, mS * 1.9); caja(u0 + .025, u1 - .025, yTop + .005, yT - .005, mS * 1.9, mS * 2.3, mMarco, null, 1.05);
+                if (f.suelo) caja(u0 - .01, u1 + .01, yBot, yBot + Math.min(.28, (yTop - yBot) * .13), 0, mS * 2.1, mMarco, null, .9); }); }
+            if (est === 'cornisa' || est === 'fronton') { caja(xL - .04, xR + .04, yT, yT + .09, 0, mS + .05, mMarco); caja(xL - .1, xR + .1, yT + .09, yT + .15, 0, mS + .11, mMarco, null, 1.05); }
+            if (est === 'fronton') { const yb2 = yT + .15, xa = xL - .1, xb = xR + .1, xc = (xa + xb) / 2, hF = Math.min(.55, (xb - xa) * .28), z1 = mS + .08;
+              const P3 = (u, v, z) => en([u, v], z), tri = [vNuevo(P3(xa, yb2, z1), fy(yb2)), vNuevo(P3(xb, yb2, z1), fy(yb2)), vNuevo(P3(xc, yb2 + hF, z1), 1)]; cara(tri, n, mMarco, [[0, 0], [xb - xa, 0], [(xb - xa) / 2, hF]]);
+              const tam = (xb - xa) / 2; [[xa, xc], [xc, xb]].forEach(([p, q], s2) => { const v1 = s2 ? yb2 + hF : yb2, v2 = s2 ? yb2 : yb2 + hF, up = a3([s2 ? 1 : -1, 1]).sub(a3([0, 0]));
+                cara([vNuevo(P3(p, v1, z1), .95), vNuevo(P3(q, v2, z1), .95), vNuevo(P3(q, v2, 0), .8), vNuevo(P3(p, v1, 0), .8)], up, mMarco, [[0, 0], [tam, 0], [tam, .3], [0, .3]]); });
+              tira; caja(xa + .12, xb - .12, yb2, yb2 + .02, 0, z1 + .015, mMarco, null, 1); }
+            if (est === 'pilastras') { const pw = Math.max(.12, mA * 1.4), zp = mS + .05, hB = .18, hC = .14;
+              [[xL - pw, xL], [xR, xR + pw]].forEach(([u0, u1]) => { caja(u0, u1, yBot + (f.suelo ? hB : 0), yT - hC, 0, zp, mMarco);
+                if (f.suelo) caja(u0 - .03, u1 + .03, yBot, yBot + hB, 0, zp + .03, mMarco, null, .9);
+                caja(u0 - .035, u1 + .035, yT - hC, yT, 0, zp + .035, mMarco, null, 1.05); });
+              caja(xL - pw - .05, xR + pw + .05, yT, yT + .2, 0, zp + .02, mMarco); caja(xL - pw - .1, xR + pw + .1, yT + .2, yT + .27, 0, zp + .08, mMarco, null, 1.05); }
+          }
+          else if (est === 'dovelas') { // sillares alternos largos y cortos, con clave en lo alto del arco
+            let kTop = 0; for (let k = 0; k < nS; k++) if ((pts[k][1] + pts[(k + 1) % N][1]) > (pts[kTop][1] + pts[(kTop + 1) % N][1])) kTop = k;
+            const esArco = tipoArco !== 'rect' || f.cerrado, recto = k => Math.abs(pts[k][1] - pts[(k + 1) % N][1]) < 1e-3;
+            tira(0, k => esArco && k === kTop ? mA * 2.2 : (recto(k) && !esArco) ? mA * 1.5 : (k % 2 ? mA * 1.7 : mA), mS, k => .82 + .3 * ruido(k), k => esArco && k === kTop ? mS * 2 : mS); }
+          else if (est === 'ladrillo') tira(0, mA * 1.9, mS, k => .74 + .4 * ruido(k));
+          else if (est === 'rustico') { // dintel de viga gruesa que sobresale y jambas de madera algo torcidas
+            const g = Math.max(.12, mA * 1.5), zr = mS + .06, tor = k => (ruido(k) - .5) * .03;
+            caja(xL - g * .3 + tor(1), f.L + .01, yBot, yTop, 0, zr, mMarco, null, .92); caja(f.R - .01, xR + g * .3 + tor(2), yBot, yTop, 0, zr, mMarco, null, .88);
+            caja(xL - g * .9, xR + g * .9, yTop, yTop + g * 1.2, 0, zr + .04, mMarco, (k, jj) => [1, .5, .45, 1, .7, .7][k] * (jj % 2 ? .92 : 1.04), 1);
+            if (tipoArco !== 'rect') tira(0, mA, mS);   // en los arcos, además, la tira siguiendo la curva
+          }
+                    // vierteaguas de la ventana
           if (!f.suelo && !f.cerrado && o.alfPiedra !== false && ['ventana', 'ventanaArco'].includes(tp)) caja(f.L - mA - .05, f.R + mA + .05, yBot - mA - .06, yBot - mA, -.01, mS + .09, matTex('Marco de piedra', veg('Marco_Piedra', texPintado), false), (k, j) => k === 4 ? .55 : k === 3 ? 1 : .8);
         }
       });
@@ -19249,7 +19298,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.56.0';
+const VERSION = '1.57.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';
