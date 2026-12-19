@@ -1,7 +1,7 @@
 {
-  "version": "1.54.1",
+  "version": "1.54.2",
   "archivo": "Vertimapa.html",
-  "sha256": "444bebc3fb706455350da2fc1fa0433cea489a110c1bcd1a3ff22248eebe1125",
+  "sha256": "35adcc8aabf36848b20cc0e969ff05221b338e04806b3f1d3c5e94ce311572a0",
   "electron_min": "33.2.1",
-  "notas": "Ambiente de lluvia de día rehecho con los colores de Disaster Report: azul violeta, cielo pálido con bruma, negros profundos, luces vivas. Nuevos controles en Cielo: Tono de la imagen y Contraste."
+  "notas": "Lluvia con pátina de color sobre todo, cerca y lejos, como Disaster Report: dos ambientes (violeta y azul acero) y control de Color de la pátina."
 }
