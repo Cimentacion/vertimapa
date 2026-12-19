@@ -16035,9 +16035,12 @@ const HERR = {
       {id: 'carriles', txt: 'Carriles', tipo: 'num', v: 2, paso: 1, min: 1, max: 6},
       {id: 'anchoC', txt: 'Ancho de cada carril (m)', tipo: 'num', v: 3.5, paso: .25, min: 1},
       {id: 'arcen', txt: 'Arcén a cada lado (m, 0 = sin)', tipo: 'num', v: .5, paso: .25, min: 0},
-      {id: 'centro', txt: 'Línea central', tipo: 'sel', v: 'discontinua', ops: [['discontinua', 'Discontinua'], ['continua', 'Continua'], ['doble', 'Doble continua'], ['no', 'Sin línea']]},
+      {id: 'centro', txt: 'Línea central', tipo: 'sel', v: 'discontinua', ops: [['discontinua', 'Discontinua'], ['continua', 'Continua'], ['doble', 'Doble continua'], ['dobleD', 'Doble discontinua'], ['mixta', 'Continua y discontinua (adelantar desde un lado)'], ['mixta2', 'Discontinua y continua (al revés)'], ['no', 'Sin línea']]},
       {id: 'carrilL', txt: 'Separación entre carriles del mismo sentido', tipo: 'sel', v: 'discontinua', ops: [['discontinua', 'Discontinua'], ['no', 'Sin línea']], solo: o => o.carriles > 2},
-      {id: 'bordes', txt: 'Líneas de borde continuas', tipo: 'chk', v: true},
+      {id: 'bordes', txt: 'Líneas de borde', tipo: 'chk', v: true},
+      {id: 'bordeEstilo', txt: 'Estilo de las líneas de borde', tipo: 'sel', v: 'continua', ops: [['continua', 'Continuas'], ['discontinua', 'Discontinuas (trazos cortos)'], ['doble', 'Dobles'], ['izq', 'Solo la izquierda'], ['der', 'Solo la derecha']], solo: o => o.bordes},
+      {id: 'desgC', txt: 'Desgaste de las líneas centrales (0 a 1)', tipo: 'num', v: 0, paso: .1, min: 0, max: 1},
+      {id: 'desgB', txt: 'Desgaste de las líneas de borde (0 a 1)', tipo: 'num', v: 0, paso: .1, min: 0, max: 1, solo: o => o.bordes},
       {id: 'gLinea', txt: 'Ancho de las líneas (m)', tipo: 'num', v: .25, paso: .05, min: .05},
       {id: 'trazo', txt: 'Trazos de la discontinua: largo y hueco (m)', tipo: 'num', v: 3, paso: 1, min: 1},
       {id: 'colorL', txt: 'Color de las líneas', tipo: 'sel', v: 'blanca', ops: [['blanca', 'Blancas'], ['amarilla', 'Amarillas']]},
@@ -16088,10 +16091,13 @@ const HERR = {
       const lineas = [];   // [centro, ancho, tipo]
       const mitad = nC % 2 === 0 ? nC / 2 : null, x0 = -nC * aC / 2;
       for (let i = 1; i < nC; i++) { const x = x0 + i * aC, esCentro = mitad ? i === mitad : false;
-        if (esCentro) { if (o.centro === 'doble') { lineas.push([x - gl, gl, 'c'], [x + gl, gl, 'c']); } else if (o.centro !== 'no') lineas.push([x, gl, o.centro === 'continua' ? 'c' : 'd']); }
+        if (esCentro) { const par = {doble: ['c', 'c'], dobleD: ['d', 'd'], mixta: ['c', 'd'], mixta2: ['d', 'c']}[o.centro];
+          if (par) lineas.push([x - gl, gl, par[0], 0], [x + gl, gl, par[1], 0]); else if (o.centro !== 'no') lineas.push([x, gl, o.centro === 'continua' ? 'c' : 'd', 0]); }
         else if (nC > 2 ? o.carrilL !== 'no' : o.centro !== 'no') lineas.push([x, gl, nC > 2 ? 'd' : (o.centro === 'continua' ? 'c' : 'd')]); }
       if (nC === 1 && o.centro !== 'no' && false) lineas.push([0, gl, 'd']);
-      if (o.bordes) lineas.push([x0 + gl / 2 + .05, gl, 'c'], [-x0 - gl / 2 - .05, gl, 'c']);
+      if (o.bordes) { const be = o.bordeEstilo || 'continua', tb = be === 'discontinua' ? 'b' : 'c', xi = x0 + gl / 2 + .05, xd = -x0 - gl / 2 - .05;
+        if (be !== 'der') { lineas.push([xi, gl, tb, 1]); if (be === 'doble') lineas.push([xi + gl * 2, gl, 'c', 1]); }
+        if (be !== 'izq') { lineas.push([xd, gl, tb, 1]); if (be === 'doble') lineas.push([xd - gl * 2, gl, 'c', 1]); } }
       const cuts = new Set([-W, W]); for (let x = -W; x < W - 1e-6; x += T) cuts.add(Math.round(x * 1000) / 1000);
       lineas.forEach(([x, w]) => { cuts.add(Math.round((x - w / 2) * 1000) / 1000); cuts.add(Math.round((x + w / 2) * 1000) / 1000); });
       for (let i = 0; i < nC; i++) { const cx = x0 + (i + .5) * aC; cuts.add(Math.round((cx - .9) * 1000) / 1000); cuts.add(Math.round((cx + .9) * 1000) / 1000); }   // roderas
@@ -16103,7 +16109,14 @@ const HERR = {
       const mB = o.mat === 'actual' ? matAct : matTex('Bordillo', tx('Bordillo', texBordilloV), false);
       const mL = o.mat === 'actual' ? matAct : matTex(o.colorL === 'amarilla' ? 'Pintura vial amarilla' : 'Pintura vial', () => texPinturaV(o.colorL === 'amarilla'), false);
       const tr = Math.max(T, Math.round(o.trazo / T) * T), enTrazo = s => Math.floor((s + 1e-6) / tr) % 2 === 0;
-      const lineaEn = (xm, s) => lineas.find(([x, w, t]) => xm > x - w / 2 - 1e-6 && xm < x + w / 2 + 1e-6 && (t === 'c' || enTrazo(s)));
+      const trB = Math.max(T, Math.round(Math.max(1, o.trazo / 3) / T) * T), enTrazoB = s => Math.floor((s + 1e-6) / trB) % 2 === 0;
+      // desgaste de la pintura: trozos que faltan a lo largo de la línea (ruido suave, no cuadros sueltos)
+      const hD = (a) => { const q = Math.sin(a * 127.1 + (o.semD || 1) * 31.7) * 43758.5453; return q - Math.floor(q); };
+      const ruidoL = (s, id) => { const a = s / 1.3 + id * 17.3, i = Math.floor(a), f = a - i, u = f * f * (3 - 2 * f); return hD(i) * (1 - u) + hD(i + 1) * u; };
+      const desg = l => Math.max(0, Math.min(1, l[3] ? (o.desgB || 0) : (o.desgC || 0)));
+      const lineaEn = (xm, s) => { const k = lineas.findIndex(([x, w, t]) => xm > x - w / 2 - 1e-6 && xm < x + w / 2 + 1e-6 && (t === 'c' || (t === 'b' ? enTrazoB(s) : enTrazo(s))));
+        if (k < 0) return null; const l = lineas[k], d = desg(l); if (d > 0 && ruidoL(s, k) < d * .5) return null; return l; };
+      const vertsLinea = new Map();
       const partes = [], arriba = new V3(0, 1, 0), punto = (k, x, dy) => eje[k].clone().addScaledVector(lat[k], x).add(new V3(0, dy || 0, 0));
       const filas = eje.map((_, k) => X.map(x => nuevoV(punto(k, x))));
       const quad = (vs, n, m, info) => { const fi = caraHacia(vs, n, m, undefined); M.f[fi].uv = {p: 'y'}; partes.push({verts: vs, caras: [fi], info}); return fi; };
@@ -16118,7 +16131,9 @@ const HERR = {
       for (let k = 0; k < eje.length - 1; k++) for (let j = 0; j < X.length - 1; j++) {
         const xm = (X[j] + X[j + 1]) / 2, sm = (S[k] + S[k + 1]) / 2;
         if (roto.has(k + '_' + j)) continue;
-        quad([filas[k][j], filas[k][j + 1], filas[k + 1][j + 1], filas[k + 1][j]], arriba, lineaEn(xm, sm) ? mL : mA, 'asf'); }
+        const ln = lineaEn(xm, sm), qv = [filas[k][j], filas[k][j + 1], filas[k + 1][j + 1], filas[k + 1][j]];
+        quad(qv, arriba, ln ? mL : mA, 'asf');
+        if (ln && desg(ln) > 0) qv.forEach((vi, c) => { const sc = c < 2 ? S[k] : S[k + 1]; vertsLinea.set(vi, Math.max(vertsLinea.get(vi) || 0, desg(ln) * (.35 + .65 * ruidoL(sc * 2.7, 9 + lineas.indexOf(ln))))); }); }
       // aceras: cara del bordillo, losa de arriba (en cuadros) y canto de fuera
       const lados = o.acera > 0 ? (o.aceraLado === 'izq' ? [-1] : o.aceraLado === 'der' ? [1] : [-1, 1]) : [];
       lados.forEach(sg => {
@@ -16148,6 +16163,8 @@ const HERR = {
           else if (pz.info === 'acera') f = 1 - F * .25 * Math.max(0, 1 - (ax - W) / .8);
           v[3] = v[4] = v[5] = Math.max(.1, f); }));
       }
+      // ---- pintura gastada: las líneas pierden blancura hacia el gris del asfalto
+      vertsLinea.forEach((d, vi) => { const v = M.v[vi], k = 1 - .55 * d; v[3] *= k; v[4] *= k; v[5] *= k; });
       // ---- manchas no uniformes en el asfalto (zonas más gastadas o más nuevas, aceite y humedad, grano)
       if (o.colores && o.manchas > 0) {
         const A = Math.min(1, o.manchas), Tm = Math.max(1, o.manchasT || 5), sem = (Math.round(o.semD || 1) * 7.31) % 100;
@@ -18184,7 +18201,7 @@ const tipoJSON = [{description: 'Proyecto Vertimapa', accept: {'application/json
 const tipoGD = [{description: 'Script de Godot', accept: {'text/plain': ['.gd']}}];
 // En la versión .exe (Electron) se guarda directamente en el disco: el "handle" es la ruta del archivo.
 const nativo = window.vmNativo || null;
-const VERSION = '1.51.2';
+const VERSION = '1.52.0';
 $('#verVersion').textContent = VERSION;
 if (nativo && nativo.buscarActualizacion) {
   $('#filaActualizar').style.display = '';

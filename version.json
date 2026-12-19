@@ -1,7 +1,7 @@
 {
-  "version": "1.51.2",
+  "version": "1.52.0",
   "archivo": "Vertimapa.html",
-  "sha256": "933489bddd1a0f8dcb09d7f92f5e53aab7dc87a9308018d1f53c666a9fdaf237",
+  "sha256": "cbe850b94d336e54468b48ab1439adee7f72434aa7d248771f3ebff74c18f78a",
   "electron_min": "33.2.1",
-  "notas": "Hornear luz ya no crea caras ni vértices por defecto: pinta los vértices que ya hay. Dividir caras para sombras y Esquinas duras quedan como opciones, apagadas."
+  "notas": "Carretera: más estilos de línea central (doble discontinua, continua y discontinua), líneas de borde continuas, discontinuas, dobles o de un solo lado, y desgaste de la pintura (trozos que faltan y blanco apagado) por separado en centro y bordes."
 }
