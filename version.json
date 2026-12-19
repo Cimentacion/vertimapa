@@ -1,7 +1,7 @@
 {
-  "version": "1.54.4",
+  "version": "1.55.0",
   "archivo": "Vertimapa.html",
-  "sha256": "74a95f94ba13949608b8321e02759a25d4aca4a2642aa201713c3f559ace42ca",
+  "sha256": "a6513f96f8ca78165162d480d99edd12bd555d67560533f3c0bd65d70cd4d7ed",
   "electron_min": "33.2.1",
-  "notas": "Lluvia: el reflejo ya solo está en los charcos, no en todo el suelo. Charcos = cuántos hay, Reflejo de los charcos = cuánto reflejan."
+  "notas": "Nuevas herramientas: Muro / valla (verja de barrotes 2D, malla de rombos, zócalo con verja, bloques, ladrillo, piedra, chapa, lona de obra, tablas) y Hueco en pared (puerta, puerta doble, arcos, arcada, portón, ventanas, ojo de buey) sobre los cuadros seleccionados de una pared."
 }
