@@ -1,7 +1,7 @@
 {
-  "version": "1.54.2",
+  "version": "1.54.3",
   "archivo": "Vertimapa.html",
-  "sha256": "35adcc8aabf36848b20cc0e969ff05221b338e04806b3f1d3c5e94ce311572a0",
+  "sha256": "fc4773ddb528104149cf111826670727bd45333faa4fc73a94bce644ae30e199",
   "electron_min": "33.2.1",
-  "notas": "Lluvia con pátina de color sobre todo, cerca y lejos, como Disaster Report: dos ambientes (violeta y azul acero) y control de Color de la pátina."
+  "notas": "Lluvia: los modelos se tiñen del tono de la pátina (Teñido de los modelos) y el fondo se difumina con la distancia (Desenfoque del fondo y desde qué distancia)."
 }
