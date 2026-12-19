@@ -1,7 +1,7 @@
 {
-  "version": "1.58.0",
+  "version": "1.58.1",
   "archivo": "Vertimapa.html",
-  "sha256": "507e1ec99a75b37b9f89c5967c23c9df103714d08f3d547111f5a4c08441b9a2",
+  "sha256": "cb81fd799f011406d586333aaab1e8f0d73313a3304c8533662bba62b85e8d25",
   "electron_min": "33.2.1",
-  "notas": "Hueco en pared: 23 puertas de foto real con su propio marco (fotos CC0 de OpenGameArt, recortadas y bajadas a paleta de PS2). El marco sale de la pared con la parte de la foto que lo rodea, el derrame usa el canto del marco y los arcos de la foto encajan con la puerta con arco."
+  "notas": "Puertas de foto: el pomo ya va en la puerta y no en el marco (metálica con ventanuco, madera con Z y madera lisa)."
 }
