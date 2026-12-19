@@ -1,7 +1,7 @@
 {
-  "version": "1.54.3",
+  "version": "1.54.4",
   "archivo": "Vertimapa.html",
-  "sha256": "fc4773ddb528104149cf111826670727bd45333faa4fc73a94bce644ae30e199",
+  "sha256": "74a95f94ba13949608b8321e02759a25d4aca4a2642aa201713c3f559ace42ca",
   "electron_min": "33.2.1",
-  "notas": "Lluvia: los modelos se tiñen del tono de la pátina (Teñido de los modelos) y el fondo se difumina con la distancia (Desenfoque del fondo y desde qué distancia)."
+  "notas": "Lluvia: el reflejo ya solo está en los charcos, no en todo el suelo. Charcos = cuántos hay, Reflejo de los charcos = cuánto reflejan."
 }
